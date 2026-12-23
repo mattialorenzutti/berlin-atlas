@@ -1,40 +1,236 @@
+import {buildNorth} from './north.js';
+import {northPoint,northBlocks} from './north-plan.js';
+import {addGermaniaFacades} from './germania-facades.js';
+import {buildPrecincts,addAvenue} from './germania.js';
+import {precinctCount,circle} from './precincts.js';
 import './style.css';
+import {keyboardPan} from './keyboard.js';
+import {landmarks,places} from './landmarks.js';
+import {addTrees} from './trees.js';
+import {addLandscape,loadCity} from './geography.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { HALL, SOUTH, ARCH, AXIS_ANGLE, AXIS_LENGTH,pointOnAxis, conflicts } from './scenario.js';
+import { HALL, SOUTH, ARCH, AXIS_ANGLE,pointOnAxis,crossingAt,RUNDER_PLATZ,stationAt } from './scenario.js';
 const $=s=>document.querySelector(s), viewport=$('#viewport');
-const scene=new THREE.Scene();scene.background=new THREE.Color('#e1e5df');scene.fog=new THREE.Fog('#e1e5df',24000,85000);
-const camera=new THREE.PerspectiveCamera(45,1,5,150000);
+const scene=new THREE.Scene();scene.background=new THREE.Color('#121214');scene.fog=new THREE.Fog('#121214',18000,200000);
+const camera=new THREE.PerspectiveCamera(45,1,5,220000);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));viewport.appendChild(renderer.domElement);
 let dirty=true;
-const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.dampingFactor=.12;controls.maxPolarAngle=Math.PI/2-.015;controls.minDistance=40;controls.maxDistance=70000;controls.zoomToCursor=true;
+const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.dampingFactor=.12;controls.maxPolarAngle=Math.PI/2-.015;controls.minDistance=40;controls.maxDistance=155000;controls.zoomToCursor=true;
 const base=new THREE.Group(), affected=new THREE.Group(), project=new THREE.Group();scene.add(base,affected,project);
-const faceMaterial=(color)=>{const g=new THREE.BoxGeometry(1,1,1);const shades=[.90,.80,1,.69,.92,.78]; const colors=[];for(let i=0;i<24;i++){const c=new THREE.Color(color).multiplyScalar(shades[Math.floor(i/4)]);colors.push(c.r,c.g,c.b)};g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));return g;};
-const cityGeo=faceMaterial('#a3aba4'), conflictGeo=faceMaterial('#a3aba4');
-const defaultMat=new THREE.MeshBasicMaterial({vertexColors:true}), conflictMat=new THREE.MeshBasicMaterial({vertexColors:true}), compareMat=new THREE.MeshBasicMaterial({color:'#b16d58'});
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(90000,90000),new THREE.MeshBasicMaterial({color:'#d7ddd2'}));ground.rotation.x=-Math.PI/2;ground.position.y=-.2;scene.add(ground);
-const grid=new THREE.GridHelper(52000,52,'#c2cabd','#c9d1c5');grid.position.y=.01;scene.add(grid);
-const plannedMat=new THREE.MeshBasicMaterial({color:'#83a99a'}), edgeMat=new THREE.LineBasicMaterial({color:'#527e6e',transparent:true,opacity:.55});
-function addPart(geometry,x,y,z,angle=AXIS_ANGLE){const m=new THREE.Mesh(geometry,plannedMat);m.position.set(x,y,z);m.rotation.y=angle;project.add(m);const e=new THREE.LineSegments(new THREE.EdgesGeometry(geometry,25),edgeMat);e.position.copy(m.position);e.rotation.copy(m.rotation);project.add(e);return m;}
+const faceMaterial=(color)=>{const g=new THREE.BoxGeometry(1,1,1);const shades=[.23,.37,1,.1,.48,.18]; const colors=[];for(let i=0;i<24;i++){const c=new THREE.Color(color).multiplyScalar(shades[Math.floor(i/4)]);colors.push(c.r,c.g,c.b)};g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));return g;};
+const cityGeo=faceMaterial('#98989a');
+const defaultMat=new THREE.MeshBasicMaterial({vertexColors:true}), conflictMat=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide}), compareMat=new THREE.MeshBasicMaterial({color:'#ff644d',side:THREE.DoubleSide});
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(350000,350000),new THREE.MeshBasicMaterial({color:'#19191b',depthWrite:false}));ground.rotation.x=-Math.PI/2;ground.position.y=-.2;ground.renderOrder=-6;scene.add(ground);
+const plannedMat=new THREE.MeshBasicMaterial({vertexColors:true}), edgeMat=new THREE.LineBasicMaterial({color:'#535900',transparent:true,opacity:.55});
+// Bake a limited ink palette into the faces without adding scene lights.
+function addPart(geometry,x,y,z,angle=AXIS_ANGLE){
+  const normal = geometry.getAttribute('normal');
+  const colors = [];
+  const ink = new THREE.Color('#ffffff');
+  for (let i = 0; i < normal.count; i++) {
+    const tone = .55 + .45 * normal.getY(i) - .26 * normal.getX(i) + .14 * normal.getZ(i);
+    const shade = Math.max(.2, Math.min(1, Math.round(tone * 6) / 6));
+    colors.push(ink.r * shade, ink.g * shade, ink.b * shade);
+  }
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  const m=new THREE.Mesh(geometry,plannedMat);m.position.set(x,y,z);m.rotation.y=angle;project.add(m);const e=new THREE.LineSegments(new THREE.EdgesGeometry(geometry,25),edgeMat);e.position.copy(m.position);e.rotation.copy(m.rotation);project.add(e);return m;}
 function box(x,y,z,w,h,d){return addPart(new THREE.BoxGeometry(w,h,d),x,y,z)}
-// Great Hall, 315 m square, approx 290 m total height. Simplified envelope only.
-box(HALL.x,41,HALL.z,315,82,315);addPart(new THREE.CylinderGeometry(123,132,78,56),HALL.x,121,HALL.z);
-addPart(new THREE.SphereGeometry(130,48,24,0,Math.PI*2,0,Math.PI/2),HALL.x,160,HALL.z);
+buildPrecincts(project,plannedMat);
+const north=buildNorth(project,plannedMat);
+const proposedCount=precinctCount+3+northBlocks.length+1;
+function traceRiver(enabled){
+  north.trace.visible=enabled;
+  $('#river').setAttribute('aria-pressed',String(enabled));
+}
+traceRiver(false);
+$('#river').onclick=()=>{traceRiver(!north.trace.visible);refreshView()};
+const updateFacades=addGermaniaFacades(project,plannedMat);
 // 170 x 117 x 119 m Triumphal Arch with indicative central opening, no iconography.
 // An opening that is flush with the ground is modeled as a single concave outline.
 const archShape=new THREE.Shape();archShape.moveTo(-85,0);archShape.lineTo(-27,0);archShape.lineTo(-27,60);archShape.absarc(0,60,27,Math.PI,0,true);archShape.lineTo(27,0);archShape.lineTo(85,0);archShape.lineTo(85,117);archShape.lineTo(-85,117);archShape.closePath();const ag=new THREE.ExtrudeGeometry(archShape,{depth:119,bevelEnabled:false,curveSegments:18});ag.translate(0,0,-59.5);addPart(ag,ARCH.x,0,ARCH.z);
 // Approximate southern station envelope. Not an archival facade reconstruction.
 box(SOUTH.x,18,SOUTH.z,800,36,180);
-const mid=pointOnAxis(AXIS_LENGTH/2);const road=new THREE.Mesh(new THREE.BoxGeometry(120,.4,AXIS_LENGTH),new THREE.MeshBasicMaterial({color:'#96b4a5'}));road.position.set(mid.x,.2,mid.z);road.rotation.y=AXIS_ANGLE;project.add(road);
+const roadMaterial=new THREE.MeshBasicMaterial();
+addAvenue(project,roadMaterial);
 // Orientation label is kept in the HUD; north is negative model Z.
-const modes={berlin:['EXISTING CITY','Berlin','Official cadastral volumes, simplified into an untextured city model.'],compare:['SCENARIO COMPARISON','Compare','Green indicates hypothetical structures; rust indicates existing volumes that intersect the approximate plan.'],germania:['COUNTERFACTUAL STUDY','Germania','The same city base with conflicting volumes hidden and simplified proposed monuments inserted.']};
-let mode='berlin',count=0,removed=0;function setMode(next){dirty=true;mode=next;project.visible=mode!=='berlin';affected.visible=mode!=='germania';for(const o of affected.children)o.material=mode==='compare'?compareMat:conflictMat;document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));$('#mode-label').textContent=modes[mode][0];$('#scenario-title').textContent=modes[mode][1];$('#scenario-description').textContent=modes[mode][2];$('.planned-legend').hidden=mode==='berlin';$('.removed-legend').hidden=mode!=='compare';$('#count').textContent=count?(mode==='germania'?count-removed:count).toLocaleString('en-US'):'—';if(count)$('#status').textContent=mode==='compare'?`${removed.toLocaleString()} potential conflicts · approximate footprint`:`${count.toLocaleString()} source volumes · ${mode==='germania'?'alternative geometry':'2019 dataset'}`;}
+const modes = {
+  berlin: ['Berlin', 'Zoom in anywhere in Berlin to see cadastral footprints, courtyards and generalized roof shapes.'],
+  compare: ['Compare', 'Yellow shows the proposed structures. Coral marks existing buildings that intersect the estimated plan.'],
+  germania: ['Germania', 'The proposed buildings replace the existing volumes that overlap the plan.']
+};
+let mode = 'compare', count = 0, removed = 0;
+function setMode(next) {
+  refreshView();
+  mode = next;
+  $('#river').hidden=mode==='berlin';
+  plannedMat.color.set(mode==='germania'?'#ede4cf':'#edff00');
+  roadMaterial.color.set(mode==='germania'?'#978f80':'#b9c628');
+  $('.planned-legend').textContent=proposedCount+' proposed complexes';
+  $('.planned-legend').style.setProperty('--proposal',mode==='germania'?'#ede4cf':'#edff00');
+  project.visible = mode !== 'berlin';
+  affected.visible = mode !== 'germania';
+  for (const o of affected.children) o.material = mode === 'compare' ? compareMat : conflictMat;
+  document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+  $('#scenario-title').textContent = modes[mode][0];
+  $('#scenario-description').textContent = modes[mode][1];
+  $('.planned-legend').hidden = mode === 'berlin';
+  $('.removed-legend').hidden = mode !== 'compare';
+  if (!count) return;
+  const visible = (mode === 'germania' ? count - removed + proposedCount : count + (mode==='compare'?proposedCount:0)).toLocaleString('en-US');
+  $('#count').textContent = visible;
+  $('.removed-legend').textContent = removed + ' potential conflicts';
+  $('#status').classList.add('ready');
+  $('#status').textContent = modes[mode][0] + ', ' + visible + ' building volumes';
+}
+$('#info').onclick = () => $('dialog').showModal();
 document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
 function view(target,pos){dirty=true;controls.target.set(...target);camera.position.set(...pos);controls.update()}
-function focus(){view([-1560,0,1500],[2700,5700,7600])}function overview(){view([-1700,0,1000],[21000,33000,27500])}function top(){const t=controls.target.clone();const d=controls.getDistance();view([t.x,0,t.z],[t.x,Math.max(800,d),t.z+.01])}
-$('#focus').onclick=focus;$('#overview').onclick=overview;$('#reset').onclick=focus;$('#top').onclick=top;focus();setMode('berlin');
+function reset(){view([-1430,0,190],[400,1330,2000])}
+function focus(){view([-1560,0,1500],[2700,5700,7600])}function overview(){
+  const distance = Math.min(150000, Math.max(54000, 68000 / camera.aspect));
+  view([1350,0,1960],[1350,distance,1961]);
+}
+function top(){const t=controls.target.clone();const d=controls.getDistance();view([t.x,0,t.z],[t.x,Math.max(800,d),t.z+.01])}
+$('#focus').onclick=focus;$('#overview').onclick=overview;$('#reset').onclick=reset;$('#top').onclick=top;reset();
 function resize(){dirty=true;const w=viewport.clientWidth,h=viewport.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false)}new ResizeObserver(resize).observe(viewport);resize();
-const d=new THREE.Object3D();function makeTile(arr,parent,geom,material){if(!arr.length)return;const mesh=new THREE.InstancedMesh(geom,material,arr.length/5);for(let i=0,j=0;i<arr.length;i+=5,j++){const [x,z,w,l,h]=arr.slice(i,i+5);d.position.set(x,h/2,z);d.scale.set(w,h,l);d.updateMatrix();mesh.setMatrixAt(j,d.matrix)}mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();parent.add(mesh);}
-async function load(){try{const m=await fetch(import.meta.env.BASE_URL+'data/berlin.json');if(!m.ok)throw new Error('Dataset not found. Run scripts/prepare_data.py first.');const meta=await m.json();const parts=meta.parts??['berlin.bin'];const chunks=await Promise.all(parts.map(async name=>{const res=await fetch(import.meta.env.BASE_URL+'data/'+name);if(!res.ok)throw new Error('Dataset part missing: '+name);return new Uint8Array(await res.arrayBuffer());}));const bytes=new Uint8Array(chunks.reduce((sum,chunk)=>sum+chunk.byteLength,0));let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}const data=new Float32Array(bytes.buffer);if(data.length!==meta.count*5)throw new Error('Invalid data length');const tiles=new Map();for(let i=0;i<data.length;i+=5){const x=data[i],z=data[i+1],w=data[i+2],l=data[i+3],h=data[i+4],key=`${Math.floor(x/2000)},${Math.floor(z/2000)}`;if(!tiles.has(key))tiles.set(key,[[],[]]);const hit=conflicts(x,z,w,l);if(hit)removed++;tiles.get(key)[hit?1:0].push(x,z,w,l,h)}let j=0;for(const [normal,hit] of tiles.values()){makeTile(normal,base,cityGeo,defaultMat);makeTile(hit,affected,conflictGeo,conflictMat);if(++j%15===0){$('#status').textContent=`Preparing city geometry… ${j}/${tiles.size}`;await new Promise(requestAnimationFrame)}}count=meta.count;setMode(mode);window.__atlasReady=true;window.__atlasStats={count,removed,tiles:tiles.size};}catch(e){$('#status').textContent=e.message;console.error(e)}}
-controls.addEventListener('change',()=>{dirty=true});
-renderer.setAnimationLoop(()=>{controls.update();if(!dirty)return;dirty=false;const a=controls.getAzimuthalAngle();$('.north').style.transform=`rotate(${a*180/Math.PI}deg)`;renderer.render(scene,camera)});load();
+const instance=new THREE.Object3D();
+function makeBoxes(arr,parent){
+  if(!arr.length) return null;
+  const mesh=new THREE.InstancedMesh(cityGeo,defaultMat,arr.length/5);
+  for(let i=0;i<arr.length;i+=5){
+    const h=arr[i+4];
+    instance.position.set(arr[i],h/2,arr[i+1]);
+    instance.scale.set(arr[i+2],h,arr[i+3]);
+    instance.updateMatrix();
+    mesh.setMatrixAt(i/5,instance.matrix);
+  }
+  mesh.computeBoundingSphere();
+  parent.add(mesh);
+  return mesh;
+}
+
+let city,trees,photo=false,refresh=true,moving=false,settle;
+const updatePlaces=landmarks(scene);
+const treeSwitch=$('#trees');
+treeSwitch.onclick=()=>{
+  treeSwitch.setAttribute('aria-pressed',String(treeSwitch.getAttribute('aria-pressed')!=='true'));
+  refreshView();
+};
+$('#places').onchange=event=>{
+  const planned={
+    basin:{...northPoint(0,-555),eye:[1300,1230,210],y:10,aspect:1.57},
+    station:{...northPoint(0,-1350),eye:[340,243,505],y:32,aspect:1.35},
+    waterfront:{...northPoint(0,-310),eye:[-405,82,-751],y:52},
+    rathaus:{...northPoint(-269,-610),eye:[244,112,-40],y:32},
+    spree:{...HALL,eye:[80,1450,465],y:0,aspect:1.2},
+    square:{...pointOnAxis(242,-48),eye:[155,638,629],y:55,aspect:1.38},
+    palace:{...pointOnAxis(284,-210),eye:[229,84,51],y:18,aspect:1.35},
+    portico:{...pointOnAxis(160),eye:[30,33,147],y:36},
+    arcade:{...pointOnAxis(stationAt(528),-91),eye:[86,24,52],y:17},
+    hall:{...HALL,eye:[282,306,555],y:110},
+    boulevard:{...pointOnAxis(2650),eye:[570,1030,1970],y:20},
+    crossing:{...pointOnAxis(crossingAt(0),120),eye:[-190,705,470],y:0},
+    runder:{...pointOnAxis(RUNDER_PLATZ.z),eye:[165,460,350],y:0},
+    plaza:{...pointOnAxis(circle.z,circle.x),eye:[425,550,530],y:12}
+  }[event.target.value];
+  if(planned && mode==='berlin')setMode('germania');
+  if(event.target.value==='spree')traceRiver(true);
+  const place=planned || places[event.target.value];
+  if(!place)return;
+  const {x,z,y,eye}=place;
+  const scale=Math.max(1,(place.aspect ?? (event.target.value==='reichstag' ? 1.15 : event.target.value==='gate' ? .82 : .6))/camera.aspect);
+  view([x,y,z],[x+eye[0]*scale,y+(eye[1]-y)*scale,z+eye[2]*scale]);
+  event.target.value='';
+  viewport.focus({preventScroll:true});
+};
+const land=new THREE.Group();
+scene.add(land);
+function refreshView(){refresh=true;dirty=true}
+function warn(error){
+  $('#warning').hidden=false;
+  console.warn(error);
+}
+for(const button of document.querySelectorAll('[data-ground]')){
+  button.onclick=()=>{
+    photo=button.dataset.ground==='aerial';
+    for(const other of document.querySelectorAll('[data-ground]')){
+      other.setAttribute('aria-pressed',String(button===other));
+    }
+    document.body.classList.toggle('photo',photo);
+    land.visible=!photo;
+    refreshView();
+  };
+}
+
+async function load(){
+  setMode(mode);
+  addTrees(scene,()=>{dirty=true},warn).then(update=>{trees=update;refreshView()}).catch(warn);
+  addLandscape(land).then(refreshView).catch(warn);
+  try{
+    city=await loadCity({
+      scene,base,affected,material:conflictMat,makeBoxes,warn,
+      redraw:()=>{dirty=true},
+      compareMaterial:()=>mode==='compare'?compareMat:conflictMat
+    });
+    count=city.count;
+    removed=city.removed;
+    setMode(mode);
+    refreshView();
+    if(import.meta.env.DEV && location.search==='?benchmark'){
+      setTimeout(async()=> (await import('./benchmark.js')).benchmark(camera,controls,renderer),3500);
+    }
+    window.__atlasReady=true;
+    window.__atlasStats={count,removed,tiles:city.tiles};
+  } catch(error){
+    $('#status').textContent='City data unavailable. Reload to retry.';
+    console.error(error);
+  }
+}
+controls.addEventListener('change',()=>{
+  refreshView();
+  moving=true;
+  clearTimeout(settle);
+  settle=setTimeout(()=>{
+    moving=false;
+    refreshView();
+  },160);
+});
+window.addEventListener('resize',refreshView);
+// Reduce fill cost only on slow devices during navigation. Restore at rest.
+const nativeRatio=renderer.getPixelRatio();
+let slowFrames=0,lastRender=0;
+const moveWithKeys=keyboardPan(controls);
+renderer.setAnimationLoop(time=>{
+  moveWithKeys(time);
+  controls.update();
+  if(!dirty)return;
+  dirty=false;
+  const interval=time-lastRender;
+  lastRender=time;
+  slowFrames=moving && interval>22 && interval<250?slowFrames+1:0;
+  if(slowFrames>=3 && renderer.getPixelRatio()===nativeRatio){
+    renderer.setPixelRatio(Math.max(.8,nativeRatio*.68));
+  }else if(!moving && renderer.getPixelRatio()!==nativeRatio){
+    renderer.setPixelRatio(nativeRatio);
+  }
+  const distance=controls.getDistance();
+  scene.fog.near=7000+distance;
+  scene.fog.far=17000+distance*1.65;
+  camera.far=scene.fog.far+2000;
+  camera.near=Math.max(2,controls.getDistance()/300);
+  camera.updateProjectionMatrix();
+  if(refresh && city){
+    updatePlaces(camera);
+    city.update(camera,controls,photo,moving,trees,mode,treeSwitch.getAttribute('aria-pressed')==='true');
+    refresh=false;
+  }
+  $('.north').style.transform='rotate('+controls.getAzimuthalAngle()*180/Math.PI+'deg)';
+  if(project.visible){
+    updateFacades(camera);
+    north.trees.visible=treeSwitch.getAttribute('aria-pressed')==='true';
+    north.update(camera);
+  }
+  renderer.render(scene,camera);
+});
+load();

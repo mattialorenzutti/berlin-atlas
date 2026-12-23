@@ -1,1 +1,101 @@
-<!doctype html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="theme-color" content="#eeefeb"/><title>Berlin Atlas — Urban research</title></head><body><div id="app"><header><div class="brand"><span class="brand-icon">▥</span><div><h1>Berlin Atlas</h1><p>Urban history · 3D massing study</p></div></div><nav aria-label="Scenario"><button data-mode="berlin" aria-pressed="true">Berlin</button><button data-mode="compare" aria-pressed="false">Compare</button><button data-mode="germania" aria-pressed="false">Germania</button></nav><span class="version">v0.1</span></header><main><div id="viewport" aria-label="Interactive 3D city model"></div><aside class="panel"><p class="eyebrow" id="mode-label">EXISTING CITY</p><h2 id="scenario-title">Berlin</h2><p id="scenario-description">Official cadastral volumes, simplified into an untextured city model.</p><div class="facts"><div><strong id="count">—</strong><span>Building volumes</span></div><div><strong>2019</strong><span>Data snapshot</span></div></div><div class="legend"><span><i class="swatch existing"></i> Existing buildings</span><span class="planned-legend" hidden><i class="swatch planned"></i> Proposed volumes</span><span class="removed-legend" hidden><i class="swatch removed"></i> Potential conflicts</span></div><p class="note">Research prototype. Historical forms and locations are approximate; the alternative city is not a factual reconstruction of 2026.</p></aside><div class="tools"><button id="focus" title="Focus on historic planning area">◎ <span>Project area</span></button><button id="overview" title="View all Berlin">▣ <span>Whole city</span></button><button id="top" title="Top view">↑ <span>Top view</span></button><button id="reset" title="Reset camera">↺ <span>Reset</span></button></div><div class="bottom"><span id="status" role="status">Loading official city data…</span><span class="help">Drag to orbit · right-drag to pan · scroll to zoom</span></div><div class="north" aria-label="North">N<br/>▲</div></main><footer><span>Source: Berlin LoD1 · open cadastral data</span><a href="https://gdi.berlin.de/data/a_lod1/atom/" target="_blank" rel="noopener">Dataset ↗</a><a href="https://www.berlin.de/sen/stadt/stadtdaten/stadtwissen/digitale-innenstadt/schwarzplaene/" target="_blank" rel="noopener">Historical plans ↗</a></footer></div><script type="module" src="/src/main.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0b0b">
+  <title>Berlin Atlas — Urban history in 3D</title>
+</head>
+<body>
+<header>
+  <h1><svg viewBox="0 0 44 40" aria-hidden="true"><path fill="currentColor" stroke="none" d="M0 8 13 0v32L0 40zm16-8 12 8v32l-12-8zm15 8 13-8v32l-13 8z"/></svg>Berlin Atlas</h1>
+  <nav aria-label="Scenario">
+    <button data-mode="berlin" aria-pressed="false">Berlin</button>
+    <button data-mode="compare" aria-pressed="true">Compare</button>
+    <button data-mode="germania" aria-pressed="false">Germania</button>
+  </nav>
+  <button id="info" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 10v7m0-11v2"/></svg>Info</button>
+</header>
+<main>
+  <div id="viewport" tabindex="-1" aria-label="Interactive 3D city model"></div>
+  <div class="ground" role="group" aria-label="Ground layer">
+    <button data-ground="map" aria-pressed="true">Stylized</button>
+    <button data-ground="aerial" aria-pressed="false">Aerial</button>
+  </div>
+  <div class="explore">
+    <select id="places" aria-label="Go to landmark">
+      <option value="">Landmarks</option>
+      <option value="gate">Brandenburg Gate</option>
+      <option value="reichstag">Reichstag</option>
+      <option value="tower">TV Tower</option>
+      <option value="alexanderplatz">Alexanderplatz</option>
+      <optgroup label="Germania · North">
+        <option value="basin">Großes Becken</option>
+        <option value="waterfront">Basin promenade</option>
+        <option value="station">Nordbahnhof</option>
+        <option value="rathaus">Rathaus</option>
+        <option value="spree">Spree diversion</option>
+      </optgroup>
+      <optgroup label="Germania">
+        <option value="square">Großer Platz</option>
+        <option value="palace">Government palace</option>
+        <option value="portico">Great Hall portico</option>
+        <option value="arcade">Avenue façades</option>
+        <option value="hall">Große Halle</option>
+        <option value="boulevard">North–South Axis</option>
+        <option value="crossing">East–west crossing</option>
+        <option value="runder">Runder Platz</option>
+        <option value="plaza">Western plaza</option>
+      </optgroup>
+    </select>
+    <button id="trees" aria-pressed="true">Trees</button>
+    <button id="river" aria-pressed="false" title="Trace the proposed underground Spree in cyan">Spree tunnel</button>
+  </div>
+  <div class="tools" role="group" aria-label="Camera">
+    <button id="focus" aria-label="Project area"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/></svg></button>
+    <button id="overview" aria-label="Whole city"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/><rect x="9" y="9" width="6" height="6"/></svg></button>
+    <button id="top" aria-label="Top view"><svg viewBox="0 0 24 24"><path d="m2 15 10-5 10 5-10 6zM12 1v10M8 6l4 5 4-5"/></svg></button>
+    <button id="reset" aria-label="Reset camera"><svg viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2 7M4 4v7h7"/></svg></button>
+  </div>
+  <div class="north" aria-label="North">N<svg viewBox="0 0 22 28"><path d="M11 2 2 25l9-5 9 5z"/><path fill="currentColor" d="M11 2v18l-9 5z"/></svg></div>
+  <div class="legend">
+    <span class="existing">Buildings</span>
+    <span class="water">Water</span>
+    <span class="green">Green space</span>
+    <span class="planned-legend">Unbuilt plan</span>
+    <span class="removed-legend">Potential conflicts</span>
+  </div>
+  <span id="warning" hidden>Some layers unavailable. Reload to retry.</span>
+  <div id="status" role="status">Loading city data…</div>
+</main>
+<footer>
+  <span><b id="count">—</b> building volumes</span>
+  <span class="help">Drag to orbit &nbsp; / &nbsp; Arrow keys to pan &nbsp; / &nbsp; Scroll to zoom</span>
+  <span class="photo-source"><a href="https://daten.berlin.de/datensaetze/digitale-farbige-trueorthophotos-sommer-2025-truedop20rgbi-wms-d714b73c" target="_blank" rel="noopener">Berlin TrueDOP · 2025</a></span>
+  <span class="source"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></span>
+</footer>
+<dialog aria-labelledby="scenario-title">
+  <form method="dialog"><button aria-label="Close"><svg viewBox="0 0 24 24"><path d="m4 4 16 16M20 4 4 20"/></svg></button></form>
+  <h2 id="scenario-title"></h2>
+  <p id="scenario-description"></p>
+  <p>Berlin Atlas pairs cadastral data with elements of the unbuilt Nazi-era Germania plan. The layout combines several planning years. The 1941 station forecourt and 1938 Runder Platz are approximate. Straße des 17. Juni remains visible at the crossing. The road tunnels are omitted. Heights, façades and the Great Hall dome are illustrative. Zoom in to see procedural windows, arcades and entrances inspired by a scale model. Their dimensions are estimates. This alternative city is speculative.</p>
+  <h3>Großer Platz</h3>
+  <p>The government palace (Führerpalast) faces the Reichstag and its proposed extension. The Chancellery and the OKW headquarters flank the southern entrance. Their footprints and elevations are estimates. The model retains the modern Reichstag dome.</p>
+  <h3>Northern district</h3>
+  <p>The 1,200 × 400 m basin extends northwest to the proposed Nordbahnhof. The twin towers mark the planned city hall. The station, courtyards, terraces and façades are approximate.</p>
+  <p>Spree tunnel traces an estimated underground route in cyan beneath the Great Hall forecourt. The present river bend is filled in this scenario. Select Berlin to see the modern river.</p>
+  <p>The Brandenburg Gate colonnade, Reichstag building and TV Tower are illustrative additions to the cadastral model. Five buildings around Alexanderplatz have procedural façades. Windows and entrances are estimates, not surveyed LoD3 data.</p>
+  <p><a href="https://daten.berlin.de/datensaetze/baumbestand-berlin-wfs-48ad3a23" target="_blank" rel="noopener">Berlin tree inventory</a> covers streets and some parks. Zoom in to see trees. Missing heights and crown sizes are estimated. Trees overlapping proposals are hidden in Compare and Germania.</p>
+  <h3>Explore</h3>
+  <p>Drag to orbit and scroll to zoom. Use the arrow keys or right-drag to pan. Hold Shift with the arrows to move faster. On a touchscreen, use two fingers to pan or pinch to zoom.</p>
+  <p>Camera controls, from top to bottom: project area, whole city, top view and reset.</p>
+  <p>Berlin LoD2 covers the city. Zooming in replaces the overview blocks with detailed building outlines and generalized roofs. The ground is flat. Potential conflicts are estimates based on bounding boxes.</p>
+  <p>Land cover and streets come from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> via <a href="https://download.geofabrik.de/europe/germany/berlin.html">Geofabrik</a> under the ODbL. These layers stay fixed across scenarios.</p>
+  <a href="https://gdi.berlin.de/data/a_lod2/atom/" target="_blank" rel="noopener">Berlin LoD2 dataset</a>
+  <p>Aerial displays summer 2025 imagery on the ground. It stays fixed in all scenarios, so the original streets, rooftops and shadows may still be visible under the proposed plan.</p>
+  <a href="https://www.berlin.de/sen/stadt/stadtdaten/stadtwissen/digitale-innenstadt/schwarzplaene/" target="_blank" rel="noopener">Historical plans</a>
+  <small>Berlin Atlas v0.1</small>
+</dialog>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

@@ -3,3 +3,5 @@ dist/
 raw/
 .DS_Store
 public/data/berlin.bin
+
+__pycache__/
