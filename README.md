@@ -4,7 +4,7 @@ A public urban-history study of Berlin and the unbuilt Germania planning scheme 
 
 ## Run locally
 
-Requires Node.js 20.19+ or 22.12+ (Node 24 tested for the build). The delivered archive already contains the processed city data, so no GIS tools are required to run it.
+Requires Node.js 20.19+ or 22.12+ (Node 24 tested for the build). The GitHub repository and delivered archive already contain the processed city data, so no GIS tools are required to run it.
 
 ```sh
 npm ci
@@ -26,7 +26,7 @@ For a static preview without Node, serve the included `dist/` separately if supp
 - Original city data: [official Berlin LoD1 CityGML download](https://gdi.berlin.de/data/a_lod1/atom/), specifically [LoD1.zip](https://gdi.berlin.de/data/a_lod1/atom/LoD1.zip). Data licence: [Datenlizenz Deutschland – Zero 2.0](https://www.govdata.de/dl-de/zero-2-0). Source: Senatsverwaltung für Stadtentwicklung, Bauen und Wohnen Berlin. The extracted source files indicate **2019** dates; this is not a verified 2026 building inventory.
 - 1,006 CityGML XML tiles processed into 633,130 bounding volumes. Some are building parts or small structures, so this is a volume count, not necessarily a count of unique buildings.
 - Each volume is represented by an axis-aligned rectangular bounding box, with the measured geometric height and an intentionally flat ground plane. Exact footprints, roof forms and elevations are not retained. This trades fidelity for a small and fast city-wide dataset.
-- Coordinates use local metres derived from EPSG:25833; easting origin 391000, northing origin 5820000; scene Z is inverted northing. `public/data/berlin.bin` stores little-endian float32 rows of x, z, width, depth, height.
+- Coordinates use local metres derived from EPSG:25833; easting origin 391000, northing origin 5820000; scene Z is inverted northing. `public/data/berlin-000.bin` through `berlin-021.bin` (or the regenerated `berlin.bin`) store little-endian float32 rows of x, z, width, depth, height.
 - Proposed geometry is an approximate massing interpretation of the [Berlin city historical Schwarzpläne](https://www.berlin.de/sen/stadt/stadtdaten/stadtwissen/digitale-innenstadt/schwarzplaene/) and [German Historical Institute](https://germanhistorydocs.org/en/nazi-germany-1933-1945/model-of-the-world-capital-germania-following-plans-by-albert-speer-1939). The Great Hall, arch, southern station and a central avenue are simple geometric volumes. Coordinates and footprint masks are provisional, manually estimated and not survey-grade. Compare is illustrative; intersections do not establish actual historical demolition decisions. No 76-year urban evolution has been simulated yet.
 
 To regenerate the city data on macOS/Linux, use Python 3, Info-ZIP `unzip` with Deflate64 support, and NumPy + lxml:

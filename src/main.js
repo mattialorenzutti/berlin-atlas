@@ -1,0 +1,40 @@
+import './style.css';
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { HALL, SOUTH, ARCH, AXIS_ANGLE, AXIS_LENGTH,pointOnAxis, conflicts } from './scenario.js';
+const $=s=>document.querySelector(s), viewport=$('#viewport');
+const scene=new THREE.Scene();scene.background=new THREE.Color('#e1e5df');scene.fog=new THREE.Fog('#e1e5df',24000,85000);
+const camera=new THREE.PerspectiveCamera(45,1,5,150000);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));viewport.appendChild(renderer.domElement);
+let dirty=true;
+const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.dampingFactor=.12;controls.maxPolarAngle=Math.PI/2-.015;controls.minDistance=40;controls.maxDistance=70000;controls.zoomToCursor=true;
+const base=new THREE.Group(), affected=new THREE.Group(), project=new THREE.Group();scene.add(base,affected,project);
+const faceMaterial=(color)=>{const g=new THREE.BoxGeometry(1,1,1);const shades=[.90,.80,1,.69,.92,.78]; const colors=[];for(let i=0;i<24;i++){const c=new THREE.Color(color).multiplyScalar(shades[Math.floor(i/4)]);colors.push(c.r,c.g,c.b)};g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));return g;};
+const cityGeo=faceMaterial('#a3aba4'), conflictGeo=faceMaterial('#a3aba4');
+const defaultMat=new THREE.MeshBasicMaterial({vertexColors:true}), conflictMat=new THREE.MeshBasicMaterial({vertexColors:true}), compareMat=new THREE.MeshBasicMaterial({color:'#b16d58'});
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(90000,90000),new THREE.MeshBasicMaterial({color:'#d7ddd2'}));ground.rotation.x=-Math.PI/2;ground.position.y=-.2;scene.add(ground);
+const grid=new THREE.GridHelper(52000,52,'#c2cabd','#c9d1c5');grid.position.y=.01;scene.add(grid);
+const plannedMat=new THREE.MeshBasicMaterial({color:'#83a99a'}), edgeMat=new THREE.LineBasicMaterial({color:'#527e6e',transparent:true,opacity:.55});
+function addPart(geometry,x,y,z,angle=AXIS_ANGLE){const m=new THREE.Mesh(geometry,plannedMat);m.position.set(x,y,z);m.rotation.y=angle;project.add(m);const e=new THREE.LineSegments(new THREE.EdgesGeometry(geometry,25),edgeMat);e.position.copy(m.position);e.rotation.copy(m.rotation);project.add(e);return m;}
+function box(x,y,z,w,h,d){return addPart(new THREE.BoxGeometry(w,h,d),x,y,z)}
+// Great Hall, 315 m square, approx 290 m total height. Simplified envelope only.
+box(HALL.x,41,HALL.z,315,82,315);addPart(new THREE.CylinderGeometry(123,132,78,56),HALL.x,121,HALL.z);
+addPart(new THREE.SphereGeometry(130,48,24,0,Math.PI*2,0,Math.PI/2),HALL.x,160,HALL.z);
+// 170 x 117 x 119 m Triumphal Arch with indicative central opening, no iconography.
+// An opening that is flush with the ground is modeled as a single concave outline.
+const archShape=new THREE.Shape();archShape.moveTo(-85,0);archShape.lineTo(-27,0);archShape.lineTo(-27,60);archShape.absarc(0,60,27,Math.PI,0,true);archShape.lineTo(27,0);archShape.lineTo(85,0);archShape.lineTo(85,117);archShape.lineTo(-85,117);archShape.closePath();const ag=new THREE.ExtrudeGeometry(archShape,{depth:119,bevelEnabled:false,curveSegments:18});ag.translate(0,0,-59.5);addPart(ag,ARCH.x,0,ARCH.z);
+// Approximate southern station envelope. Not an archival facade reconstruction.
+box(SOUTH.x,18,SOUTH.z,800,36,180);
+const mid=pointOnAxis(AXIS_LENGTH/2);const road=new THREE.Mesh(new THREE.BoxGeometry(120,.4,AXIS_LENGTH),new THREE.MeshBasicMaterial({color:'#96b4a5'}));road.position.set(mid.x,.2,mid.z);road.rotation.y=AXIS_ANGLE;project.add(road);
+// Orientation label is kept in the HUD; north is negative model Z.
+const modes={berlin:['EXISTING CITY','Berlin','Official cadastral volumes, simplified into an untextured city model.'],compare:['SCENARIO COMPARISON','Compare','Green indicates hypothetical structures; rust indicates existing volumes that intersect the approximate plan.'],germania:['COUNTERFACTUAL STUDY','Germania','The same city base with conflicting volumes hidden and simplified proposed monuments inserted.']};
+let mode='berlin',count=0,removed=0;function setMode(next){dirty=true;mode=next;project.visible=mode!=='berlin';affected.visible=mode!=='germania';for(const o of affected.children)o.material=mode==='compare'?compareMat:conflictMat;document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));$('#mode-label').textContent=modes[mode][0];$('#scenario-title').textContent=modes[mode][1];$('#scenario-description').textContent=modes[mode][2];$('.planned-legend').hidden=mode==='berlin';$('.removed-legend').hidden=mode!=='compare';$('#count').textContent=count?(mode==='germania'?count-removed:count).toLocaleString('en-US'):'—';if(count)$('#status').textContent=mode==='compare'?`${removed.toLocaleString()} potential conflicts · approximate footprint`:`${count.toLocaleString()} source volumes · ${mode==='germania'?'alternative geometry':'2019 dataset'}`;}
+document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
+function view(target,pos){dirty=true;controls.target.set(...target);camera.position.set(...pos);controls.update()}
+function focus(){view([-1560,0,1500],[2700,5700,7600])}function overview(){view([-1700,0,1000],[21000,33000,27500])}function top(){const t=controls.target.clone();const d=controls.getDistance();view([t.x,0,t.z],[t.x,Math.max(800,d),t.z+.01])}
+$('#focus').onclick=focus;$('#overview').onclick=overview;$('#reset').onclick=focus;$('#top').onclick=top;focus();setMode('berlin');
+function resize(){dirty=true;const w=viewport.clientWidth,h=viewport.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false)}new ResizeObserver(resize).observe(viewport);resize();
+const d=new THREE.Object3D();function makeTile(arr,parent,geom,material){if(!arr.length)return;const mesh=new THREE.InstancedMesh(geom,material,arr.length/5);for(let i=0,j=0;i<arr.length;i+=5,j++){const [x,z,w,l,h]=arr.slice(i,i+5);d.position.set(x,h/2,z);d.scale.set(w,h,l);d.updateMatrix();mesh.setMatrixAt(j,d.matrix)}mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();parent.add(mesh);}
+async function load(){try{const m=await fetch(import.meta.env.BASE_URL+'data/berlin.json');if(!m.ok)throw new Error('Dataset not found. Run scripts/prepare_data.py first.');const meta=await m.json();const parts=meta.parts??['berlin.bin'];const chunks=await Promise.all(parts.map(async name=>{const res=await fetch(import.meta.env.BASE_URL+'data/'+name);if(!res.ok)throw new Error('Dataset part missing: '+name);return new Uint8Array(await res.arrayBuffer());}));const bytes=new Uint8Array(chunks.reduce((sum,chunk)=>sum+chunk.byteLength,0));let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}const data=new Float32Array(bytes.buffer);if(data.length!==meta.count*5)throw new Error('Invalid data length');const tiles=new Map();for(let i=0;i<data.length;i+=5){const x=data[i],z=data[i+1],w=data[i+2],l=data[i+3],h=data[i+4],key=`${Math.floor(x/2000)},${Math.floor(z/2000)}`;if(!tiles.has(key))tiles.set(key,[[],[]]);const hit=conflicts(x,z,w,l);if(hit)removed++;tiles.get(key)[hit?1:0].push(x,z,w,l,h)}let j=0;for(const [normal,hit] of tiles.values()){makeTile(normal,base,cityGeo,defaultMat);makeTile(hit,affected,conflictGeo,conflictMat);if(++j%15===0){$('#status').textContent=`Preparing city geometry… ${j}/${tiles.size}`;await new Promise(requestAnimationFrame)}}count=meta.count;setMode(mode);window.__atlasReady=true;window.__atlasStats={count,removed,tiles:tiles.size};}catch(e){$('#status').textContent=e.message;console.error(e)}}
+controls.addEventListener('change',()=>{dirty=true});
+renderer.setAnimationLoop(()=>{controls.update();if(!dirty)return;dirty=false;const a=controls.getAzimuthalAngle();$('.north').style.transform=`rotate(${a*180/Math.PI}deg)`;renderer.render(scene,camera)});load();

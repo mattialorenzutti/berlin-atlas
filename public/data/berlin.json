@@ -1,0 +1,45 @@
+{
+  "count": 633130,
+  "tiles": 1006,
+  "origin": [
+    391000,
+    5820000
+  ],
+  "crs": "EPSG:25833",
+  "stride": 5,
+  "fields": [
+    "x",
+    "z",
+    "width",
+    "depth",
+    "height"
+  ],
+  "source": "https://gdi.berlin.de/data/a_lod1/atom/LoD1.zip",
+  "sourceYear": 2019,
+  "coverage": "citywide",
+  "representation": "axis-aligned bounding volumes, flat terrain",
+  "parts": [
+    "berlin-000.bin",
+    "berlin-001.bin",
+    "berlin-002.bin",
+    "berlin-003.bin",
+    "berlin-004.bin",
+    "berlin-005.bin",
+    "berlin-006.bin",
+    "berlin-007.bin",
+    "berlin-008.bin",
+    "berlin-009.bin",
+    "berlin-010.bin",
+    "berlin-011.bin",
+    "berlin-012.bin",
+    "berlin-013.bin",
+    "berlin-014.bin",
+    "berlin-015.bin",
+    "berlin-016.bin",
+    "berlin-017.bin",
+    "berlin-018.bin",
+    "berlin-019.bin",
+    "berlin-020.bin",
+    "berlin-021.bin"
+  ]
+}
