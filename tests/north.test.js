@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {conflicts} from '../src/scenario.js';
-import {basin,northWings,northPoint,northStation,river} from '../src/north-plan.js';
+import {basin,northWings,northPoint,northStation,river,reaches,northConflict} from '../src/north-plan.js';
 import {buildNorth} from '../src/north.js';
 
 test('waterfront extends northwest with clear water between both banks',()=>{
@@ -38,6 +38,12 @@ test('the water surface, tunnel and trace use the same world coordinates as the 
     assert.equal(points.getX(i),x);
     assert.equal(points.getZ(i),z);
   }
+  const axis=new THREE.Line3(new THREE.Vector3().fromBufferAttribute(points,0),
+    new THREE.Vector3().fromBufferAttribute(points,points.count-1));
+  for(let i=0;i<points.count;i++){
+    const point=new THREE.Vector3().fromBufferAttribute(points,i);
+    assert.ok(axis.closestPointToPoint(point,true,new THREE.Vector3()).distanceTo(point)<.001);
+  }
   assert.ok(north.trace.material.depthTest===false);
   const camera=new THREE.PerspectiveCamera();
   camera.position.set(middle.x,80,middle.z);
@@ -49,4 +55,27 @@ test('the water surface, tunnel and trace use the same world coordinates as the 
       assert.ok(mesh.geometry.attributes.position.array.every(Number.isFinite));
     }
   });
+});
+
+test('1938 open reaches flare from the portals and clear the occupied banks',()=>{
+  const project=new THREE.Group();
+  buildNorth(project,new THREE.MeshBasicMaterial({vertexColors:true}));
+  project.updateMatrixWorld();
+  for(const [i,reach] of reaches.entries()){
+    const [x,n,s]=reach[0];
+    assert.deepEqual([x,(s+n)/2],river[i+1]);
+    let area=0;
+    for(let j=1;j<reach.length;j++){
+      const [x0,n0,s0]=reach[j-1],[x1,n1,s1]=reach[j];
+      area+=Math.abs(x1-x0)*(s0-n0+s1-n1)/2;
+      const mid=(x0+x1)/2,z=(n0+n1+s0+s1)/4;
+      assert.ok(northConflict(mid,z,1,1));
+      assert.equal(northConflict(mid,Math.min(n0,n1)-15,1,1),false);
+      const ray=new THREE.Raycaster(new THREE.Vector3(mid,100,z),new THREE.Vector3(0,-1,0));
+      assert.ok(Math.abs(ray.intersectObject(project)[0].point.y-.24)<.01);
+    }
+    // OSM water in matching X windows, Z from −310 to +40 m.
+    const ratio=area/[10176,11675][i];
+    assert.ok(ratio>2.75 && ratio<3);
+  }
 });

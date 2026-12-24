@@ -1,56 +1,50 @@
 // Distances in the Great Hall frame, with +Z towards the avenue.
 // See docs/alignment.md for the 1942 overlay and the elevation references.
-export const square={x:0,z:281.5,w:420,d:247};
+// Estimated west boundary from the 1942 planning overlay, not a surveyed wall.
+import {palace,palaceFront,palaceBlocks} from './palace.js';
+export {palaceFront};
+const east=210;
+export const square={x:(palaceFront+east)/2,z:281.5,w:east-palaceFront,d:247};
 export const entrance=44; // half the south opening
 export const governmentSites=[
-  {name:'Palace',x:-407,z:283,w:394,d:244},
+  {name:'Palace',x:(-604+palaceFront)/2,z:282,w:604+palaceFront,d:246},
   {name:'Chancellery',x:-202,z:441,w:316,d:72},
   {name:'OKW',x:176,z:441,w:264,d:72},
   {name:'Reichstag extension',x:260,z:54,w:164,d:252}
 ];
 
-export function squareBuildings({box,drum,addPanel}){
-  // West side. The three wings surround a garden open towards the west.
-  // No regular window grid on the paired-column elevation facing the square.
-  box(-238,21,282,56,42,246);
-  for(const y of [3,35,42])box(-238,y,282,59,1.8,247,1.15);
-  box(-237,46,282,51,8,86);
-  box(-237,50,282,55,1.5,90,1.17);
-  box(-209,18,282,2,29,224,.34);
-  for(let j=-10;j<=10;j++){
-    if(!j)continue;
-    for(const delta of [-1.75,1.75]){
-      const z=282+j*10.4+delta;
-      drum(-204,18,z,1.25,29,1.14,10);
-      box(-204,3.8,z,3.3,1.5,3.3);
-      box(-204,32,z,3.3,1.4,3.3);
-    }
-  }
-  box(-206,34,282,12,3,232,1.13);
-  box(-207,9,282,5,17,15,.22);
-  box(-207,21,282,5,14,7,.18);
-  box(-201,14,282,13,1.3,22,1.21);
-  box(-195,15.5,282,1,2,22);
-  for(const sign of [-1,1]){
-    const z=282+sign*115;
-    box(-210,21,z,22,42,17);
-    box(-210,43,z,24,2,19,1.18);
-    box(-199,21,z,2,30,10,.56);
-  }
-  // Recessed garden paths and a central reflecting pool behind the palace.
-  addPanel(-432,1,291,324,1,142,'#536951');
-  addPanel(-432,1.7,291,324,.5,10,'#c4bfb1');
-  addPanel(-432,1.7,291,11,.5,142,'#c4bfb1');
-  addPanel(-432,2,291,86,.7,30,'#d6cdb8');
-  addPanel(-432,2.4,291,81,.3,25,'#376875');
+// The 1940 scheme connects both neighbours. These joins close the gaps
+// between model envelopes, without claiming surveyed passage dimensions.
+const front=palaceBlocks.find(block=>block.portal);
+const south=governmentSites.find(site=>site.name==='Chancellery');
+const start=south.x-south.w/2;
+const edge=front.z+front.d/2;
+const gap=south.z-south.d/2-edge;
+export const southJoin={x:(start+palaceFront)/2,z:edge+gap/2,w:palaceFront-start,d:gap};
+export const galleries=[-1,1].map(side=>{
+  const end=side<0?front.x:197;
+  const span=Math.abs(end)-155;
+  return {
+    gallery:{x:side*(155+span/2),z:152,w:span,d:11},
+    pavilion:{x:end,z:side<0?front.z-front.d/2-8.5:152,w:14,d:17}
+  };
+});
+
+export function squareBuildings(parts){
+  const {box,drum}=parts;
+  palace(parts);
+  const {x,z,w,d}=southJoin;
+  box(x,15,z,w,30,d);
+  box(x,30,z,w,1.2,d,1.1);
 
   for(const side of [-1,1]){
     // Arcaded links across the shoulders of the hall.
-    const x=side*181;
-    for(let j=-3;j<=3;j++)drum(x+j*6,10,152,1,20,1.15,8);
-    box(x,21,152,49,3,11);
-    box(side*197,14,152,14,28,17);
-    box(side*197,29,152,16,2,19,1.18);
+    const {gallery:g,pavilion:p}=galleries[side<0?0:1];
+    const n=Math.round(g.w/6);
+    for(let j=0;j<n;j++)drum(side*(155+(j+.5)*g.w/n),10,g.z,1,20,1.15,8);
+    box(g.x,21,g.z,g.w,3,g.d);
+    box(p.x,14,p.z,p.w,28,p.d);
+    box(p.x,29,p.z,p.w+2,2,p.d+2,1.18);
     // Raised end bays flanking the principal entrance to the avenue.
     const pier=side*(entrance+21);
     box(pier,25,440,42,50,74);
@@ -80,7 +74,8 @@ export function squareBuildings({box,drum,addPanel}){
   box(260,.25,351,100,.5,16,.59);
   // Low paving border leaves an unobstructed sightline through the centre.
   for(const sign of [-1,1]){
-    box(sign*198,.58,281,4,.14,235,.81);
-    box(sign*126,.58,395,140,.14,4,.81);
+    const edge=sign<0?palaceFront+12:east-12;
+    box(edge,.58,281,4,.14,235,.81);
+    box((edge+sign*56)/2,.58,395,Math.abs(edge)-56,.14,4,.81);
   }
 }

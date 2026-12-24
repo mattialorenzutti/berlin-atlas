@@ -1,5 +1,6 @@
+import {palaceFront} from './square.js';
 import {buildNorth} from './north.js';
-import {northPoint,northBlocks} from './north-plan.js';
+import {northPoint,northBlocks,river} from './north-plan.js';
 import {addGermaniaFacades} from './germania-facades.js';
 import {buildPrecincts,addAvenue} from './germania.js';
 import {precinctCount,circle} from './precincts.js';
@@ -123,9 +124,13 @@ $('#places').onchange=event=>{
     station:{...northPoint(0,-1350),eye:[340,243,505],y:32,aspect:1.35},
     waterfront:{...northPoint(0,-310),eye:[-405,82,-751],y:52},
     rathaus:{...northPoint(-269,-610),eye:[244,112,-40],y:32},
-    spree:{...HALL,eye:[80,1450,465],y:0,aspect:1.2},
+    spree:{...pointOnAxis(86),eye:[-14,1200,238],y:0,aspect:1.54},
+    spreeEast:{x:river[1][0],z:river[1][1],eye:[136,36,-35],y:6,aspect:1.35},
+    spreeWest:{x:river.at(-2)[0],z:river.at(-2)[1],eye:[-148,39,-68],y:6,aspect:1.35},
     square:{...pointOnAxis(242,-48),eye:[155,638,629],y:55,aspect:1.38},
-    palace:{...pointOnAxis(284,-210),eye:[229,84,51],y:18,aspect:1.35},
+    palace:{...pointOnAxis(282,palaceFront),eye:[218,49,56],y:21,aspect:1.5},
+    palaceDetail:{...pointOnAxis(282,palaceFront),eye:[67,10,44],y:23,aspect:1.2},
+    palacePlan:{...pointOnAxis(282,-407),eye:[6,438,55],y:0,aspect:1.38},
     portico:{...pointOnAxis(160),eye:[30,33,147],y:36},
     arcade:{...pointOnAxis(stationAt(528),-91),eye:[86,24,52],y:17},
     hall:{...HALL,eye:[282,306,555],y:110},
@@ -135,7 +140,7 @@ $('#places').onchange=event=>{
     plaza:{...pointOnAxis(circle.z,circle.x),eye:[425,550,530],y:12}
   }[event.target.value];
   if(planned && mode==='berlin')setMode('germania');
-  if(event.target.value==='spree')traceRiver(true);
+  if(event.target.value.startsWith('spree'))traceRiver(event.target.value==='spree');
   const place=planned || places[event.target.value];
   if(!place)return;
   const {x,z,y,eye}=place;

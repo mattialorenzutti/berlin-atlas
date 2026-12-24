@@ -54,4 +54,16 @@ The [Berlin 1942 overlay, first sheet](https://www.berlin.de/sen/stadt/_assets/s
 
 The [palace description](https://de.wikipedia.org/wiki/F%C3%BChrerpalast#Architektur) and [account of the four frontages](https://fr.wikipedia.org/wiki/Welthauptstadt_Germania#Les_b%C3%A2timents_de_la_place_Adolf_Hitler) inform the interpretation of the supplied model photograph. The palace has three wings around a west-facing garden, paired columns and a largely blind façade. The south side has a Chancellery wing on the west and an OKW block on the east. Their raised end bays frame the avenue. The existing Reichstag remains on the east, with an additional courtyard block towards the hall. Its modern glass dome belongs to the contemporary scenario.
 
-The 420 × 247 m paving, 88 m opening, garden layout, rooflines, side links and tower heights are estimates in the local hall frame. The southern boundary leaves the Brandenburg Gate axis open. The model excludes historical political imagery and interior layouts.
+The 452 × 247 m paving, 88 m opening, garden layout, rooflines, side links and tower heights are estimates in the local hall frame. The southern boundary leaves the Brandenburg Gate axis open. The model excludes historical political imagery and interior layouts.
+
+### West frontage registration
+
+The previous plaza edge was at local X = −210 m. In the first sheet, at 4 pixels per PDF point in the crop defined above, the west planning boundary reads around u = 207.6 at v = 246–330. Inverting the hall frame gives offsets around −247 to −240 m. The working façade plane is now −242 m, 32 m farther west. The western garden limit stays at −604 m. Columns and the balcony project beyond the wall. The southern entrance edges around (270, 333) and (298, 334) give roughly −46 and +41 m. The model keeps the existing ±44 m opening. These readings represent the limits of a planning zone. They do not establish an exact façade line. The north garden wing and the east extension still require a dimensioned plan.
+
+For a local comparison sheet, save the Berlin PDF as `raw/schwarzplan.pdf` and run `PYTHON=raw/env/bin/python node scripts/check_square.mjs > raw/square.html` with PyMuPDF installed. The overlay uses the model geometry and the same two-point registration. Keep the sheet local.
+
+## Spree diversion · 1938
+
+The [12 April 1938 announcement, p. 4](https://img.sub.uni-hamburg.de/kitodo/PPN1699277745_19380412MO/PDF/00000004.pdf) describes a straight covered reach in front of the hall and almost three times the water area on either side. It supplies no surveyed bank coordinates. In the model, a straight line joins (−1075, −42) and (−1905, −111) in city coordinates. The 3D mesh, cyan trace and comparison sheet share these endpoints. The portal façades, water depth and width are illustrative. The model does not simulate navigation, structural clearance or flow.
+
+The east and west reaches use bank sections in src/north-plan.js. To compare surface areas, intersect the union of the OpenStreetMap triangles in public/data/water.bin (little-endian signed 16-bit X,Z pairs) with the X interval of each reach and Z from −310 to +40 m. Measured modern water areas are 10,176 m² east and 11,675 m² west. The model polygons cover 29,412 and 33,240 m² respectively before edge trim. This calibrates the visual scale against modern water, not measured 1938 conditions. The separate basin to the north is excluded.

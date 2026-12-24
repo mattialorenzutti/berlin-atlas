@@ -108,7 +108,8 @@ test('Großer Platz has three built sides and a central opening to the south',()
     const start=mesh.localToWorld(new THREE.Vector3(x,350,z));
     return new THREE.Raycaster(start,new THREE.Vector3(0,-1,0)).intersectObject(mesh)[0]?.point.y??0;
   };
-  assert.ok(height(-235,282)>40);
+  assert.ok(height(-250,282)>40);
+  assert.ok(height(-210,282)<1);
   assert.ok(height(185,140)>25);
   assert.ok(height(0,0)>250);
   for(const sign of [-1,1]){
@@ -117,4 +118,54 @@ test('Großer Platz has three built sides and a central opening to the south',()
   }
   for(const x of [-38,0,38])for(let z=190;z<575;z+=10)assert.ok(height(x,z)<1);
   for(const x of [-165,0,165])for(const z of [205,280,380])assert.ok(height(x,z)<1);
+});
+
+test('1942 planning boundaries constrain the palace front and avenue entrance',async()=>{
+  const {AXIS_ANGLE}=await import('../src/alignment.js');
+  const {square,entrance,palaceFront}=await import('../src/square.js');
+  function offset(u,v){
+    const dx=-1183+3.09374*(u-375)-.05469*(v-290)-HALL.x;
+    const dz=40+.05469*(u-375)+3.09374*(v-290)-HALL.z;
+    return dx*Math.cos(AXIS_ANGLE)-dz*Math.sin(AXIS_ANGLE);
+  }
+  assert.equal(square.x-square.w/2,palaceFront);
+  assert.equal(square.x+square.w/2,210);
+  // Two map pixels of tolerance for manual readings, not survey accuracy.
+  for(const v of [246,330])assert.ok(Math.abs(offset(207.6,v)-palaceFront)<6.2);
+  assert.ok(Math.abs(offset(270,333)+entrance)<6.2);
+  assert.ok(Math.abs(offset(298,334)-entrance)<6.2);
+});
+
+test('palace has a 110 m open court and two accessible side courts',()=>{
+  const mesh=buildPrecincts(new THREE.Group(),new THREE.MeshBasicMaterial());
+  mesh.updateMatrixWorld();
+  function distance(x,y,z,dx,dy,dz){
+    const start=mesh.localToWorld(new THREE.Vector3(x,y,z));
+    const direction=new THREE.Vector3(dx,dy,dz).transformDirection(mesh.matrixWorld);
+    return new THREE.Raycaster(start,direction).intersectObject(mesh,false)[0]?.distance??Infinity;
+  }
+  // The axial passage reaches the court but stops at the reception range.
+  assert.ok(Math.abs(distance(-210,4,282,-1,0,0)-158)<.01);
+  assert.ok(distance(-210,12,286,-1,0,0)<30);
+  for(const s of [-1,1]){
+    assert.ok(Math.abs(distance(-313,18,282,s,0,0)-55)<.01);
+    assert.ok(distance(-313,4,282,0,0,s)>59);
+    for(const offset of [0,59])assert.ok(distance(-313,2,282+s*offset,0,1,0)===Infinity);
+  }
+});
+
+test('palace joins the western gallery and the Chancellery without filling the square',()=>{
+  const mesh=buildPrecincts(new THREE.Group(),new THREE.MeshBasicMaterial());
+  mesh.updateMatrixWorld();
+  const height=(x,z)=>{
+    const start=mesh.localToWorld(new THREE.Vector3(x,350,z));
+    return new THREE.Raycaster(start,new THREE.Vector3(0,-1,0)).intersectObject(mesh,false)[0]?.point.y??0;
+  };
+  for(let x=-250;x<=-150;x++)assert.ok(height(x,152)>20);
+  for(let z=152;z<=164;z+=.5)assert.ok(height(-250,z)>20);
+  for(let z=401;z<=407;z+=.5){
+    for(const x of [-350,-313,-250])assert.ok(height(x,z)>25);
+  }
+  assert.ok(height(-220,403)<1);
+  assert.ok(height(-230,165)<1);
 });

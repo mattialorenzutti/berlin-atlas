@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {basin,district,northWings,oldBend,river} from './north-plan.js';
+import {basin,district,northWings,oldBend,river,reaches,banks,waterOutline} from './north-plan.js';
 import {addGermaniaFacades} from './germania-facades.js';
 
 // Bake diffuse tones into a small number of static meshes like the southern plan.
@@ -200,26 +200,50 @@ function diversion(project,baseMaterial){
       land.box(-1425+side*162+offset,.245,-506,41,.04,158,'#536653');
     }
   }
-  // Overlap the surveyed channel beyond the rounded ends of the fill.
-  for(const [a,b] of [[[-950,-21],river[0]],[river.at(-1),[-1993,-97]]]){
-    segment(a,b,49,.21,'#207eaa');
-  }
-  for(const [x,z] of [river[0],river.at(-1)]){
-    land.add(new THREE.CylinderGeometry(24.5,24.5,.05,24),x,.21,z,'#207eaa');
-  }
-  for(const i of [0,river.length-2]){
-    segment(river[i],river[i+1],57,.13,'#bdb6a3');
-    segment(river[i],river[i+1],49,.21,'#207eaa');
-    const [x,z]=river[i===0?1:i];
-    land.box(x,2,z,7,4,59,'#d3cbb6');
+  // Cover the sliver of the modern channel south of the western quay.
+  // Stop at the palace garden, whose paving sits above this infill.
+  land.box(-1980,.07,-75,190,.05,43,fill);
+  for(const reach of reaches){
+    const outline=waterOutline(reach).map(([x,z])=>new THREE.Vector2(x,-z));
+    const water=new THREE.ShapeGeometry(new THREE.Shape(outline)).rotateX(-Math.PI/2);
+    land.add(water,0,.24,0,'#207eaa');
+    for(const bank of banks(reach)){
+      for(let i=1;i<bank.length;i++){
+        segment(bank[i-1],bank[i],8,.36,'#c9c1ac');
+        segment(bank[i-1],bank[i],1.4,.47,'#f3e8cd');
+      }
+    }
+    const [x,n,s]=reach[0];
+    // Indicative segmental stone vault. The dark recess marks where the
+    // water disappears below the ground layer without cutting the base map.
+    const z=(n+s)/2,side=Math.sign(reach[1][0]-x);
+    const arch=new THREE.Shape();
+    arch.moveTo(-26,0);
+    arch.lineTo(-21,0);
+    arch.lineTo(-21,1.7);
+    arch.quadraticCurveTo(0,10.5,21,1.7);
+    arch.lineTo(21,0);
+    arch.lineTo(26,0);
+    arch.lineTo(26,8);
+    arch.lineTo(-26,8);
+    arch.closePath();
+    const stone=new THREE.ExtrudeGeometry(arch,{depth:7,bevelEnabled:false,curveSegments:18});
+    land.add(stone.rotateY(Math.PI/2),x-3.5,0,z,'#d3cbb6');
+    land.box(x-side*3,3,z,.4,6.1,43,'#14262b');
+    land.box(x,8.3,z,9,.8,55,'#eee3c9');
+    land.box(x,9.2,z,7.6,1,54,'#b8ae97');
+    for(const bank of [n,s]){
+      land.box(x,4.7,bank,11,9.4,7,'#d3cbb6');
+      land.box(x,9.7,bank,12,.8,8,'#eee3c9');
+    }
   }
   land.finish();
-  const path=new THREE.CatmullRomCurve3(river.slice(1,-1).map(([x,z])=>new THREE.Vector3(x,-8,z)));
+  const path=new THREE.LineCurve3(...river.slice(1,-1).map(([x,z])=>new THREE.Vector3(x,-8,z)));
   // Both map and aerial backgrounds have depth writes off. A depth-only lid
   // keeps the buried channel below either surface without repainting streets.
-  const lid=new THREE.Mesh(new THREE.PlaneGeometry(840,150).rotateX(-Math.PI/2),
+  const lid=new THREE.Mesh(new THREE.PlaneGeometry(820,240).rotateX(-Math.PI/2),
     new THREE.MeshBasicMaterial({colorWrite:false}));
-  lid.position.set(-1455,-.18,-67);
+  lid.position.set(-1470,-.18,-51);
   lid.renderOrder=-.5;
   project.add(lid);
   const tube=new THREE.TubeGeometry(path,60,1,12);
@@ -237,6 +261,14 @@ function diversion(project,baseMaterial){
   const trace=new THREE.Line(new THREE.BufferGeometry().setFromPoints(path.getSpacedPoints(60)),
     new THREE.LineDashedMaterial({color:'#36dcff',dashSize:15,gapSize:8,depthTest:false,depthWrite:false,transparent:true}));
   trace.computeLineDistances();
+  // Keep the trace legible against both the light stone and dark map.
+  const outline=new THREE.Mesh(new THREE.PlaneGeometry(path.getLength(),5).rotateX(-Math.PI/2),
+    new THREE.MeshBasicMaterial({color:'#073346',depthTest:false,depthWrite:false,transparent:true,opacity:.82}));
+  outline.position.copy(path.getPoint(.5));
+  const axis=path.getTangent(.5);
+  outline.rotation.y=-Math.atan2(axis.z,axis.x);
+  outline.renderOrder=19;
+  trace.add(outline);
   trace.renderOrder=20;
   project.add(trace);
   return trace;

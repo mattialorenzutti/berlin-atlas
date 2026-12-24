@@ -74,7 +74,33 @@ export function buildPrecincts(project,material){
   drum(circle.x,.32,circle.z,circle.r,.64,.68);
   drum(circle.x,1,circle.z,52,2,.94);
   drum(circle.x,2,circle.z,37,2,.36);
-  squareBuildings({box,drum,addPanel:(x,y,z,w,h,d,color)=>{
+  function fluted(x,y,z,r,h){
+    const shaft=new THREE.CylinderGeometry(r,r,h,32,1,true);
+    const p=shaft.attributes.position;
+    const row=p.count/2;
+    for(let i=1;i<row;i+=2){
+      for(const j of [i,i+row])p.setXYZ(j,p.getX(j)*.88,p.getY(j),p.getZ(j)*.88);
+    }
+    const facets=shaft.toNonIndexed();
+    facets.computeVertexNormals();
+    add(facets,x,y,z,1.24);
+  }
+  // Cut the round-headed passage through the entire east range.
+  function archway(start,z,depth){
+    const profile=new THREE.Shape();
+    profile.moveTo(-8,0);
+    profile.lineTo(-5,0);
+    profile.lineTo(-5,8);
+    profile.absarc(0,8,5,Math.PI,0,true);
+    profile.lineTo(5,0);
+    profile.lineTo(8,0);
+    profile.lineTo(8,14);
+    profile.lineTo(-8,14);
+    profile.closePath();
+    const arch=new THREE.ExtrudeGeometry(profile,{depth,curveSegments:16,bevelEnabled:false});
+    add(arch.rotateY(Math.PI/2),start,0,z);
+  }
+  squareBuildings({box,drum,fluted,archway,addPanel:(x,y,z,w,h,d,color)=>{
     const g=new THREE.BoxGeometry(w,h,d).toNonIndexed().translate(x,y,z);
     const c=new THREE.Color(color),rgb=new Float32Array(g.attributes.position.count*3);
     for(let i=0;i<rgb.length;i+=3)c.toArray(rgb,i);

@@ -21,8 +21,23 @@ for(const {x,z,w,d,h,bays} of northBlocks){
     northWings.push({x,z:z+(i/bays-.5)*(d-24),w:w-52,d:24,h:h-3});
   }
 }
-// Section beneath the forecourt is shown with a dashed surface trace.
-export const river=[[-996,-27],[-1075,-54],[-1330,-55],[-1610,-58],[-1840,-91],[-1929,-121]];
+// 1938 straight cut. Cross sections run from each portal to the modern
+// channel, as [world X, north bank Z, south bank Z] in metres. Illustrative
+// contours, constrained by the palace garden and Reichstag extension.
+export const reaches=[
+  [[-1075,-66.5,-17.5],[-1064,-120,4],[-1045,-150,21],[-1012,-167,30],
+   [-973,-164,27],[-936,-139,15],[-902,-84,3],[-880,-54,-1]],
+  [[-1905,-135.5,-86.5],[-1920,-223,-87],[-1945,-282,-88],[-1983,-312,-90],
+   [-2022,-308,-92],[-2050,-260,-94],[-2062,-213,-94],[-2078,-136,-37],[-2110,-77,-21]]
+];
+export const banks=sections=>[1,2].map(k=>sections.map(row=>[row[0],row[k]]));
+export function waterOutline(sections){
+  const [north,south]=banks(sections);
+  return north.concat(south.reverse());
+}
+const centre=([x,n,s])=>[x,(n+s)/2];
+const [east,west]=reaches;
+export const river=[centre(east.at(-1)),centre(east[0]),centre(west[0]),centre(west.at(-1))];
 export const district={left:-464,right:464,front:36,back:-1610};
 // Replace the modern bend between the two daylight sections. Follow its
 // curved banks with small local segments rather than clearing the whole area.
@@ -30,15 +45,22 @@ export const oldBend=[[-1050,-44],[-1120,-101],[-1154,-166],[-1164,-245],
   [-1199,-329],[-1316,-425],[-1438,-462],[-1557,-439],[-1634,-390],
   [-1693,-309],[-1759,-220],[-1826,-171],[-1929,-121]];
 export function northConflict(x,z,w,d){
-  if(z-d/2>30 || z+d/2< -2300 || x+w/2< -2700 || x-w/2> -800)return false;
+  if(z-d/2>50 || z+d/2< -2300 || x+w/2< -2700 || x-w/2> -800)return false;
   const dx=x-basin.x,dz=z-basin.z,u=c*dx-s*dz,v=s*dx+c*dz;
   const a=(c*w+s*d)/2,b=(s*w+c*d)/2;
   if(u+a>=district.left && u-a<=district.right && v+b>=district.back && v-b<=district.front)return true;
   // Quays joining the southern end to the rear of the hall.
   if(x+w/2>=-1650 && x-w/2<=-1200 && z+d/2>=-760 && z-d/2<=-390)return true;
-  for(const i of [0,river.length-2]){
-    const [east,ez]=river[i],[west,wz]=river[i+1];
-    if(x+w/2>=west && x-w/2<=east && z+d/2>=wz-28 && z-d/2<=ez+28)return true;
+  // Clip each bank segment to the building's X range before testing Z.
+  // Do not remove modern blocks on the dry side of a tapered quay.
+  const half=w/2+5,depth=d/2+5;
+  for(const reach of reaches)for(let i=1;i<reach.length;i++){
+    const [x0,n0,s0]=reach[i-1],[x1,n1,s1]=reach[i];
+    const lo=Math.max(x-half,Math.min(x0,x1)),hi=Math.min(x+half,Math.max(x0,x1));
+    if(lo>hi)continue;
+    const a=(lo-x0)/(x1-x0),b=(hi-x0)/(x1-x0);
+    if(z+depth>=n0+Math.min(a*(n1-n0),b*(n1-n0)) &&
+       z-depth<=s0+Math.max(a*(s1-s0),b*(s1-s0)))return true;
   }
   return false;
 }

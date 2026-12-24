@@ -1,4 +1,5 @@
 import {square,governmentSites} from './square.js';
+import {gardenWings} from './palace.js';
 import {ARCH_DISTANCE,AXIS_LENGTH,stationAt} from './alignment.js';
 // Approximate extents traced on the supplied 736 × 462 plan, north to the right.
 // Pixel 139 is the station, 294 the arch. Internal wings and heights are inferred.
@@ -60,9 +61,7 @@ for(const sign of [-1,1])for(const end of [-1,1]){
 }
 // West palace garden and the two distinct southern courtyard blocks.
 // The square-facing west wall and the entrance towers have custom façades.
-wing(-435,198,338,40,28);
-wing(-435,384,338,42,31);
-wing(-284,290.5,36,145,32);
+wings.push(...gardenWings);
 court(-223,441,274,72,33,'double');
 court(197,441,222,72,33,'double');
 court(260,54,164,252,32,'double');

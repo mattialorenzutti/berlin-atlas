@@ -30,6 +30,8 @@ For a static preview without Node, serve the included `dist/` separately if supp
 
 ## Development roadmap
 
+[Detailed plan in Italian](docs/roadmap.md) · Großer Platz, pedestrian surfaces, lighting, street furniture and historical scenarios.
+
 - v0.1: vanilla Three.js/Vite, unlit flat-color geometry, city-scale camera, and scenario visibility. A small spike rather than the proposed long-term Next.js/R3F architecture.
 - Next: georeferenced original plan with documented control-point uncertainty, additional individually attributed reconstructed buildings, physical building picking and metadata.
 - Later: modern civic adaptive reuse, trees and mobility, historical scenarios, and first-person navigation. Separate historical evidence from hypothetical 2026 additions.
