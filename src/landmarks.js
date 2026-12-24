@@ -31,14 +31,34 @@ function parliamentFinish(color,modernRoof){
 
 function parliamentMaterial(){
   const mat=new THREE.MeshStandardMaterial();
+  mat.userData.nightKind='parliament';
   mat.onBeforeCompile=shader=>{
-    shader.vertexShader='attribute vec4 parliamentSurface; varying vec4 finishData;\n'+
+    shader.vertexShader='attribute vec4 parliamentSurface; varying vec4 finishData; varying vec3 localStone;\n'+
       shader.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
         finishData=parliamentSurface;
+        localStone=position;
       `);
-    shader.fragmentShader='varying vec4 finishData;\n'+shader.fragmentShader
-      .replace('#include <color_fragment>', 'diffuseColor.rgb=finishData.rgb;')
+    shader.fragmentShader='varying vec4 finishData; varying vec3 localStone;\n'+shader.fragmentShader
+      .replace('#include <color_fragment>',`
+        diffuseColor.rgb=finishData.rgb;
+        if(finishData.a<.5){
+          vec3 p=localStone;
+          vec2 uv=vec2(p.x+p.z,p.y)/vec2(1.56,.735);
+          uv.x+=mod(floor(uv.y),2.)*.5;
+          vec2 cell=floor(uv);
+          float variation=fract(sin(dot(cell,vec2(12.9898,78.233)))*437.5);
+          vec2 seam=min(fract(uv),1.-fract(uv));
+          float edge=min(seam.x,seam.y);
+          float blend=1.-smoothstep(.22,.66,length(fwidth(uv)));
+          diffuseColor.rgb*=mix(.92,.72+.27*variation+.11*smoothstep(0.,.06,edge),blend);
+          // Weathered parapets and sheltered stone below the projecting courses.
+          float course=min(abs(p.y-25.9),abs(p.y-35.5));
+          diffuseColor.rgb*=1.-.26*exp(-course*2.)-.33*smoothstep(36.6,38.2,p.y);
+          diffuseColor.rgb*=1.-.24*(1.-smoothstep(.3,1.8,p.y));
+        }else if(finishData.a<1.5){
+          diffuseColor.rgb*=.65+.68*smoothstep(6.,26.,localStone.y);
+        }`)
       .replace('#include <roughnessmap_fragment>',`
         float roughnessFactor=finishData.a<.5 ? .82 : finishData.a<1.5 ? .16 : .44;
       `)
@@ -110,22 +130,39 @@ function gate(add){
 }
 
 function dome(add){
-  const steel='#dbdfdc';
+  const steel='#7c898f';
   const ring=(r,y,t)=>add(new THREE.TorusGeometry(r,t,6,56).rotateX(Math.PI/2),0,y,0,steel);
-  const base=28.1;
+  const base=24.15;
   add(new THREE.CylinderGeometry(20,21,1,48),0,base+.5,0,'#72797a');
   add(new THREE.CylinderGeometry(6,1,21,28),0,base+11,0,'#98adbb');
   for(let j=0;j<17;j++){
-    const t=j*.085;
+    const t=j*1.318/16;
     ring(20*Math.cos(t),base+1+22.5*Math.sin(t),.18);
   }
+  ring(5.03,base+23.12,.21);
   for(let i=0;i<24;i++){
     const angle=i*Math.PI/12;
     const points=Array.from({length:15},(_,j)=>{
-      const t=j*.096,r=20*Math.cos(t);
+      const t=j*1.318/14,r=20*Math.cos(t);
       return new THREE.Vector3(r*Math.cos(angle),base+1+22.5*Math.sin(t),r*Math.sin(angle));
     });
     add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),14,.23,5),0,0,0,steel);
+  }
+  for(const x of [-39,37])for(const z of [-59.7,59.7]){
+    for(const [band,color] of ['#181819','#d7222a','#ffcc21'].entries()){
+      const sheet=new THREE.PlaneGeometry(1,1,10,2);
+      const p=sheet.attributes.position;
+      for(let j=0;j<p.count;j++){
+        const u=p.getX(j)+.5,v=band+.5-p.getY(j);
+        p.setXYZ(j,x+.48*Math.sin(u*8)+.31*u,49.25-v*1.07-2.9*u-.15*Math.sin(u*6),z+.12+u*(2.54+.31*v));
+      }
+      sheet.computeVertexNormals();
+      add(sheet,0,0,0,color);
+      const reverse=sheet.clone(),index=reverse.index.array;
+      for(let i=0;i<index.length;i+=3)[index[i],index[i+1]]=[index[i+1],index[i]];
+      reverse.computeVertexNormals();
+      add(reverse,0,0,0,color);
+    }
   }
   for(const phase of [0,Math.PI]){
     const points=Array.from({length:90},(_,i)=>{
@@ -174,13 +211,34 @@ export function landmarks(scene){
   const roof=model(dome,{x:0,z:0});
   const current=roof.geometry;
   const historic=model(wallotRoof,{x:0,z:0}).geometry;
-  reichstag.add(roof);
+  // Open oculus and a thin reflective glass envelope over the double ramp.
+  const shell=new THREE.SphereGeometry(19.94,96,32,0,2*Math.PI,Math.PI/2-1.318,1.318);
+  shell.scale(1,22.46/19.94,1).translate(0,25.15,0);
+  const panes=new THREE.Mesh(shell,new THREE.MeshBasicMaterial({
+    color:'#608298',transparent:true,depthWrite:false,opacity:.43,fog:true
+  }));
+  panes.name='Foster · glazing';
+  panes.material.onBeforeCompile=shader=>{
+    shader.vertexShader='varying float rim;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+      #include <project_vertex>
+      rim=1.-abs(dot(normalize(normalMatrix*normal),normalize(-mvPosition.xyz)));
+    `);
+    shader.fragmentShader='varying float rim;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+      #ifdef USE_FOG
+        outgoingLight=mix(outgoingLight*.32,fogColor,.23+.68*rim);
+      #endif
+      diffuseColor.a+=.29*rim;
+      #include <opaque_fragment>
+    `);
+  };
+  reichstag.add(roof,panes);
   const tvTower=model(tower,places.tower);
   const meshes=[model(gate,places.gate,.087),reichstag,tvTower];
   scene.add(...meshes);
   const physical=parliamentMaterial();
   return (camera,historical=false,textured=false)=>{
     roof.material.sunlit=reichstag.material.sunlit=textured ? physical : null;
+    panes.visible=!historical;
     roof.geometry=historical ? historic : current;
     for(const m of meshes)m.visible=!(historical && m===tvTower) && camera.position.distanceToSquared(m.position)<12000**2;
   };

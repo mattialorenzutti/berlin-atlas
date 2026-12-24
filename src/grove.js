@@ -42,30 +42,6 @@ function leafSpray(){
   return map;
 }
 
-export function lawnTexture(){
-  const n=256,grass=new Uint8ClampedArray(n*n*4),rnd=random(310);
-  const wave=(u,v)=>Math.sin(u*tau+Math.cos(v*tau));
-  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-    const u=x/n,v=y/n,k=4*(y*n+x);
-    const patch=wave(2*u+v,3*v)+.48*wave(7*v,5*u)+.27*wave(u*11+7*v,4*u);
-    const value=201+patch*12+54*(rnd()-.5);
-    grass[k]=value+9*patch;
-    grass[k+1]=value;
-    grass[k+2]=value-8*patch;
-    grass[k+3]=255;
-  }
-  const map=new THREE.DataTexture(new Uint8Array(grass.buffer),n,n);
-  map.colorSpace=THREE.SRGBColorSpace;
-  map.wrapS=map.wrapT=THREE.RepeatWrapping;
-  map.repeat.set(1/18,1/18);
-  map.generateMipmaps=true;
-  map.minFilter=THREE.LinearMipmapLinearFilter;
-  map.magFilter=THREE.LinearFilter;
-  map.anisotropy=4;
-  map.needsUpdate=true;
-  return map;
-}
-
 const up=new THREE.Vector3(0,1,0);
 function limb(a,b,base,tip,sides){
   const axis=b.clone().sub(a);

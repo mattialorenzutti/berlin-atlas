@@ -16,6 +16,7 @@ function moduleGeometry(build,study=false){
       c.fill(tone*light,i*3,i*3+3);
     }
     geo.setAttribute('color',new THREE.BufferAttribute(c,3));
+    geo.setAttribute('pane',new THREE.BufferAttribute(new Uint8Array(n.count).fill(finish===1?1:0),1));
     if(study)geo.setAttribute('finishId',new THREE.BufferAttribute(new Float32Array(n.count).fill(finish),1));
     parts.push(geo.translate(x,y,z));
   }
@@ -94,8 +95,8 @@ function bay(floors,portal,study){
 // At district scale keep the window rhythm without rendering individual jambs.
 function distantBay(floors){
   return moduleGeometry((box,add)=>{
-    add(new THREE.PlaneGeometry(3.7,6.7),0,3.45,.28,.17);
-    for(let i=0;i<floors;i++)add(new THREE.PlaneGeometry(2.32,3.6),0,12.7+5*i,.28,.22);
+    add(new THREE.PlaneGeometry(3.7,6.7),0,3.45,.28,.17,1);
+    for(let i=0;i<floors;i++)add(new THREE.PlaneGeometry(2.32,3.6),0,12.7+5*i,.28,.22,1);
   });
 }
 
@@ -152,6 +153,7 @@ export function addGermaniaFacades(project,material,north=null){
   for(const {geometry,far,matrices,arcade} of batches.values()){
     const mesh=new THREE.InstancedMesh(geometry,material,matrices.length);
     matrices.forEach((m,i)=>mesh.setMatrixAt(i,m));
+    mesh.userData.bays=true;
     mesh.computeBoundingSphere();
     group.add(mesh);
     levels.push({mesh,geometry,far,arcade});

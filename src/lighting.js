@@ -1,24 +1,29 @@
+import {bakeLampLight,lampBounds} from './lamp-shadows.js';
+import {applyNight,night} from './night.js';
 import {skyProbe,plazaWeight} from './plaza-light.js';
 import {ambientOcclusion} from './occlusion.js';
 import * as THREE from 'three';
 
 // Art-directed light, not a sun-position or insolation study.
-const presets={
+const presets={night,
   day:{plaza:[.68,1,.6],sun:0xfff3db,power:3.15,sky:0xd8e8ff,ground:0xd6bcaa,fill:1.74,dir:[.68,1,-.37],horizon:0xe0e8ed,zenith:0x669ed0},
   late:{plaza:[-1,.43,.48],sun:0xffbd80,power:3.65,sky:0xadc5ff,ground:0xd5ac9e,fill:1.43,dir:[1,.48,.42],horizon:0xffd7aa,zenith:0x778dc5}
 };
 
-export function lighting(scene,renderer,roots,compact){
+export function lighting(scene,renderer,roots,compact,precincts){
+  const pavement={value:null};
   const ao=ambientOcclusion();
+  const nightLevel={value:0};
   const grade={value:0},graded=new WeakSet();
   // A soft shoulder retains colour in bright masonry and metal glints.
   function finishLight(material){
     if(graded.has(material))return;
     graded.add(material);
     const build=material.onBeforeCompile,key=material.customProgramCacheKey();
-    material.customProgramCacheKey=()=>key+'-plaza-light';
+    material.customProgramCacheKey=()=>key+'-plaza-light-'+(material.userData.nightKind || 'surface');
     material.onBeforeCompile=function(shader,renderer){
       build.call(this,shader,renderer);
+      applyNight(shader,nightLevel,material.userData.nightKind,pavement,lampBounds);
       shader.uniforms.plazaGrade=grade;
       shader.fragmentShader='uniform float plazaGrade;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
         float peak=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
@@ -73,10 +78,11 @@ export function lighting(scene,renderer,roots,compact){
   renderer.shadowMap.type=THREE.PCFShadowMap;
   scene.add(sun,sun.target,sky,haze);
   sun.visible=sky.visible=false;
-  const cache=new WeakMap();
+  const ordinary=new WeakMap(),bays=new WeakMap();
   // Existing colours contain directional shading. Compress that contrast
   // before applying the new sun, keeping dark trim and material variation.
-  function lit(source){
+  function lit(source,isBay){
+    const cache=isBay?bays:ordinary;
     if(source.sunlit)return source.sunlit;
     if(!cache.has(source)){
       const material=new THREE.MeshLambertMaterial({
@@ -91,6 +97,7 @@ export function lighting(scene,renderer,roots,compact){
           diffuseColor.rgb = mix(diffuseColor.rgb,sqrt(max(diffuseColor.rgb,vec3(0.))),.5);
         `);
       };
+      if(isBay)material.userData.nightKind='bays';
       cache.set(source,material);
     }
     const material=cache.get(source);
@@ -102,7 +109,9 @@ export function lighting(scene,renderer,roots,compact){
   const direction=new THREE.Vector3(),localSun=new THREE.Vector3();
   const probes=new Map();
   const hdr=renderer.extensions?.has('EXT_color_buffer_float') || renderer.extensions?.has('EXT_color_buffer_half_float');
-  function render(camera,target,setting,occlusion=false,plaza=false,breezeOnly=false){
+  function render(camera,target,setting,occlusion=false,plaza=false,breezeOnly=false,civic=false){
+    nightLevel.value=setting==='night'?(civic?2:1):0;
+    if(nightLevel.value===2 && precincts && !pavement.value)pavement.value=bakeLampLight(precincts,compact);
     const preset=presets[setting];
     if(!preset){
       lastKey='';
@@ -128,7 +137,7 @@ export function lighting(scene,renderer,roots,compact){
     direction.fromArray(preset.dir).lerp(localSun.fromArray(preset.plaza),weight).normalize();
     const atmosphere=haze.material.uniforms;
     atmosphere.solar.value.copy(direction);
-    atmosphere.glow.value.set(preset.sun);
+    atmosphere.glow.value.set(preset===night?0:preset.sun);
     atmosphere.amount.value=weight;
     grade.value=weight;
     sky.intensity*=1-.21*weight;
@@ -154,9 +163,9 @@ export function lighting(scene,renderer,roots,compact){
     for(const root of roots)root.traverseVisible(obj=>{
       if(!obj.isMesh || obj.material.transparent ||
          !(obj.material.isMeshBasicMaterial || obj.material.sunlit))return;
-      layout+=obj.id+'-'+obj.geometry.id+'-'+(obj.count??1)+'-'+(obj.instanceMatrix?.version??0)+',';
+      if(!obj.userData.receiveOnly)layout+=obj.id+'-'+obj.geometry.id+'-'+(obj.count??1)+'-'+(obj.instanceMatrix?.version??obj.geometry.index?.version??0)+',';
       saved.push([obj,obj.material,obj.castShadow,obj.receiveShadow]);
-      obj.material=lit(obj.material);
+      obj.material=lit(obj.material,obj.userData.bays);
       if(obj.material.isMeshStandardMaterial && hdr){
         if(!probes.has(setting))probes.set(setting,skyProbe(preset,compact));
         obj.material.envMap=probes.get(setting);
@@ -164,7 +173,7 @@ export function lighting(scene,renderer,roots,compact){
       }
       finishLight(obj.material);
       ao.prepare(obj.material);
-      obj.castShadow=obj.material.depthWrite;
+      obj.castShadow=obj.material.depthWrite && !obj.userData.receiveOnly;
       obj.receiveShadow=true;
     });
     if(key!==lastKey || layout!==lastLayout){

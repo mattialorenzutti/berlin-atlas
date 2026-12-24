@@ -109,6 +109,7 @@ export function elevations(group){
     });
     const lit=new THREE.MeshStandardMaterial();
     lit.defines=defines;
+    lit.userData.nightKind=defines.ARCADE?'bays':'palace';
     lit.onBeforeCompile=shader=>{
       Object.assign(shader.uniforms,uniforms);
       shader.vertexShader=vertexShader+shader.vertexShader.replace('#include <begin_vertex>',

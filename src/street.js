@@ -1,3 +1,4 @@
+import {stations,bins,plates} from './berlin-furniture.js';
 import * as THREE from 'three';
 
 // Seamless deterministic swatches. One repeat per slab, plank or metal panel.
@@ -45,6 +46,7 @@ function batch(parent,model,kind,items){
   const finish=new THREE.MeshBasicMaterial({vertexColors:true,map:surface(kind)});
   if(kind==='glass')Object.assign(finish,{transparent:true,opacity:.38,depthWrite:false});
   const mesh=new THREE.InstancedMesh(cube,finish,items.length);
+  mesh.userData.lampCaster=kind==='metal' || kind==='wood';
   const matrix=new THREE.Matrix4(),color=new THREE.Color();
   items.forEach(([x,y,z,w,h,d,tint],i)=>{
     if(kind==='wood' && w>d)matrix.makeRotationY(Math.PI/2).scale(new THREE.Vector3(d,h,w));
@@ -58,26 +60,6 @@ function batch(parent,model,kind,items){
     mesh.material=textured ? finish : model;
     mesh.instanceColor=textured ? colors : null;
   };
-}
-
-function directions(parent){
-  if(typeof document==='undefined')return ()=>{};
-  const canvas=document.createElement('canvas');
-  canvas.width=384; canvas.height=512;
-  const c=canvas.getContext('2d');
-  c.fillStyle='#124c83'; c.fillRect(0,0,384,512);
-  c.fillStyle='#fff'; c.font='bold 122px sans-serif'; c.fillText('↑',22,123);
-  c.font='bold 44px sans-serif'; c.fillText('Großer Platz',25,198);
-  c.font='30px sans-serif'; c.fillText('Nord',26,245);
-  c.fillRect(26,278,332,3);
-  c.font='bold 42px sans-serif'; c.fillText('↗ Reichstag',24,369);
-  c.font='30px sans-serif'; c.fillText('Ost',26,417);
-  const map=new THREE.CanvasTexture(canvas);
-  map.colorSpace=THREE.SRGBColorSpace;
-  const face=new THREE.Mesh(new THREE.PlaneGeometry(.84,1.12),new THREE.MeshBasicMaterial({map}));
-  face.position.set(-34.65,2.22,456.075);
-  parent.add(face);
-  return enabled=>face.visible=enabled;
 }
 
 // Soft contact under the street furniture, independent of scene lighting.
@@ -99,14 +81,14 @@ export function contact(parent,patches){
   return enabled=>mesh.visible=enabled;
 }
 
-export function contemporary(parent,model,lamps){
+export function contemporary(parent,model){
   const metal=[],wood=[],glass=[],stone=[];
-  const shadows=[[-34.65,456,1.48,.7],[-34.54,445,2.75,5.3]];
+  const shadows=[[-34.65,451,1.48,.7],[-34.54,445,2.75,5.3],
+    ...bins.map(([x,z])=>[x,z,.68,.68]),...plates.map(([x,z])=>[x,z,.32,.32])];
   const iron='#344149',steel='#9aa9ac',oak='#c08049',light='#f9ffff';
   // Route furniture follows the outer edge. Local +X points out of the walk.
   function station(x,z,turn=false,rackStart=3){
-    shadows.push(turn ? [x,z,3.1,1.25] : [x,z,1.25,3.1],
-      [turn?x-1.85:x,turn?z:z-1.85,.86,.86]);
+    shadows.push(turn ? [x,z,3.1,1.25] : [x,z,1.25,3.1]);
     const place=(list,u,y,v,w,h,d,color)=>list.push(turn
       ? [x+v,y,z-u,d,h,w,color] : [x+u,y,z+v,w,h,d,color]);
     for(const v of [-.83,.83]){
@@ -115,20 +97,13 @@ export function contemporary(parent,model,lamps){
     }
     for(let i=0;i<5;i++)place(wood,-.22+i*.11,1.12,0,.095,.065,2.25,oak);
     for(let i=0;i<3;i++)place(wood,.206,1.31+i*.115,0,.06,.099,2.25,oak);
-    // Litter bin and a set of cycle stands.
-    place(metal,0,1.04,-1.85,.45,.78,.45,iron);
-    place(metal,0,1.46,-1.85,.49,.06,.49,steel);
-    place(metal,-.228,1.31,-1.85,.012,.14,.34,'#11191e');
     for(let i=0;i<4;i++){
       const v=rackStart+i*.92;
       for(const u of [-.41,.41])place(metal,u,1.06,v,.055,.82,.055,steel);
       place(metal,0,1.47,v,.875,.055,.055,steel);
     }
   }
-  station(-34.7,459,false,5);
-  station(-34.7,425);
-  for(const x of [-72,-120,-168,-207])station(x,392.95,true);
-  for(const z of [379,354,330,308])station(-225.7,z);
+  for(const args of stations)station(...args);
   // Glazed waiting shelter with a shallow metal canopy.
   for(const z of [443,445,447]){
     metal.push([-33.65,1.95,z,.1,2.6,.1,iron]);
@@ -138,15 +113,6 @@ export function contemporary(parent,model,lamps){
   for(const z of [443,447])glass.push([-34.45,1.95,z,1.52,2.45,.04,'#80c5d8']);
   for(const z of [444,446])metal.push([-34.2,.87,z,.42,.44,.09,iron]);
   for(let i=0;i<4;i++)wood.push([-34.38+i*.12,1.12,445,.106,.07,2.8,oak]);
-  metal.push([-34.65,1.72,456,.96,2.14,.14,iron],[-34.65,2.82,456,.96,.06,.14,'#54cad2']);
-  for(const [x,z] of lamps){
-    const alongSouth=z===392;
-    const arm=(length,offset,y,h,color)=>metal.push(alongSouth
-      ? [x,y,z+offset,.32,h,length,color] : [x-offset,y,z,length,h,.32,color]);
-    metal.push([x,5.95,z,.38,.26,.38,iron]);
-    arm(1.48,.68,6.02,.105,iron);
-    arm(.51,1.16,5.95,.05,light);
-  }
   // Ribbed inset strips and contrasting decision squares at the turns.
   const route=[[-37,473],[-37,395],[-228,395],[-228,282],[-254,282]];
   route.forEach(([x,z],i)=>{
@@ -159,6 +125,6 @@ export function contemporary(parent,model,lamps){
       dx?w:.038,.008,dz?d:.038,'#ffe1a0']);
   });
   const finishes=[contact(parent,shadows),batch(parent,model,'metal',metal),batch(parent,model,'wood',wood),
-    batch(parent,model,'stone',stone),batch(parent,model,'glass',glass),directions(parent)];
+    batch(parent,model,'stone',stone),batch(parent,model,'glass',glass)];
   return enabled=>finishes.forEach(set=>set(enabled));
 }

@@ -131,7 +131,7 @@ small {display:block;color:#bbb}
   .north {bottom:12px;width:44px}
   #mapControls {display:none}
   .dock:has([aria-expanded=true]) + #mapControls {
-    display:grid;position:absolute;bottom:64px;left:var(--gutter);z-index:1;
+    display:grid;grid-template-columns:minmax(0,1fr);position:absolute;bottom:64px;left:var(--gutter);z-index:1;
     width:min(374px,100% - 2 * var(--gutter));max-height:calc(100% - 76px);
     overflow:auto;overscroll-behavior:contain;background:var(--ink);padding:0 12px 12px;
     border:1px solid var(--line);box-shadow:0 6px 26px #0006;gap:8px
@@ -155,8 +155,12 @@ small {display:block;color:#bbb}
   #viewport:focus {outline:none}
   #mapControls button:focus-visible,.dock :focus-visible {outline-offset:-3px}
 }
-@media(max-width:360px){
-  #mapControls :is(#era,#light) button {font-size:10px}
+@media(max-width:375px){
+  #mapControls :is(#era,#light,.tools,.explore) button {font-size:10px;padding-inline:2px;white-space:normal;min-width:0}
+  #mapControls #era:not([hidden]) {grid-template-columns:1.5fr 1fr 1fr 1.55fr}
+  #mapControls #light button:last-child {min-width:40px}
+  #mapControls #light button[data-light=late] {flex:1.15}
+  #mapControls .tools button::after {white-space:normal}
   #controlsToggle {padding:0 8px}
   #places {font-size:11px;width:115px}
   .tools button::after {font-size:9px}

@@ -127,6 +127,7 @@ export function hallExterior(model){
       map,metalness,roughness:glass ? .14 : metalness ? .36 : .84,
       ...(depth ? relief(map,depth) : {})
     });
+    if(glass)lit.userData.nightKind='hallGlass';
     if(depth)weathering(lit,aged,copper);
     changes.push((year,textured)=>{
       material.color.set(year===2026?late:early);

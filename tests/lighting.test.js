@@ -185,3 +185,29 @@ test('a stationary breeze keeps the depth buffer and excludes leaf cutouts from 
   assert.equal(leaves.layers.mask,1);
   assert.equal(trunk.layers.mask,1);
 });
+
+test('night lighting follows the civic year and resets when switching to daylight',()=>{
+  const scene=new THREE.Scene();
+  scene.background=new THREE.Color();
+  scene.fog=new THREE.Fog(0,50,8000);
+  const mesh=new THREE.Mesh(new THREE.BoxGeometry(),new THREE.MeshBasicMaterial());
+  const finish=mesh.material.sunlit=new THREE.MeshStandardMaterial();
+  finish.userData.nightKind='hallGlass';
+  scene.add(mesh);
+  const camera=new THREE.PerspectiveCamera(),target=new THREE.Vector3(-1445,0,-235);
+  camera.position.copy(target).addScalar(100);
+  const renderer={shadowMap:{},render(){}};
+  const draw=lighting(scene,renderer,[mesh],true);
+  draw(camera,target,'night',false,true,false,true);
+  const shader={uniforms:{},fragmentShader:THREE.ShaderLib.standard.fragmentShader};
+  finish.onBeforeCompile(shader,renderer);
+  const state=shader.uniforms.atlasNight;
+  assert.equal(state.value,2);
+  assert.match(shader.fragmentShader,/float band=pos.y/);
+  assert.equal(scene.background.getHex(),0x344361);
+  draw(camera,target,'night',false,true,false,false);
+  assert.equal(state.value,1);
+  draw(camera,target,'day',false,true,false,true);
+  assert.equal(state.value,0);
+  assert.notEqual(scene.background.getHex(),0x344361);
+});

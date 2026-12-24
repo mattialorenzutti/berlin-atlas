@@ -43,7 +43,7 @@ export function promenade(parent,material,{box,drum,add}){
   modern.visible=false;
   const shade=contact(parent,lamps.map(([x,z])=>[x,z,1.9,1.9]));
   parent.add(modern);
-  const setFurniture=contemporary(modern,material,lamps);
+  const setFurniture=contemporary(modern,material);
   const stone=new THREE.MeshBasicMaterial({vertexColors:true,map:surface('stone'),color:'#f2eadc'});
   const original=paving.instanceColor;
   const repaired=original.clone();

@@ -12,17 +12,19 @@ La spianata misura 452 × 247 metri, circa 11,16 ettari. Dal lato del palazzo a 
 
 **Gendarmenmarkt · Preparare gli eventi nel sottosuolo.** Alla riapertura del 2025 la piazza aveva conservato la trama della pavimentazione e acquisito reti interrate e sistemi per raccogliere la pioggia. Qui manterrei allacci rimovibili sul margine del mercato, fuori dal corridoio della Sprea. Senza un limite alle giornate di occupazione, il rischio è che recinzioni e camion finiscano per escludere il pubblico. [Berlino, riapertura del Gendarmenmarkt](https://www.berlin.de/aktuelles/9526630-958090-gendarmenmarkt-oeffnet-nach-mehrjaehrige.html)
 
-**Europaplatz · Distinguere il passaggio dalla sosta.** Il progetto annunciato dal Senato per il 2026 affianca percorsi accessibili, aree per attendere e 30 alberi con gestione della pioggia. Qui il viale trasversale largo 19 m resta libero da bancarelle e sedute fisse. Le tavolate sono sotto gli alberi. Gli 80 esemplari del modello sono un’ipotesi da verificare con spazio per le radici e disponibilità idrica. [Senato di Berlino, progetto Europaplatz](https://www.berlin.de/sen/stadt/presse/pressemeldungen/pressemitteilung.1637393.php)
+**Europaplatz · Distinguere il passaggio dalla sosta.** Il progetto annunciato dal Senato per il 2026 affianca percorsi accessibili, aree per attendere e 30 alberi con gestione della pioggia. Qui il viale trasversale largo 19 m resta libero da bancarelle e sedute fisse. Le sedute seguono il bordo dei prati. Gli 80 esemplari del modello sono un’ipotesi da verificare con spazio per le radici e disponibilità idrica. [Senato di Berlino, progetto Europaplatz](https://www.berlin.de/sen/stadt/presse/pressemeldungen/pressemitteilung.1637393.php)
 
 **Rathausforum e Marx-Engels-Forum · Dare ragioni diverse per fermarsi.** Il cantiere descritto da Grün Berlin combina accesso alla Sprea, gioco, attività fisica e luoghi d’incontro. Qui il fiume passa sotto la piazza. L’acqua torna come gioco di superficie indipendente, spegnibile in inverno. Eviterei scavi sulla copertura del canale. [Grün Berlin, stato degli interventi](https://gruen-berlin.de/projekte/urbane-freiraeume/rathaus-und-marx-engels-forum/projekt-ticker)
 
+**Schloßplatz · Sedersi sul margine del verde.** Il [progetto dell’Humboldt Forum](https://www.humboldtforum.org/de/presse/mitteilungen/mehr-gruen-fuer-berlin-baubeginn-fuer-die-begruenung-des-suedlichen-schlossplatzes-am-humboldt-forum/) propone tre grandi isole alberate con sedute. La proposta A adatta questo principio a quattro prati rettangolari di 133 × 62 m. Sedici tratti del bordo in pietra portano listelli di legno. Gli alberi formano nuclei di diversa densità attorno a radure aperte.
+
 ## Un giorno nella piazza del 2026
 
-**Al mattino.** Attraversamento diretto tra il palazzo e il Reichstag, con due diagonali che distribuiscono gli arrivi da sud. Sei prati occupano 38.306 m², il 34,3% del rettangolo di progetto. La superficie erbosa disegnata non equivale a permeabilità accertata.
+**Al mattino.** Il percorso tra il palazzo e il Reichstag incrocia uno spazio centrale largo 104 m tra i prati. Le quattro aree verdi, incluse le bordure, occupano 32.984 m², il 29,5% del rettangolo di progetto. La superficie erbosa disegnata non equivale a permeabilità accertata.
 
-**All’ora di pranzo.** I tavoli comuni rimangono utilizzabili senza consumazione. In un giorno di mercato, rappresentato nel modello, 14 banchi occupano due file a sud del percorso. Le famiglie possono raggiungere i getti a raso senza attraversare le file dei banchi.
+**All’ora di pranzo.** Le sedute sul bordo delle isole permettono di sostare anche senza consumare. In un giorno di mercato, rappresentato nel modello, 14 banchi occupano due file a sud del percorso. Le famiglie possono raggiungere i getti a raso senza attraversare le file dei banchi.
 
-**Nel pomeriggio.** A ovest nove pannelli segnano una possibile mostra pubblica su espulsioni, deportazioni e lavoro forzato legati al progetto. I pannelli sono segnaposto. Le biografie andrebbero sviluppate con archivi e comunità coinvolte. [Berliner Unterwelten, Mythos Germania](https://www.berliner-unterwelten.de/fileadmin/user_upload/berlinerunterwelten/F%C3%BChrungen_Ausstellungen/BUeV_Flyer_Germania_2026-01_SERVICE.pdf#page=1)
+**Nel pomeriggio.** A ovest nove pannelli segnano una possibile mostra pubblica su espulsioni, deportazioni e lavoro forzato legati al progetto. I [pannelli bilingui](wayfinding.md) introducono nove temi con domande aperte. Le biografie andrebbero sviluppate con archivi e comunità coinvolte. [Berliner Unterwelten, Mythos Germania](https://www.berliner-unterwelten.de/fileadmin/user_upload/berlinerunterwelten/F%C3%BChrungen_Ausstellungen/BUeV_Flyer_Germania_2026-01_SERVICE.pdf#page=1)
 
 **La sera e in inverno.** Quattro settori di sedute sul fronte della Große Halle diventano una gradinata per leggere e incontrarsi. Il portico potrebbe ospitare incontri pubblici e proiezioni con schermi mobili laterali. Dietro le vetrate immagino un atrio civico con biblioteca, mostra permanente e sale di quartiere, riscaldabili separatamente. Il modello mostra il fronte e le sedute. Gli interni sono ancora da progettare.
 
@@ -32,8 +34,22 @@ Un parco continuo offrirebbe più verde ma ridurrebbe lo spazio per assemblee e 
 
 ## Vegetazione e viste pedonali
 
-Le viste **Garden walk** e **Under the trees** mostrano gli 80 alberi proposti nel 2026. Le quattro sagome richiamano tiglio, platano, quercia e acero. Specie, portamento e maturità sono ipotesi progettuali. Il modello mantiene i filari lontani dal tratto coperto della Sprea. Le griglie nei filari vicini al percorso trasversale e le sedute con braccioli sono studi di dettaglio.
+La vista **Flower borders** mostra le dodici bordure di arbusti bassi, graminacee, spighe viola e fiori bianchi e dorati. Le interruzioni permettono di entrare nei prati senza attraversare le aiuole. È una proposta di fioritura estiva.
+
+Le viste **Garden walk** e **Under the trees** mostrano gli 80 alberi proposti nel 2026. Le quattro sagome richiamano tiglio, platano, quercia e acero. Specie, portamento e maturità sono ipotesi progettuali. Il modello mantiene gli alberi lontani dal tratto coperto della Sprea. Le griglie vicino al percorso trasversale e le sedute con schienali parziali sono studi di dettaglio.
 
 Entro 80 m la chioma combina rami secondari e gruppi di foglie ritagliate. Da 80 a 300 m diminuiscono i rami e gli strati di fogliame. Oltre 300 m restano volumi semplificati. Il resto della città conserva il sistema di alberi dell’atlante. Nelle viste ravvicinate una breve brezza si attiva dopo lo spostamento della camera. È disattivata fino a 700 px di larghezza, con movimento ridotto o con illuminazione Original.
 
 La vista 1942 mantiene la spianata aperta. Canaline, caditoie, modanature e finiture del portico sono interpretazioni del progetto. La simulazione non calcola portate idrauliche, esposizione solare o comportamento strutturale.
+
+## Visitatori del 2026
+
+Le viste *People on the square*, *Garden seating* e *Night walk* mostrano i personaggi a livello strada. Le 194 figure sono statiche e stilizzate. Le pose rappresentano il passo, la conversazione, l’attesa, l’uso del telefono e il riposo sulle sedute. Posizioni, vestiti e accessori sono scelte illustrative. Il numero di persone non rappresenta una stima di affluenza.
+
+Il modulo `src/visitors.js` genera forme e colori deterministici. Un’unica mesh usa indici diversi per scegliere il dettaglio di ogni figura. Il dettaglio ravvicinato si estende fino a 23 metri in modalità compatta e 38 metri su desktop. Oltre 290 e 500 metri rispettivamente, la figura esce dal disegno. I vertici restano fissi mentre il motore aggiorna la lista degli indici solo al cambio di livello. Le ombre notturne sul selciato usano sempre la stessa sagoma semplificata.
+
+## Reichstag visto da ovest
+
+La vista *Reichstag · West façade · 2026* inquadra l’edificio dalla piazza immaginata. Il riferimento per il prospetto è la fotografia frontale fornita dall’utente. La distribuzione delle aperture, le cornici, le torri, il frontone e le dimensioni relative della scritta sono interpretati dalla fotografia. I gruppi scultorei sono indicati con volumi in rilievo. Il punto di ripresa è più alto rispetto alla fotografia per lasciare visibile la facciata oltre gli alberi.
+
+Il [Bundestag](https://www.bundestag.de/besuche/architektur/reichstag/kuppel/kuppel-199186) descrive la cupola di Foster con un diametro di circa 40 m e un’altezza di circa 23 m. La forma delle vetrate, i riflessi, i dettagli della terrazza e le bandiere sono approssimazioni. La versione del 1942 condivide la muratura corretta e mantiene la copertura storica separata.

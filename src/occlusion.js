@@ -86,7 +86,7 @@ export function ambientOcclusion(){
       // Restrict this pass to the same meshes as the direct-light pass.
       camera.layers.set(30);
       // Opaque depth override cannot represent cutout leaves.
-      for(const [mesh] of objects)if(!mesh.material.alphaTest)mesh.layers.enable(30);
+      for(const [mesh] of objects)if(!mesh.material.alphaTest && !mesh.userData.receiveOnly)mesh.layers.enable(30);
       scene.overrideMaterial=override;
       renderer.shadowMap.enabled=false;
       renderer.setRenderTarget(buffer);

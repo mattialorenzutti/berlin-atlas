@@ -44,7 +44,8 @@ function addPart(geometry,x,y,z,angle=AXIS_ANGLE){
   const m=new THREE.Mesh(geometry,plannedMat);m.position.set(x,y,z);m.rotation.y=angle;project.add(m);const e=new THREE.LineSegments(new THREE.EdgesGeometry(geometry,25),edgeMat);e.position.copy(m.position);e.rotation.copy(m.rotation);project.add(e);return m;}
 function box(x,y,z,w,h,d){return addPart(new THREE.BoxGeometry(w,h,d),x,y,z)}
 const precincts=buildPrecincts(project,plannedMat);
-const civic=civicSquare();
+const compact=matchMedia('(max-width: 700px)').matches;
+const civic=civicSquare(compact);
 const historic=historicSquare();
 civic.group.add(historic.civicPaving);
 precincts.add(civic.group,historic.group);
@@ -66,7 +67,7 @@ const roadMaterial=new THREE.MeshBasicMaterial();
 const approach=addAvenue(project,roadMaterial);
 const land=new THREE.Group(),details=new THREE.Group();
 scene.add(land,details);
-const renderLight=lighting(scene,renderer,[project,base,affected,details,land,ground],matchMedia('(max-width: 700px)').matches);
+const renderLight=lighting(scene,renderer,[project,base,affected,details,land,ground],compact,precincts);
 let lightSetting='day',occlusion=true;
 const aoButton=$('#ao');
 aoButton.onclick=()=>{
@@ -154,7 +155,18 @@ function setMode(next) {
 }
 $('#info').onclick = () => $('dialog').showModal();
 document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
-function view(target,pos){dirty=true;controls.target.set(...target);camera.position.set(...pos);controls.update()}
+let westLens=false;
+function adjustLens(){
+  camera.zoom=westLens?Math.min(2.08,.84*camera.aspect):1;
+}
+function view(target,pos,west=false){
+  westLens=west;
+  adjustLens();
+  dirty=true;
+  controls.target.set(...target);
+  camera.position.set(...pos);
+  controls.update();
+}
 function reset(){view([-1430,0,190],[400,1330,2000])}
 function focus(){view([-1560,0,1500],[2700,5700,7600])}function overview(){
   const distance = Math.min(150000, Math.max(54000, 68000 / camera.aspect));
@@ -162,7 +174,7 @@ function focus(){view([-1560,0,1500],[2700,5700,7600])}function overview(){
 }
 function top(){const t=controls.target.clone();const d=controls.getDistance();view([t.x,0,t.z],[t.x,Math.max(800,d),t.z+.01])}
 $('#focus').onclick=focus;$('#overview').onclick=overview;$('#reset').onclick=reset;$('#top').onclick=top;reset();
-function resize(){dirty=true;const w=viewport.clientWidth,h=viewport.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false)}new ResizeObserver(resize).observe(viewport);resize();
+function resize(){dirty=true;const w=viewport.clientWidth,h=viewport.clientHeight;if(!w||!h)return;camera.aspect=w/h;adjustLens();camera.updateProjectionMatrix();renderer.setSize(w,h,false)}new ResizeObserver(resize).observe(viewport);resize();
 const instance=new THREE.Object3D();
 function makeBoxes(arr,parent){
   if(!arr.length) return null;
@@ -191,6 +203,13 @@ $('#places').onchange=event=>{
     const eye=pointOnAxis(z,x),target=pointOnAxis(tz,tx);
     return {...target,y:1.45,eye:[eye.x-target.x,2.3,eye.z-target.z],aspect:0};
   };
+  // Aim past the panel so OrbitControls keeps its normal minimum distance.
+  const signView=(x,z,dx,dz,height,minAspect=.95)=>{
+    const scale=Math.max(1,minAspect/camera.aspect);
+    dx*=scale; dz*=scale;
+    const eye=pointOnAxis(z+dz,x+dx),target=pointOnAxis(z-14*dz,x-14*dx);
+    return {...target,y:height-.62,eye:[eye.x-target.x,height,eye.z-target.z],aspect:0};
+  };
   const planned={
     basin:{...northPoint(0,-555),eye:[1300,1230,210],y:10,aspect:1.57},
     station:{...northPoint(0,-1350),eye:[340,243,505],y:32,aspect:1.35},
@@ -202,6 +221,8 @@ $('#places').onchange=event=>{
     historicPlan:{...pointOnAxis(281,-16),eye:[-6,405,98],y:0,aspect:1.54},
     historicReich:{...places.reichstag,eye:[-174,40,56],y:29,aspect:.88},
     historicEntry:{...pointOnAxis(177,0),eye:[-118,9,203],y:32,aspect:0},
+    civicEvening:{...pointOnAxis(88),eye:[-17,37,418],y:111,aspect:1.05},
+    civicReichWest:{...places.reichstag,eye:[-210,21,-6.13],y:17.8,aspect:0},
     civicExterior:{...pointOnAxis(0),eye:[246,257,530],y:128,aspect:1.13},
     civicDome:{...pointOnAxis(0),eye:[142,311,248],y:201,aspect:1.48},
     civicRamps:{...pointOnAxis(172,105),eye:[39,41,92],y:7,aspect:1.4},
@@ -209,8 +230,20 @@ $('#places').onchange=event=>{
     civicLantern:{...pointOnAxis(0),eye:[47,298,64],y:270,aspect:1.4},
     civicPlan:{...pointOnAxis(281,-16),eye:[-6,405,98],y:0,aspect:1.54},
     civicHall:{...pointOnAxis(210,0),eye:[70,102,162],y:23,aspect:1.25},
-    civicGrove:{...pointOnAxis(230,-177),eye:[25,2.4,49],y:5.7,aspect:0},
-    civicShade:{...pointOnAxis(213,148),eye:[4,2.1,39],y:4.3,aspect:0},
+    civicVisitors:signView(-149.25,284.6,1.4,-4.3,1.48,.64),
+    civicSeats:signView(-67.9,264.28,2.35,3.5,1.28,.62),
+    civicNightWalk:{...pointOnAxis(316,-163),eye:[19,3.5,-39],y:.65,aspect:.75},
+    civicLight:signView(-65,272,1.25,3.1,5.22,.42),
+    civicWalkLights:signView(-65,272,13.5,6.5,3.42,.48),
+    civicPlate:signView(-34.02,398,-.55,2.83,3.10,.64),
+    civicBin:signView(-225.7,352.15,-2.68,.68,1.52,.48),
+    civicInfo:signView(-34.65,451,.12,3.85,1.87,.55),
+    civicSigns:signView(-42,268,3.6,5.1,3.35),
+    civicMemory:signView(-207,251,-3.85,1,1.64,1.23),
+    civicLawn:{...pointOnAxis(210,-103),eye:[-15,1.15,39],y:1.3,aspect:0},
+    civicFlowers:{...pointOnAxis(263,-126),eye:[-42,1.85,-1.5],y:.4,aspect:0},
+    civicGrove:{...pointOnAxis(251,-111),eye:[-47,2.1,21],y:3.3,aspect:0},
+    civicShade:{...pointOnAxis(266,92),eye:[34,2.25,-29],y:3.2,aspect:0},
     civicMarket:{...pointOnAxis(274,44),eye:[54,15,22],y:3,aspect:1.1},
     square:{...pointOnAxis(242,-48),eye:[155,638,629],y:55,aspect:1.38},
     walkPlan:{...pointOnAxis(366,-128),eye:[-5,335,110],y:0,aspect:1.45},
@@ -238,6 +271,7 @@ $('#places').onchange=event=>{
     if(mode!=='germania')setMode('germania');
     $('[data-year="2026"]').click();
   }
+  if(['civicEvening','civicNightWalk'].includes(event.target.value))$('[data-light=night]').click();
   if(event.target.value.startsWith('walk') && mode!=='germania')setMode('germania');
   if(planned && mode==='berlin')setMode('germania');
   if(event.target.value.startsWith('spree'))traceRiver(event.target.value==='spree');
@@ -245,7 +279,7 @@ $('#places').onchange=event=>{
   if(!place)return;
   const {x,z,y,eye}=place;
   const scale=Math.max(1,(place.aspect ?? (event.target.value==='reichstag' ? 1.15 : event.target.value==='gate' ? .82 : .6))/camera.aspect);
-  view([x,y,z],[x+eye[0]*scale,y+(eye[1]-y)*scale,z+eye[2]*scale]);
+  view([x,y,z],[x+eye[0]*scale,y+(eye[1]-y)*scale,z+eye[2]*scale],event.target.value==='civicReichWest');
   event.target.value='';
   viewport.focus({preventScroll:true});
 };
@@ -331,7 +365,9 @@ renderer.setAnimationLoop(time=>{
   scene.fog.near=7000+distance;
   scene.fog.far=17000+distance*1.65;
   camera.far=scene.fog.far+2000;
-  camera.near=Math.max(2,controls.getDistance()/300);
+  // Above the skyline, gain depth precision for the centimetres between
+  // paving and turf in the high portrait overview.
+  camera.near=Math.max(2,distance/300,(camera.position.y-400)*.12);
   camera.updateProjectionMatrix();
   if(refresh)updatePlaces(camera,mode==='germania' && year===1942,
     mode==='germania' && finishes.getAttribute('aria-pressed')==='true');
@@ -346,7 +382,8 @@ renderer.setAnimationLoop(time=>{
     civic.trees.visible=north.trees.visible;
     north.update(camera);
   }
+  civic.setLighting(lightSetting);
   nearGrove=project.visible && civic.updateTrees(camera);
-  renderLight(camera,controls.target,lightSetting,occlusion,mode==='germania',breezeOnly);
+  renderLight(camera,controls.target,lightSetting,occlusion,mode==='germania',breezeOnly,civic.group.visible);
 });
 load();

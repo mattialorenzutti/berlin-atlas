@@ -114,3 +114,31 @@ test('historic paving switches finishes and protects the east colonnades',async(
   const ray=new THREE.Raycaster(new THREE.Vector3(0,10,281),new THREE.Vector3(0,-1,0));
   assert.ok(Math.abs(ray.intersectObject(group)[0].point.y-.54)<.001);
 });
+
+test('Reichstag west wings have five arched bays and Foster glazing leaves an open oculus',()=>{
+  const scene=new THREE.Scene(),update=landmarks(scene),camera=new THREE.PerspectiveCamera();
+  const building=scene.children[1],panes=building.getObjectByName('Foster · glazing');
+  building.updateMatrixWorld();
+  const surface=building.geometry.attributes.parliamentSurface;
+  for(const side of [-1,1]){
+    for(let i=-2;i<=2;i++){
+      const start=building.localToWorld(new THREE.Vector3(-55,12,side*34+i*6.52+.45));
+      const direction=new THREE.Vector3(1,0,0).transformDirection(building.matrixWorld);
+      const hit=new THREE.Raycaster(start,direction).intersectObject(building,false)[0];
+      assert.equal(surface.getW(hit.face.a),1);
+    }
+  }
+  const position=panes.geometry.attributes.position;
+  let rim=Infinity,radius=0;
+  for(let i=0;i<position.count;i++){
+    const r=Math.hypot(position.getX(i),position.getZ(i));
+    rim=Math.min(rim,r);
+    radius=Math.max(radius,r);
+  }
+  assert.ok(rim>4.9 && rim<5.1);
+  assert.ok(radius>19.9 && radius<=20);
+  update(camera,true,true);
+  assert.equal(panes.visible,false);
+  update(camera,false,true);
+  assert.equal(panes.visible,true);
+});
