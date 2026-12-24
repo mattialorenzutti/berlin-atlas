@@ -29,3 +29,23 @@ Il confronto deve far capire l’epoca anche senza cambiare colori o leggere l�
 ## 4. Estensione
 
 Applicare il metodo al viale, al Runder Platz, al bacino e alle stazioni. Prima di ogni pubblicazione confrontare viste panoramiche e pedonali, controllare collisioni e accessibilità, ripetere i test e aggiornare le fonti.
+
+### Stato del tratto campione
+
+In **Germania → Landmarks → Palace walk** sono disponibili una panoramica e due viste a 1,65 m sopra il marciapiede. Il percorso largo 8 m segue il varco sud, gira lungo la Cancelleria e raggiunge il cortile attraverso il portale occidentale della piazza. Le lastre su modulo di 1 m, i 15 lampioni a interasse indicativo di 24 m e i raccordi di 4 m sono ipotesi di studio. Le quote raccordano le superfici esistenti del modello. Il test in `tests/scenario.test.js` controlla il piano di calpestio in punti campione e la visuale lungo la mezzeria. Restano da sviluppare le caditoie e gli attraversamenti.
+
+In **Germania → Palace walk ↗** il selettore **1942 / 2026** mantiene fisse camera e luce. Il confronto riguarda il solo tratto campione. Il 1942 rappresenta il progetto ipotetico con lastre e lanterne. Il 2026 conserva i pali con nuovi bracci a LED, sostituisce alcune lastre e introduce guide tattili, sedute, cestini, rastrelliere, un pannello direzionale e una pensilina. Sono interventi civili immaginati per rendere leggibili gli adattamenti nel tempo. Gli apparecchi sono modellati per la vista diurna. Nessuna fermata reale è implicata.
+
+**Materials** alterna finiture procedurali e plastico. La pietra si ripete su ogni lastra, l’asfalto del varco sud ogni 2 m, legno, vetro e metallo sui singoli elementi. Il test in `tests/street.test.js` verifica lo spazio libero centrale e le interferenze con i basamenti. Non costituisce una verifica normativa di accessibilità.
+
+### Facciate del percorso
+
+Le viste **Chancellery windows** e **Balcony detail** permettono di confrontare le finiture in Germania, mantenendo invariata la camera. Il trattamento interessa le 47 campate del fronte della Cancelleria sulla piazza, le pareti interne del varco sud e parti del fronte del palazzo, fra cui il basamento, i 44 fusti dell’ordine inferiore e la vetrata sopra il portale. Le pareti dipinte e il passaggio centrale restano liberi.
+
+Il modulo lapideo di 1,80 × 0,82 m, le suddivisioni dei serramenti e i colori dei vetri sono scelte illustrative. I riflessi sono stilizzati. Il 2026 introduce colature e depositi, sostituzioni locali di conci, infissi scuri e protezioni metalliche sulle sporgenze. La distribuzione degli interventi è deterministica e ipotetica. Questi dettagli non aggiungono evidenza storica alle [fonti del palazzo](palace.md). Si disattivano con Materials e alle distanze di osservazione urbane.
+
+### Studio di luce sul Großer Platz
+
+In Germania, **Original** conserva la resa grafica iniziale. **Daylight** e **Golden hour** impiegano illuminazione emisferica, sole direzionale, cielo sfumato e ombre filtrate. Sono due scelte di regia senza corrispondenza astronomica. Le superfici del modello mantengono parte del contrasto precalcolato. Restano escluse dalle ombre le superfici trasparenti e la città circostante.
+
+La mappa delle ombre copre la piazza e si restringe quando ci si avvicina ai dettagli. Viene riutilizzata finché non cambiano la luce, la zona inquadrata o le geometrie visibili. La risoluzione al caricamento è 2048 × 2048, ridotta a 1024 × 1024 sui viewport fino a 700 pixel di larghezza. Verificare su telefoni reali prima di estendere le ombre oltre la piazza.

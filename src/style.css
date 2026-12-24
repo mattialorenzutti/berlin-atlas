@@ -108,3 +108,15 @@ small {display:block;color:#bbb}
   #river {margin-right:60px}
   #warning {top:calc(var(--gutter) + 136px)}
 }
+
+#era:not([hidden]) {position:absolute;left:var(--gutter);top:calc(var(--gutter) + 90px);display:flex;gap:1px;background:var(--line)}
+#era button {padding:0 11px;height:39px;font:750 12px 'Archivo Variable',sans-serif}
+#era [data-year][aria-pressed=true] {color:var(--ink);background:var(--signal)}
+#finishes::before {content:'';display:inline-block;width:8px;height:8px;border:1px solid;margin-right:6px}
+#finishes[aria-pressed=true]::before {background:var(--signal);border-color:var(--signal)}
+@media(max-width:450px){
+  #era:not([hidden]) {top:calc(var(--gutter) + 132px);flex-wrap:wrap;max-width:calc(100% - 80px)}
+  #era button {padding:0 7px;font-size:11px}
+}
+#light {position:absolute;top:calc(100% + 3px);left:0;display:flex;gap:1px;background:var(--line);white-space:nowrap}
+#light [aria-pressed=true] {background:var(--signal);color:var(--ink)}

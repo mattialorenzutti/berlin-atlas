@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {elevations} from './elevations.js';
 import {wings} from './precincts.js';
 import {HALL,AXIS_LENGTH,AXIS_ANGLE} from './scenario.js';
 
 // Repeat a relief bay in its own local frame. +Z faces the street.
 // The darker rear plane is behind the stone reveals, just above the massing.
-function moduleGeometry(build){
+function moduleGeometry(build,study=false){
   const parts=[];
-  function add(g,x,y,z,tone){
+  function add(g,x,y,z,tone,finish=0){
     const geo=g.index?g.toNonIndexed():g;
     const n=geo.attributes.normal,c=new Float32Array(n.count*3);
     for(let i=0;i<n.count;i++){
@@ -15,18 +16,19 @@ function moduleGeometry(build){
       c.fill(tone*light,i*3,i*3+3);
     }
     geo.setAttribute('color',new THREE.BufferAttribute(c,3));
+    if(study)geo.setAttribute('finishId',new THREE.BufferAttribute(new Float32Array(n.count).fill(finish),1));
     parts.push(geo.translate(x,y,z));
   }
-  const box=(x,y,z,w,h,d,t=1)=>add(new THREE.BoxGeometry(w,h,d),x,y,z,t);
+  const box=(x,y,z,w,h,d,t=1,finish)=>add(new THREE.BoxGeometry(w,h,d),x,y,z,t,finish);
   build(box,add);
   return mergeGeometries(parts);
 }
 
 // A six-metre bay. The ground arcade is cut through the outer skin.
-function bay(floors,portal){
+function bay(floors,portal,study){
   return moduleGeometry((box,add)=>{
     const h=10+floors*5;
-    box(0,h/2,.13,6,h,.2,.11);
+    box(0,h/2,.13,6,h,.2,.11,1);
     const opening=new THREE.Shape();
     opening.moveTo(-3,0);
     opening.lineTo(-2,0);
@@ -38,8 +40,17 @@ function bay(floors,portal){
     opening.lineTo(-3,9);
     opening.closePath();
     add(new THREE.ExtrudeGeometry(opening,{depth:1.28,bevelEnabled:false,curveSegments:6}),0,0,.24,.94);
-    box(0,3,.32,.12,6,.16,.58);
-    box(0,5.36,.32,4,.18,.17,.7);
+    box(0,3,.32,.12,6,.16,.58,2);
+    box(0,5.36,.32,4,.18,.17,.7,2);
+    if(study){
+      for(const x of [-1,1])box(x,2.95,.34,.085,4.83,.15,.62,2);
+      box(0,3.56,.34,4,.1,.15,.62,2);
+      box(0,.78,.34,4,.52,.16,.6,2);
+      for(const side of [-1,1]){
+        box(side*.19,1.8,.52,.055,.68,.08,1.2,3);
+        for(const y of [1.51,2.09])box(side*.19,y,.4,.055,.055,.24,.72,2);
+      }
+    }
     for(const sign of [-1,1]){
       box(sign*2.5,1,1.56,1,2,.46,.88);
       box(sign*2.5,5.38,1.57,1,.34,.48,1.18);
@@ -53,8 +64,8 @@ function bay(floors,portal){
       box(0,y+.65,.75,6,1.3,1.01,.94);
       for(const sign of [-1,1])box(sign*2.08,y+3.15,.75,1.84,3.7,1.01,.98);
       box(0,y+1.3,1.3,2.78,.24,.56,1.23);
-      box(0,y+3.15,.34,.12,3.7,.18,.76);
-      box(0,y+3.98,.34,2.32,.12,.18,.76);
+      box(0,y+3.15,.34,.12,3.7,.18,.76,2);
+      box(0,y+3.98,.34,2.32,.12,.18,.76,2);
       box(0,y+4.85,1.27,2.66,.25,.26,1.05);
     }
     box(0,h-.37,1.18,6,.34,.96,.42);
@@ -71,7 +82,7 @@ function bay(floors,portal){
       box(0,h-.32,2.23,6,.38,2.42,1.25);
       for(let i=0;i<4;i++)box(0,.63+i*.18,2.45-i*.26,4.1,.18,2.9-i*.52,.95);
     }
-  });
+  },study);
 }
 
 // At district scale keep the window rhythm without rendering individual jambs.
@@ -88,12 +99,13 @@ export function addGermaniaFacades(project,material,north=null){
   group.position.set(origin.x,0,origin.z);
   group.rotation.y=north?.origin.angle ?? AXIS_ANGLE;
   project.add(group);
+  const study=north ? null : elevations(group);
   const batches=new Map(),geometries=new Map();
-  function instance(type,x,y,z,angle,sx,sy,sz,create,floors){
+  function instance(type,x,y,z,angle,sx,sy,sz,create,floors,arcade){
     if(!geometries.has(type))geometries.set(type,create());
     if(!geometries.has(floors))geometries.set(floors,distantBay(floors));
     const key=[type,Math.floor(x/240),Math.floor(z/240)].join('/');
-    if(!batches.has(key))batches.set(key,{geometry:geometries.get(type),far:geometries.get(floors),matrices:[]});
+    if(!batches.has(key))batches.set(key,{arcade,geometry:geometries.get(type),far:geometries.get(floors),matrices:[]});
     const matrix=new THREE.Matrix4().makeRotationY(angle);
     matrix.scale(new THREE.Vector3(sx,sy,sz)).setPosition(x,y,z);
     batches.get(key).matrices.push(matrix);
@@ -103,11 +115,12 @@ export function addGermaniaFacades(project,material,north=null){
     let count=Math.max(1,Math.round(length/6));
     if(count%2===0)count++;
     const step=length/count;
+    const arcade=!!study && angle===Math.PI && Math.abs(z-405)<.01 && x<0;
     for(let i=0;i<count;i++){
       const u=(i-(count-1)/2)*step;
       const portal=entry && count>=9 && Math.abs(u)<1.51*step;
-      instance('bay'+floors+portal,x+u*Math.cos(angle),base,z-u*Math.sin(angle),
-        angle,step/6,height/(10+5*floors),1,()=>bay(floors,portal),floors);
+      instance('bay'+floors+portal+arcade,x+u*Math.cos(angle),base,z-u*Math.sin(angle),
+        angle,step/6,height/(10+5*floors),1,()=>bay(floors,portal,arcade),floors,arcade);
     }
   }
   for(const {x,z,w,d,h,round} of north?.wings ?? wings){
@@ -130,22 +143,31 @@ export function addGermaniaFacades(project,material,north=null){
     front(s*400,AXIS_LENGTH,s*Math.PI/2,180,36);
   }
   const levels=[];
-  for(const {geometry,far,matrices} of batches.values()){
+  for(const {geometry,far,matrices,arcade} of batches.values()){
     const mesh=new THREE.InstancedMesh(geometry,material,matrices.length);
     matrices.forEach((m,i)=>mesh.setMatrixAt(i,m));
     mesh.computeBoundingSphere();
     group.add(mesh);
-    levels.push({mesh,geometry,far});
+    levels.push({mesh,geometry,far,arcade});
   }
   const local=new THREE.Vector3();
   group.updateMatrixWorld();
   const inverse=group.matrixWorld.clone().invert();
-  return camera=>{
+  let textured=false;
+  const update=camera=>{
     local.copy(camera.position).applyMatrix4(inverse);
-    for(const {mesh,geometry,far} of levels){
+    study?.update(local,textured);
+    for(const {mesh,geometry,far,arcade} of levels){
       const distance=mesh.boundingSphere.distanceToPoint(local);
       mesh.visible=distance<1800;
       mesh.geometry=distance<245?geometry:far;
+      if(arcade)mesh.material=textured && mesh.geometry===geometry ? study.arcade : material;
     }
   };
+  update.group=group;
+  if(study)update.setFinishes=(year,enabled)=>{
+    textured=enabled;
+    study.setYear(year);
+  };
+  return update;
 }

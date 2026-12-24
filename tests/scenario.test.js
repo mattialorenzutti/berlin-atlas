@@ -169,3 +169,25 @@ test('palace joins the western gallery and the Chancellery without filling the s
   assert.ok(height(-220,403)<1);
   assert.ok(height(-230,165)<1);
 });
+
+test('palace walk stays clear at eye level and joins both adjacent surfaces',()=>{
+  const project=new THREE.Group();
+  const mesh=buildPrecincts(project,new THREE.MeshBasicMaterial());
+  addAvenue(project,new THREE.MeshBasicMaterial());
+  project.updateMatrixWorld();
+  function height(x,z){
+    const start=mesh.localToWorld(new THREE.Vector3(x,3,z));
+    return new THREE.Raycaster(start,new THREE.Vector3(0,-1,0)).intersectObject(project)[0]?.point.y;
+  }
+  for(const [x,z,h] of [[-37,477.1,.4],[-37,475,.525],[-37.5,472.5,.65],
+    [-37.5,395.5,.65],[-150.5,395.5,.65],[-228.5,395.5,.65],
+    [-228.5,282.5,.65],[-253.5,282.5,.65],[-256,282,.725],[-258.5,282,.8]]){
+    assert.ok(Math.abs(height(x,z)-h)<.001,`surface at ${x},${z}`);
+  }
+  for(const [x,z,dx,dz,len] of [[-37,473,0,-1,78],[-37,395,-1,0,191],
+    [-228,395,0,-1,113],[-228,282,-1,0,31]]){
+    const origin=mesh.localToWorld(new THREE.Vector3(x,2.3,z));
+    const dir=new THREE.Vector3(dx,0,dz).transformDirection(mesh.matrixWorld);
+    assert.equal(new THREE.Raycaster(origin,dir,0,len).intersectObject(project).length,0);
+  }
+});

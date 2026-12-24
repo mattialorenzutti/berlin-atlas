@@ -1,3 +1,4 @@
+import {promenade} from './promenade.js';
 import {squareBuildings,entrance} from './square.js';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -172,7 +173,11 @@ export function buildPrecincts(project,material){
   drum(0,275,0,15,21,.55);
   for(let i=0;i<24;i++)drum(16*Math.sin(i*Math.PI/12),275,16*Math.cos(i*Math.PI/12),1,21,1.2,8);
   drum(0,287,0,19,4);
+  const root=new THREE.Group();
+  const setWalk=promenade(root,material,{box,drum,add});
   const mesh=new THREE.Mesh(mergeGeometries(parts),material);
+  mesh.add(root);
+  mesh.setWalk=setWalk;
   mesh.position.set(HALL.x,0,HALL.z);
   mesh.rotation.y=AXIS_ANGLE;
   mesh.add(new THREE.Mesh(mergeGeometries(panels),new THREE.MeshBasicMaterial({vertexColors:true})));
@@ -183,6 +188,7 @@ export function buildPrecincts(project,material){
 // Leave a gap perpendicular to Straße des 17. Juni so both original
 // carriageways and the gate approach stay visible on either ground layer.
 export function addAvenue(project,roadMaterial){
+  let approach;
   for(const side of [-1,1]){
     const end=side<0?405:AXIS_LENGTH-90;
     const points=side<0?
@@ -193,5 +199,7 @@ export function addAvenue(project,roadMaterial){
     road.position.set(HALL.x,.4,HALL.z);
     road.rotation.y=AXIS_ANGLE;
     project.add(road);
+    if(side<0)approach=road;
   }
+  return approach;
 }

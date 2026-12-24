@@ -73,9 +73,8 @@ export function squareBuildings(parts){
   box(260,.25,180,100,.5,12,.59);
   box(260,.25,351,100,.5,16,.59);
   // Low paving border leaves an unobstructed sightline through the centre.
-  for(const sign of [-1,1]){
-    const edge=sign<0?palaceFront+12:east-12;
-    box(edge,.58,281,4,.14,235,.81);
-    box((edge+sign*56)/2,.58,395,Math.abs(edge)-56,.14,4,.81);
-  }
+  box(east-12,.58,281,4,.14,235,.81);
+  box(127,.58,395,142,.14,4,.81);
+  // The new walk takes over the west border at Z = 278.
+  box(palaceFront+12,.58,220.75,4,.14,114.5,.81);
 }

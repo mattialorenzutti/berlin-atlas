@@ -1,0 +1,186 @@
+import * as THREE from 'three';
+import {palaceFront,palaceBays} from './palace.js';
+import {surface} from './street.js';
+
+// Metres in the hall frame. Both the arcades and the palace use the same
+// stone courses. The hash is anchored to the masonry, independent of camera.
+const vertexShader=`
+#ifdef ARCADE
+  attribute float finishId;
+#endif
+varying vec3 bay;
+varying vec3 p, n;
+varying float finish;
+void elevationPosition(){
+  vec4 local=instanceMatrix*vec4(position,1.);
+  p=local.xyz;
+  n=normalize(mat3(instanceMatrix)*normal);
+  #ifdef ARCADE
+    bay=position;
+    finish=finishId;
+  #else
+    finish=instanceColor.r;
+  #endif
+}
+`;
+const fragmentShader=`
+varying vec3 bay;
+varying vec3 p, n;
+varying float finish;
+uniform sampler2D grain;
+uniform float modern;
+float hash(vec2 v){
+  vec3 a=fract(v.xyx*vec3(.1031,.1030,.0973));
+  a+=dot(a,a.yzx+33.33);
+  return fract((a.x+a.y)*a.z);
+}
+vec3 elevationColor(){
+  vec2 uv=abs(n.x)>.6 ? p.zy : p.xy;
+  if(abs(n.y)>.6)uv=p.xz;
+  vec2 course=uv/vec2(1.8,.82);
+  course.x+=.5*mod(floor(course.y),2.);
+  vec2 id=floor(course);
+  float block=hash(id);
+  float grainValue=texture2D(grain,uv*.45).r;
+  float streak=texture2D(grain,uv*vec2(1.4,.055)).r;
+  vec2 edge=min(fract(course),1.-fract(course))*vec2(1.8,.82);
+  float dist=min(edge.x,edge.y);
+  float joint=1.-smoothstep(.003,.012+min(.045,fwidth(dist)),dist);
+  float replaceBlock=step(.958,block);
+  float base=1.-smoothstep(.5,3.4,p.y);
+  float age=modern*(1.-replaceBlock);
+  float runoff=max(0.,.83-streak)*(.38+base);
+  vec3 stone=mix(vec3(.71,.614,.475),vec3(.47,.414,.333),age);
+  stone*=.79+.18*grainValue+.15*block;
+  stone*=1.-age*(runoff+.16*base);
+  stone=mix(stone,vec3(.636,.571,.467),modern*replaceBlock);
+  stone*=1.-joint*.39;
+  float light=.76+.22*n.y-.14*n.x-.09*n.z;
+  #ifdef ARCADE
+    float depth=bay.z;
+    light*=.61+.39*smoothstep(.25,1.25,depth);
+    light*=1.-.28*abs(n.x);
+    if(bay.y>10. && abs(bay.x)<1.39){
+      float row=mod(bay.y-9.55,5.);
+      light*=.72+.28*smoothstep(.64,1.32,abs(row-1.3)+.64);
+    }
+  #endif
+  vec3 color=stone*light;
+  if(finish>.5 && finish<1.5){
+    // Stylised reflected sky and opposing roofs, with a darker lower pane.
+    float h=fract((uv.y-.35)/4.72);
+    float sky=smoothstep(.32,.47,h+.055*sin(uv.x*1.7));
+    vec3 tint=mix(vec3(.12,.157,.17),vec3(.11,.207,.247),modern);
+    color=tint*(.35+.7*sky+.2*grainValue)+vec3(.045)*smoothstep(.85,.98,fract(uv.x*.73+h*.32));
+  }
+  #ifdef ARCADE
+    if(finish>.5 && finish<1.5){
+      float reveal=bay.y<9. ? 2.-abs(bay.x) : 1.16-abs(bay.x);
+      float head=bay.y<9. ? 7.4-bay.y : 5.-mod(bay.y-9.55,5.);
+      color*=.46+.54*smoothstep(0.,.6,min(reveal,head));
+    }
+  #endif
+  if(finish>1.5 && finish<2.5){
+    color=mix(vec3(.23,.14,.072),vec3(.052,.077,.082),modern)*(.65+.55*grainValue)*light;
+  }
+  if(finish>2.5)color=vec3(.47,.62,.61)*light;
+  if(finish>3.5){
+    float ring=abs(fract((p.y-9.)/1.75+.5)-.5);
+    float shade=.72+.27*dot(n,normalize(vec3(.62,.35,-.7)));
+    float soot=modern*(.115+runoff+.18*smoothstep(20.,22.5,p.y));
+    color=vec3(.92,.838,.701)*shade*(.87+.17*grainValue-soot);
+    color*=.78+.22*smoothstep(0.,.014,ring);
+  }
+  return color;
+}`;
+
+export function elevations(group){
+  const uniforms={modern:{value:0},grain:{value:surface('stone')}};
+  function finishMaterial(defines){
+    const base=new THREE.ShaderMaterial({uniforms,defines,
+      vertexShader:vertexShader+`void main(){
+        elevationPosition();
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+      }`,
+      fragmentShader:fragmentShader+`void main(){
+        gl_FragColor=vec4(elevationColor(),1.);
+        #include <colorspace_fragment>
+      }`
+    });
+    const lit=new THREE.MeshLambertMaterial();
+    lit.defines=defines;
+    lit.onBeforeCompile=shader=>{
+      Object.assign(shader.uniforms,uniforms);
+      shader.vertexShader=vertexShader+shader.vertexShader.replace('#include <begin_vertex>',
+        'elevationPosition();\n#include <begin_vertex>');
+      shader.fragmentShader=fragmentShader+'\n'+shader.fragmentShader.replace('#include <color_fragment>',
+        'diffuseColor.rgb = elevationColor();');
+    };
+    base.sunlit=lit;
+    return base;
+  }
+  const material=finishMaterial({}),arcade=finishMaterial({ARCADE:1});
+  const panels=[],repairs=[],shafts=[];
+  const stone=0,glass=1,metal=2,cap=3;
+  function panel(x,y,z,w,h,d,type=stone){
+    panels.push([x,y,z,w,h,d,type]);
+  }
+  // The painted wall remains behind the colonnade. Keep the plinth blind.
+  for(const s of [-1,1]){
+    const mid=282+s*66;
+    for(const v of palaceBays(s))for(const offset of [-1.65,1.65]){
+      shafts.push([palaceFront+6,16,v+offset,1.043,14,1.043,4]);
+    }
+    panel(palaceFront+8.02,3.6,mid,.04,6,108);
+    panel(palaceFront+10.02,7,mid,.04,.79,108);
+    panel(palaceFront+10.02,24,mid,.04,1.19,108);
+    panel(palaceFront+10.02,37.8,mid,.04,1.29,108);
+    panel(palaceFront+10.02,20,282+s*10,.04,40,4);
+    // Inward-facing walls of the avenue entrance, below the existing relief.
+    const x=s*43.98;
+    panel(x,1.7,440,.04,2.59,74);
+    panel(s*42.98,4,440,.04,1.99,76);
+    panel(x,24.5,440,.04,39,74);
+    for(let i=-3;i<=3;i++){
+      const z=440+i*8;
+      panel(s*43.17,25,z,.06,29.95,3.46,glass);
+      for(const dz of [-1.68,0,1.68])panel(s*43.08,25,z+dz,.16,30,.11,metal);
+      for(let j=-3;j<=3;j++)panel(s*43.08,25+j*4.9,z,.16,.115,3.45,metal);
+    }
+  }
+  const x=palaceFront+8.04;
+  panel(x,20,282,.06,10.6,15.9,glass);
+  for(let i=-2;i<=2;i++){
+    for(const offset of [-.78,.78])panel(x+.12,20,282+3*i+offset,.14,10.6,.075,metal);
+  }
+  for(let i=-2;i<=2;i++)panel(x+.15,20+i*2,282,.17,.105,16,metal);
+  // Removable weather caps over the balcony and repaired plinth courses.
+  repairs.push([palaceFront+15.5,16.28,282,1.21,.11,19.15,cap]);
+  for(const s of [-1,1])repairs.push([palaceFront+9,7.45,282+s*66,2.25,.1,108,metal]);
+
+  function batch(items,geometry=new THREE.BoxGeometry()){
+    const mesh=new THREE.InstancedMesh(geometry,material,items.length);
+    const m=new THREE.Matrix4();
+    items.forEach(([x,y,z,w,h,d,type],i)=>{
+      mesh.setMatrixAt(i,m.makeScale(w,h,d).setPosition(x,y,z));
+      mesh.setColorAt(i,new THREE.Color(type,0,0));
+    });
+    mesh.visible=false;
+    group.add(mesh);
+    return mesh;
+  }
+  const walls=batch(panels),restoration=batch(repairs);
+  const columns=batch(shafts,new THREE.CylinderGeometry(1,1,1,20,1,true));
+  // group is in city coordinates, while the camera passed to update is local.
+  walls.computeBoundingBox();
+  const district=walls.boundingBox;
+  return {
+    arcade,
+    setYear(year){uniforms.modern.value=Number(year===2026)},
+    update(local,enabled){
+      walls.visible=enabled && district.distanceToPoint(local)<320;
+      columns.visible=walls.visible;
+      restoration.visible=walls.visible && uniforms.modern.value===1;
+    }
+  };
+}

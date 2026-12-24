@@ -1,3 +1,5 @@
+import {lighting} from './lighting.js';
+import {surface} from './street.js';
 import {palaceFront} from './square.js';
 import {buildNorth} from './north.js';
 import {northPoint,northBlocks,river} from './north-plan.js';
@@ -37,7 +39,7 @@ function addPart(geometry,x,y,z,angle=AXIS_ANGLE){
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   const m=new THREE.Mesh(geometry,plannedMat);m.position.set(x,y,z);m.rotation.y=angle;project.add(m);const e=new THREE.LineSegments(new THREE.EdgesGeometry(geometry,25),edgeMat);e.position.copy(m.position);e.rotation.copy(m.rotation);project.add(e);return m;}
 function box(x,y,z,w,h,d){return addPart(new THREE.BoxGeometry(w,h,d),x,y,z)}
-buildPrecincts(project,plannedMat);
+const precincts=buildPrecincts(project,plannedMat);
 const north=buildNorth(project,plannedMat);
 const proposedCount=precinctCount+3+northBlocks.length+1;
 function traceRiver(enabled){
@@ -53,7 +55,16 @@ const archShape=new THREE.Shape();archShape.moveTo(-85,0);archShape.lineTo(-27,0
 // Approximate southern station envelope. Not an archival facade reconstruction.
 box(SOUTH.x,18,SOUTH.z,800,36,180);
 const roadMaterial=new THREE.MeshBasicMaterial();
-addAvenue(project,roadMaterial);
+const approach=addAvenue(project,roadMaterial);
+const renderLight=lighting(scene,renderer,[precincts,approach,updateFacades.group],matchMedia('(max-width: 700px)').matches);
+let lightSetting='flat';
+for(const button of document.querySelectorAll('[data-light]')){
+  button.onclick=()=>{
+    lightSetting=button.dataset.light;
+    for(const b of document.querySelectorAll('[data-light]'))b.setAttribute('aria-pressed',String(b===button));
+    dirty=true;
+  };
+}
 // Orientation label is kept in the HUD; north is negative model Z.
 const modes = {
   berlin: ['Berlin', 'Zoom in anywhere in Berlin to see cadastral footprints, courtyards and generalized roof shapes.'],
@@ -61,9 +72,39 @@ const modes = {
   germania: ['Germania', 'The proposed buildings replace the existing volumes that overlap the plan.']
 };
 let mode = 'compare', count = 0, removed = 0;
+const asphalt=surface('asphalt');
+asphalt.repeat.set(.5,.5);
+const roadFinish=new THREE.MeshBasicMaterial({map:asphalt,color:'#85837e'});
+let year=1942;
+const finishes=$('#finishes');
+function updateWalk(){
+  const active=mode==='germania';
+  $('#era').hidden=!active;
+  const textured=active && finishes.getAttribute('aria-pressed')==='true';
+  precincts.setWalk(active ? year : 1942,textured);
+  updateFacades.setFinishes(year,textured);
+  approach.material=textured ? roadFinish : roadMaterial;
+  refreshView();
+}
+for(const button of document.querySelectorAll('[data-year]')){
+  button.onclick=()=>{
+    year=Number(button.dataset.year);
+    for(const b of document.querySelectorAll('[data-year]'))b.setAttribute('aria-pressed',String(b===button));
+    updateWalk();
+  };
+}
+finishes.onclick=()=>{
+  finishes.setAttribute('aria-pressed',String(finishes.getAttribute('aria-pressed')!=='true'));
+  updateWalk();
+};
+$('#visitWalk').onclick=()=>{
+  $('#places').value='walkSouth';
+  $('#places').dispatchEvent(new Event('change'));
+};
 function setMode(next) {
   refreshView();
   mode = next;
+  updateWalk();
   $('#river').hidden=mode==='berlin';
   plannedMat.color.set(mode==='germania'?'#ede4cf':'#edff00');
   roadMaterial.color.set(mode==='germania'?'#978f80':'#b9c628');
@@ -119,6 +160,10 @@ treeSwitch.onclick=()=>{
   refreshView();
 };
 $('#places').onchange=event=>{
+  const pedestrian=(x,z,tx,tz)=>{
+    const eye=pointOnAxis(z,x),target=pointOnAxis(tz,tx);
+    return {...target,y:1.45,eye:[eye.x-target.x,2.3,eye.z-target.z],aspect:0};
+  };
   const planned={
     basin:{...northPoint(0,-555),eye:[1300,1230,210],y:10,aspect:1.57},
     station:{...northPoint(0,-1350),eye:[340,243,505],y:32,aspect:1.35},
@@ -128,6 +173,11 @@ $('#places').onchange=event=>{
     spreeEast:{x:river[1][0],z:river[1][1],eye:[136,36,-35],y:6,aspect:1.35},
     spreeWest:{x:river.at(-2)[0],z:river.at(-2)[1],eye:[-148,39,-68],y:6,aspect:1.35},
     square:{...pointOnAxis(242,-48),eye:[155,638,629],y:55,aspect:1.38},
+    walkPlan:{...pointOnAxis(366,-128),eye:[-5,335,110],y:0,aspect:1.45},
+    walkSouth:pedestrian(-37,465,-37,415),
+    walkArcade:{...pointOnAxis(405,-149),eye:[-23,6,-36],y:12,aspect:1.15},
+    walkBalcony:{...pointOnAxis(282,palaceFront+8),eye:[54,9,20],y:22,aspect:1.1},
+    walkWest:pedestrian(-228,386,-229,336),
     palace:{...pointOnAxis(282,palaceFront),eye:[218,49,56],y:21,aspect:1.5},
     palaceDetail:{...pointOnAxis(282,palaceFront),eye:[67,10,44],y:23,aspect:1.2},
     palacePlan:{...pointOnAxis(282,-407),eye:[6,438,55],y:0,aspect:1.38},
@@ -139,6 +189,7 @@ $('#places').onchange=event=>{
     runder:{...pointOnAxis(RUNDER_PLATZ.z),eye:[165,460,350],y:0},
     plaza:{...pointOnAxis(circle.z,circle.x),eye:[425,550,530],y:12}
   }[event.target.value];
+  if(event.target.value.startsWith('walk') && mode!=='germania')setMode('germania');
   if(planned && mode==='berlin')setMode('germania');
   if(event.target.value.startsWith('spree'))traceRiver(event.target.value==='spree');
   const place=planned || places[event.target.value];
@@ -236,6 +287,6 @@ renderer.setAnimationLoop(time=>{
     north.trees.visible=treeSwitch.getAttribute('aria-pressed')==='true';
     north.update(camera);
   }
-  renderer.render(scene,camera);
+  renderLight(camera,controls.target,mode==='germania' ? lightSetting : 'flat');
 });
 load();

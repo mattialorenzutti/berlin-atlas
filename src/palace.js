@@ -1,6 +1,7 @@
 // Local metres. See docs/palace.md for evidence and inferred dimensions.
 export const palaceFront=-242;
 const x=palaceFront,z=282;
+export const palaceBays=sign=>Array.from({length:11},(_,j)=>z+sign*(12+(j+.5)*108/11));
 // Provisional reading of the right-hand plan in CHT212487. X points
 // towards the square. The basement plan on the left is a different level.
 const cx=x-71;
@@ -65,8 +66,7 @@ export function palace({box,drum,addPanel,fluted,archway}){
     for(const [y,h,w] of [[7,.8,10],[24,1.2,10],[26.5,4,8],[29,.8,10],[37.8,1.3,10],[39,1,11],[41,.5,10]]){
       box(x+w/2,y,mid,w,h,108,1.16);
     }
-    for(let j=0;j<11;j++){
-      const v=z+s*(12+(j+.5)*108/11);
+    for(const [j,v] of palaceBays(s).entries()){
       for(const side of [-1,1]){
         const b=v+side*1.65;
         box(x+6,8,b,2.85,1.4,2.85);
