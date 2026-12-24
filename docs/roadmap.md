@@ -55,3 +55,7 @@ La mappa delle ombre copre la piazza e si restringe quando ci si avvicina ai det
 Il comando **AO** è attivo per impostazione predefinita con **Daylight** e **Golden hour**. Selezionarlo da **Original** attiva **Daylight**. Confrontare le viste **Great Hall portico**, **Chancellery windows** e **Balcony detail** mantenendo fissi anno e luce.
 
 La tecnica SSAO stima quanta luce diffusa raggiunge ogni superficie usando 32 campioni della profondità visibile entro 5 m. La luce diretta rimane invariata. Il contributo si attenua con la distanza e la vista urbana salta il passaggio di profondità. Le parti fuori campo, nascoste o trasparenti non contribuiscono alla stima. L’effetto può quindi cambiare ai margini dell’inquadratura.
+
+### Großer Platz nel 2026
+
+Aprire **Landmarks → Civic square · 2026** e confrontare le epoche. La [scheda di riuso civile](civic-square.md) distingue i precedenti berlinesi, gli interventi modellati e gli studi ancora necessari.

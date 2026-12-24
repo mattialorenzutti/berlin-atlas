@@ -1,3 +1,4 @@
+import {civicSquare} from './civic-square.js';
 import {setupMapControls} from './map-controls.js';
 import {lighting} from './lighting.js';
 import {surface} from './street.js';
@@ -42,6 +43,8 @@ function addPart(geometry,x,y,z,angle=AXIS_ANGLE){
   const m=new THREE.Mesh(geometry,plannedMat);m.position.set(x,y,z);m.rotation.y=angle;project.add(m);const e=new THREE.LineSegments(new THREE.EdgesGeometry(geometry,25),edgeMat);e.position.copy(m.position);e.rotation.copy(m.rotation);project.add(e);return m;}
 function box(x,y,z,w,h,d){return addPart(new THREE.BoxGeometry(w,h,d),x,y,z)}
 const precincts=buildPrecincts(project,plannedMat);
+const civic=civicSquare();
+precincts.add(civic.group);
 const north=buildNorth(project,plannedMat);
 const proposedCount=precinctCount+3+northBlocks.length+1;
 function traceRiver(enabled){
@@ -94,6 +97,7 @@ const finishes=$('#finishes');
 function updateWalk(){
   const active=mode==='germania';
   $('#era').hidden=!active;
+  civic.group.visible=active && year===2026;
   const textured=active && finishes.getAttribute('aria-pressed')==='true';
   precincts.setWalk(active ? year : 1942,textured);
   updateFacades.setFinishes(year,textured);
@@ -186,6 +190,9 @@ $('#places').onchange=event=>{
     spree:{...pointOnAxis(86),eye:[-14,1200,238],y:0,aspect:1.54},
     spreeEast:{x:river[1][0],z:river[1][1],eye:[136,36,-35],y:6,aspect:1.35},
     spreeWest:{x:river.at(-2)[0],z:river.at(-2)[1],eye:[-148,39,-68],y:6,aspect:1.35},
+    civicPlan:{...pointOnAxis(281,-16),eye:[-6,405,98],y:0,aspect:1.54},
+    civicHall:{...pointOnAxis(210,0),eye:[70,102,162],y:23,aspect:1.25},
+    civicMarket:{...pointOnAxis(274,44),eye:[54,15,22],y:3,aspect:1.1},
     square:{...pointOnAxis(242,-48),eye:[155,638,629],y:55,aspect:1.38},
     walkPlan:{...pointOnAxis(366,-128),eye:[-5,335,110],y:0,aspect:1.45},
     walkSouth:pedestrian(-37,465,-37,415),
@@ -203,6 +210,10 @@ $('#places').onchange=event=>{
     runder:{...pointOnAxis(RUNDER_PLATZ.z),eye:[165,460,350],y:0},
     plaza:{...pointOnAxis(circle.z,circle.x),eye:[425,550,530],y:12}
   }[event.target.value];
+  if(event.target.value.startsWith('civic')){
+    if(mode!=='germania')setMode('germania');
+    $('[data-year="2026"]').click();
+  }
   if(event.target.value.startsWith('walk') && mode!=='germania')setMode('germania');
   if(planned && mode==='berlin')setMode('germania');
   if(event.target.value.startsWith('spree'))traceRiver(event.target.value==='spree');
@@ -299,6 +310,7 @@ renderer.setAnimationLoop(time=>{
   if(project.visible){
     updateFacades(camera);
     north.trees.visible=treeSwitch.getAttribute('aria-pressed')==='true';
+    civic.trees.visible=north.trees.visible;
     north.update(camera);
   }
   renderLight(camera,controls.target,mode==='germania' ? lightSetting : 'flat',occlusion);
