@@ -1,0 +1,67 @@
+import * as THREE from 'three';
+import {pointOnAxis} from './alignment.js';
+
+const centre=pointOnAxis(220);
+export function plazaWeight(target,distance){
+  const radius=Math.hypot(target.x-centre.x,target.z-centre.z);
+  // Discrete steps keep the shadow map reusable during short pans.
+  return Math.round(16*(1-THREE.MathUtils.smoothstep(radius,390,880))*
+    (1-THREE.MathUtils.smoothstep(distance,900,1600)))/16;
+}
+
+// Linear HDR radiance. Three filters this panorama into roughness levels
+// for the standard materials. No network assets or per-frame cube capture.
+export function skyProbe(preset,compact){
+  const w=compact?256:512,h=w/2;
+  const pixels=new Uint16Array(w*h*4);
+  const zenith=new THREE.Color(preset.zenith),horizon=new THREE.Color(preset.horizon);
+  const ground=new THREE.Color(preset.ground).multiplyScalar(.35);
+  const sun=new THREE.Color(preset.sun),dir=new THREE.Vector3(...preset.plaza).normalize();
+  const rgb=new THREE.Color(),glow=new THREE.Color();
+  for(let j=0;j<h;j++){
+    const latitude=Math.PI*((j+.5)/h-.5),y=Math.sin(latitude),ring=Math.cos(latitude);
+    for(let i=0;i<w;i++){
+      const a=2*Math.PI*((i+.5)/w-.5);
+      const dot=ring*(Math.cos(a)*dir.x+Math.sin(a)*dir.z)+y*dir.y;
+      const roofline=.085+.035*Math.sin(Math.floor(i*96/w)*13.75);
+      if(y<0)rgb.copy(ground);
+      else if(y<roofline)rgb.copy(ground).multiplyScalar(.55);
+      else rgb.copy(horizon).lerp(zenith,THREE.MathUtils.smoothstep(y,0,.82))
+        .add(glow.copy(sun).multiplyScalar(1.5*Math.exp(10*(dot-1))+16*Math.exp(260*(dot-1))));
+      const k=4*(j*w+i);
+      pixels[k]=THREE.DataUtils.toHalfFloat(rgb.r);
+      pixels[k+1]=THREE.DataUtils.toHalfFloat(rgb.g);
+      pixels[k+2]=THREE.DataUtils.toHalfFloat(rgb.b);
+      pixels[k+3]=0x3c00;
+    }
+  }
+  const map=new THREE.DataTexture(pixels,w,h,THREE.RGBAFormat,THREE.HalfFloatType);
+  map.mapping=THREE.EquirectangularReflectionMapping;
+  map.colorSpace=THREE.LinearSRGBColorSpace;
+  map.minFilter=map.magFilter=THREE.LinearFilter;
+  map.needsUpdate=true;
+  return map;
+}
+
+// Align relief and roughness with the cut joints in the colour texture.
+// Keep the data linear, including when the source is an sRGB swatch.
+export function relief(map,depth){
+  const {width,height,data}=map.image;
+  const values=new Uint8Array(data.length);
+  for(let k=0;k<values.length;k+=4){
+    const v=data[k];
+    values[k]=v;
+    values[k+1]=Math.min(255,220+(210-v)*.6);
+    values[k+3]=255;
+  }
+  const detail=new THREE.DataTexture(values,width,height);
+  detail.wrapS=map.wrapS;
+  detail.wrapT=map.wrapT;
+  detail.repeat.copy(map.repeat);
+  detail.generateMipmaps=true;
+  detail.minFilter=THREE.LinearMipmapLinearFilter;
+  detail.magFilter=THREE.LinearFilter;
+  detail.anisotropy=map.anisotropy;
+  detail.needsUpdate=true;
+  return {bumpMap:detail,bumpScale:depth,roughnessMap:detail};
+}

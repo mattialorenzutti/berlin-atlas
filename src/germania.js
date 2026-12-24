@@ -1,3 +1,4 @@
+import {hallExterior} from './hall-exterior.js';
 import {promenade} from './promenade.js';
 import {squareBuildings,entrance} from './square.js';
 import * as THREE from 'three';
@@ -150,7 +151,6 @@ export function buildPrecincts(project,material){
     }
     for(const x of [-140,140])box(x,88,side*140,17,10,17);
   }
-  for(let j=0;j<6;j++)box(0,j+.5,170-j,174,1,16-j*2);
   drum(0,98,0,131,30,.55,96);
   for(const y of [86,110,115])drum(0,y,0,140,4,1.12,96);
   for(let i=0;i<144;i++){
@@ -160,23 +160,16 @@ export function buildPrecincts(project,material){
     drum(x,106,z,2.3,2,1.13,8);
     drum(x,89,z,2.15,2,1.12,8);
   }
-  add(new THREE.SphereGeometry(133,96,36,0,Math.PI*2,0,Math.PI/2).scale(1,1.1,1),0,116,0,.82);
-  for(let i=0;i<72;i++){
-    const a=i*Math.PI/36;
-    const curve=new THREE.CatmullRomCurve3(Array.from({length:17},(_,j)=>{
-      const t=j*1.44/16,r=133*Math.cos(t);
-      return new THREE.Vector3(r*Math.sin(a),146.3*Math.sin(t),r*Math.cos(a));
-    }));
-    add(new THREE.TubeGeometry(curve,24,1.15,5),0,116,0,1.25);
-  }
   drum(0,262,0,21,6);
   drum(0,275,0,15,21,.55);
   for(let i=0;i<24;i++)drum(16*Math.sin(i*Math.PI/12),275,16*Math.cos(i*Math.PI/12),1,21,1.2,8);
-  drum(0,287,0,19,4);
+  drum(0,286.5,0,19,3);
   const root=new THREE.Group();
   const setWalk=promenade(root,material,{box,drum,add});
   const mesh=new THREE.Mesh(mergeGeometries(parts),material);
-  mesh.add(root);
+  const hall=hallExterior(material);
+  mesh.add(root,hall.group);
+  mesh.setHall=hall.update;
   mesh.setWalk=setWalk;
   mesh.position.set(HALL.x,0,HALL.z);
   mesh.rotation.y=AXIS_ANGLE;

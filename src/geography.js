@@ -62,16 +62,23 @@ function shadedMesh(points,material) {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
   const colors = new Uint8Array(points.length);
+  const normals = new Int8Array(points.length);
   const a=new THREE.Vector3(), b=a.clone(), c=a.clone();
   for (let i=0;i<points.length;i+=9) {
     a.fromArray(points,i);
     b.fromArray(points,i+3).sub(a);
     c.fromArray(points,i+6).sub(a);
     const n=b.cross(c).normalize();
+    for(let k=i;k<i+9;k+=3){
+      normals[k]=Math.round(127*n.x);
+      normals[k+1]=Math.round(127*n.y);
+      normals[k+2]=Math.round(127*n.z);
+    }
     // Orientation-dependent ink, invariant to the winding of the GML rings.
     const tone = .20 + .56*Math.abs(n.y) + .22*Math.abs(n.x*.86+n.z*.51) + .16*n.x*n.y;
     colors.fill(Math.round(110*tone),i,i+9);
   }
+  geometry.setAttribute('normal',new THREE.BufferAttribute(normals,3,true));
   geometry.setAttribute('color',new THREE.BufferAttribute(colors,3,true));
   return new THREE.Mesh(geometry,material);
 }

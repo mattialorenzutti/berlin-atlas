@@ -1,10 +1,11 @@
+import {eastLinks} from './square.js';
 import {northConflict} from './north-plan.js';
 import {wings,courts,circle,sidewalks} from './precincts.js';
 import {HALL,AXIS_ANGLE,AXIS_LENGTH,ARCH_DISTANCE,RUNDER_PLATZ} from './alignment.js';
 export * from './alignment.js';
 const sin=Math.sin(AXIS_ANGLE),cos=Math.cos(AXIS_ANGLE);
 const strips=new Map();
-for(const footprint of [...wings,...courts,...sidewalks,
+for(const footprint of [...wings,...courts,...sidewalks,...eastLinks,
   {x:0,z:0,w:315,d:315},{x:0,z:ARCH_DISTANCE,w:170,d:119},
   {x:0,z:AXIS_LENGTH,w:800,d:180}]){
   const {z,d}=footprint;

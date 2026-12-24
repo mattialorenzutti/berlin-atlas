@@ -78,3 +78,39 @@ test('Alexanderplatz façades follow five LoD2 buildings and fit their wall heig
     }
   }
 });
+
+test('Wallot roof replaces Foster in the 1942 view without closing either court',()=>{
+  const scene=new THREE.Scene(),update=landmarks(scene),camera=new THREE.PerspectiveCamera();
+  const building=scene.children[1];
+  const height=()=>new THREE.Box3().setFromObject(building).max.y;
+  update(camera,true);
+  assert.equal(scene.children[2].visible,false);
+  assert.equal(Math.round(height()),75);
+  for(const z of [-35,35]){
+    const p=building.localToWorld(new THREE.Vector3(0,85,z));
+    const ray=new THREE.Raycaster(p,new THREE.Vector3(0,-1,0));
+    assert.ok(ray.intersectObject(building)[0].point.y<1);
+  }
+  update(camera,false);
+  assert.equal(scene.children[2].visible,true);
+  assert.equal(Math.round(height()),51);
+});
+
+test('historic paving switches finishes and protects the east colonnades',async()=>{
+  const {historicSquare}=await import('../src/historic-square.js');
+  const {conflicts,pointOnAxis}=await import('../src/scenario.js');
+  const {eastLinks}=await import('../src/square.js');
+  const {group,setMaterials}=historicSquare();
+  const floor=group.children[0],texture=floor.material.map;
+  assert.ok(texture.isDataTexture);
+  setMaterials(false);
+  assert.equal(floor.material.map,null);
+  setMaterials(true);
+  assert.equal(floor.material.map,texture);
+  for(const {x,z} of eastLinks){
+    const p=pointOnAxis(z,x);
+    assert.ok(conflicts(p.x,p.z,1,1));
+  }
+  const ray=new THREE.Raycaster(new THREE.Vector3(0,10,281),new THREE.Vector3(0,-1,0));
+  assert.ok(Math.abs(ray.intersectObject(group)[0].point.y-.54)<.001);
+});

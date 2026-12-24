@@ -1,0 +1,273 @@
+import {relief} from './plaza-light.js';
+import * as THREE from 'three';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {surface} from './street.js';
+
+// Estimates in the existing hall frame. The two dates share a single envelope.
+const tau=Math.PI*2;
+export const dome={radius:133,rise:146.3,spring:116,ribs:72};
+export const steps={count:33,rise:5.5/33,run:.36,foot:179,floor:.5};
+export const treadEdge=i=>steps.foot-i*steps.run;
+
+// Eight repeating sectors. Staggered sheet joints, run-off and occasional
+// patches are stable in the roof UVs as the camera and date change.
+function copper(){
+  const w=512,h=1024,data=new Uint8Array(w*h*4);
+  const hash=(a,b)=>Math.abs(Math.sin(a*135.72+b*37.13)*7919)%1;
+  for(let j=0;j<h;j++){
+    const row=Math.floor(j/16);
+    const cols=j<640 ? 36 : j<880 ? 18 : 9;
+    for(let i=0;i<w;i++){
+      const u=i/w*cols+.5*(row%2),id=Math.floor(u);
+      const seam=j%16===0 || (u-id)*w/cols<.85;
+      const streak=Math.sin(tau*i/w*13+.9*Math.sin(j/112));
+      const value=seam ? 139 : 201+29*hash(id,row)+13*streak+11*hash(i,j);
+      const k=(j*w+i)*4;
+      data.fill(Math.round(value),k,k+3);
+      data[k+3]=255;
+    }
+  }
+  const map=new THREE.DataTexture(data,w,h);
+  map.colorSpace=THREE.SRGBColorSpace;
+  map.wrapS=THREE.RepeatWrapping;
+  map.repeat.x=8;
+  map.generateMipmaps=true;
+  map.minFilter=THREE.LinearMipmapLinearFilter;
+  map.magFilter=THREE.LinearFilter;
+  map.anisotropy=4;
+  map.needsUpdate=true;
+  return map;
+}
+
+// Two mirrored switchbacks. Five sloping runs per leg with level rests.
+// The profile is a design study, pending a survey of the buried channel.
+export function rampProfile(){
+  const segments=[];
+  let x=91,y=steps.floor;
+  for(const sign of [1,-1]){
+    const z=sign===1?178:171.25;
+    for(let i=0;i<9;i++){
+      const level=i%2===1;
+      const next=x+sign*(level?2.25:11),top=y+(level?0:.55);
+      segments.push({x,next,y,top,z});
+      x=next;
+      y=top;
+    }
+  }
+  return segments;
+}
+
+// Four blocks per course, eight alternating courses. Project the joints at
+// metre scale on the blind end walls instead of stretching a tile per wall.
+function ashlar(){
+  const map=surface('stone'),{data,width}=map.image;
+  for(let j=0;j<width;j++)for(let i=0;i<width;i++){
+    const row=Math.floor(j/16),u=(i+16*(row%2))%width;
+    const shade=(j%16===0 || u%32===0) ? .81 : 1+.047*Math.sin(row*13+Math.floor(u/32));
+    const k=4*(j*width+i);
+    data.fill(Math.round(shade*data[k]),k,k+3);
+  }
+  return map;
+}
+
+export function hallExterior(model){
+  const group=new THREE.Group(),modern=new THREE.Group();
+  group.name='Große Halle · exterior';
+  modern.name='2026 · exterior adaptations';
+  group.add(modern);
+  const changes=[];
+  function finish(geometry,name,early,late,map=null,metalness=0,parent=group){
+    const normal=geometry.attributes.normal;
+    const shades=new Float32Array(normal.count*3);
+    for(let i=0;i<normal.count;i++){
+      const shade=.68+.3*normal.getY(i)+.16*normal.getZ(i)-.17*normal.getX(i);
+      shades.fill(shade,i*3,i*3+3);
+    }
+    geometry.setAttribute('color',new THREE.BufferAttribute(shades,3));
+    const mesh=new THREE.Mesh(geometry,model);
+    mesh.name=name;
+    parent.add(mesh);
+    const material=new THREE.MeshBasicMaterial({map,vertexColors:true});
+    const copper=name==='Seamed dome' || name==='Copper ribs';
+    const glass=name==='Glazing';
+    const depth=name==='Ashlar walls' ? .032 : name==='Seamed dome' ? .065 : 0;
+    const lit=material.sunlit=new THREE.MeshStandardMaterial({
+      map,metalness,roughness:glass ? .14 : metalness ? .36 : .84,
+      ...(depth ? relief(map,depth) : {})
+    });
+    changes.push((year,textured)=>{
+      material.color.set(year===2026?late:early);
+      lit.color.copy(material.color);
+      if(copper){
+        lit.metalness=year===1942 ? .78 : .17;
+        lit.roughness=year===1942 ? .43 : .76;
+      }
+      mesh.material=textured ? material : model;
+    });
+  }
+  const {radius,rise:height,spring,ribs}=dome;
+  const shell=new THREE.SphereGeometry(radius,288,72,0,tau,0,Math.PI/2);
+  shell.scale(1,height/radius,1).translate(0,spring,0);
+  finish(shell,'Seamed dome','#bb8863','#70a494',copper(),.23);
+  const ribsGeo=[],stone=[],frames=[],glass=[],additions=[],walls=[];
+  const box=(list,x,y,z,w,h,d,angle=0)=>list.push(new THREE.BoxGeometry(w,h,d).rotateY(angle).translate(x,y,z));
+  const band=(list,y,r,h)=>list.push(new THREE.CylinderGeometry(r,r,h,144).translate(0,y,0));
+  function radial(list,n,y,r,w,h,d,offset=0){
+    for(let i=0;i<n;i++){
+      const a=(i+offset)*tau/n;
+      box(list,r*Math.sin(a),y,r*Math.cos(a),w,h,d,a);
+    }
+  }
+  for(let i=0;i<ribs;i++){
+    const a=tau*i/ribs;
+    const curve=new THREE.CatmullRomCurve3(Array.from({length:25},(_,j)=>{
+      const t=j*1.438/24,r=radius*Math.cos(t);
+      return new THREE.Vector3(r*Math.sin(a),spring+height*Math.sin(t),r*Math.cos(a));
+    }));
+    ribsGeo.push(new THREE.TubeGeometry(curve,48,1.12,8));
+  }
+  for(const [y,r] of [[117,134],[120,133.5],[260,22],[265,21],[287.85,19.2]])band(ribsGeo,y,r,.65);
+  // Low weathering cap below the original 289 m summit.
+  ribsGeo.push(new THREE.CylinderGeometry(4,19,.9,96).translate(0,288.45,0));
+  band(frames,288.93,4,.14);
+  for(let i=0;i<48;i++){
+    const a=tau*i/48;
+    ribsGeo.push(new THREE.BoxGeometry(.105,.115,15.02).rotateX(Math.atan(.9/15))
+      .rotateY(a).translate(11.5*Math.sin(a),288.49,11.5*Math.cos(a)));
+  }
+  radial(stone,48,286.3,18.88,.67,.85,1.1);
+  radial(frames,24,275,15.41,.12,18.85,.16,.5);
+  // Glazed drum, deep reveals and the upper lantern.
+  radial(glass,144,98,131.35,5.52,19.6,.3,.5);
+  radial(frames,144,98,131.62,.18,19.6,.32,.5);
+  for(const y of [92,99,105])band(frames,y,131.95,.24);
+  radial(stone,144,112.65,138,2.6,1.42,3.4);
+  radial(glass,24,275,15.15,3.86,19.8,.3,.5);
+  for(const y of [267,273,281,284])band(frames,y,15.52,.28);
+  for(const y of [265.4,285.3])band(stone,y,18.45,.72);
+  radial(stone,24,284.1,16,2.4,1.22,2.4);
+  // Roof parapet, corner plinths and a continuous drip edge on four sides.
+  for(const side of [-1,1]){
+    for(const y of [70,79,84.3]){
+      box(stone,0,y,side*156,315,.74,3.8);
+      box(stone,side*156,y,0,3.8,.74,315);
+    }
+    for(const x of [-120,120]){
+      box(walls,x,38,side*155.94,57.95,56.9,.07);
+      for(let i=-2;i<=2;i++){
+        box(stone,x+i*11,12,side*156,4.6,1.5,3.35);
+        box(stone,x+i*11,63.2,side*156,4.25,.67,3.15);
+      }
+    }
+    box(walls,0,73,side*157.55,314,4.8,.06);
+    box(walls,side*157.55,72,0,.06,4.8,314);
+    for(const x of [-140,140]){
+      box(stone,x,93.5,side*140,19,1,19);
+      box(stone,x,94.6,side*140,15,1.3,15);
+      box(frames,x,95.35,side*140,15.7,.25,15.7);
+    }
+    for(let i=-11;i<11;i++){
+      const z=i*12+6;
+      box(glass,side*155.98,37,z,.12,50.9,4.94);
+      for(const offset of [-.84,.84])box(frames,side*156.14,37,z+offset,.22,51,.11);
+      for(let j=0;j<10;j++)box(frames,side*156.16,14+j*5,z,.21,.13,5);
+    }
+    // Preserve the portico rhythm on both the plaza and basin fronts.
+    for(let i=-9;i<=9;i++){
+      const x=i*8,z=side*164;
+      for(const [y,r,h] of [[10.25,2.67,.48],[11,2.54,.23],[54.5,2.38,.4],[55.2,2.58,.56],[57.8,2.98,.31]]){
+        stone.push(new THREE.CylinderGeometry(r,r,h,24).translate(x,y,z));
+      }
+      box(stone,x,59.35,z,6.8,.38,6.8);
+      for(let j=1;j<10;j++){
+        const r=2.45-.043*j+.033;
+        stone.push(new THREE.CylinderGeometry(r,r,.092,16).translate(x,10+j*4.6,z));
+      }
+    }
+    for(let i=-4;i<=4;i++){
+      const x=i*16;
+      for(const [y,w,h] of [[16,8.96,19.9],[43,6.95,20.95]]){
+        const z=side*(y===16?159.18:159.09);
+        box(glass,x,y,z,w,h,.1);
+        for(let j=-2;j<=2;j++)box(frames,x+j*w/5,y,z+side*.11,.115,h,.18);
+        for(let j=-2;j<=2;j++)box(frames,x,y+j*h/5,z+side*.11,w,.15,.18);
+        for(const k of [-1,1])box(stone,x+k*(w/2+.32),y,z,.6,h+.4,.83);
+        box(stone,x,y+h/2+.39,z,w+2,.63,1.31);
+      }
+      if(side===1)for(const k of [-1,1]){
+        box(additions,x+k*2,8,159.46,3.8,3.85,.13);
+        box(frames,x+k*.36,7.7,159.54,.08,1.05,.14);
+      }
+    }
+    for(const y of [60,64.6,65.85])box(stone,0,y,side*169,172,.47,1.3);
+    for(let i=-40;i<=40;i++)box(stone,i*2,64,side*169,.75,.8,.78);
+  }
+  // Full-width landing and stair flights. The civic seating overlays the
+  // same treads, with open runs at the centre and between seating banks.
+  const {count,run,floor,rise}=steps;
+  const end=treadEdge(count);
+  box(stone,0,3,(155+end)/2,174,6,end-155);
+  for(let i=0;i<count;i++){
+    const y=floor+(i+1)*rise;
+    box(stone,0,y/2,treadEdge(i)-run/2,174,y,run);
+  }
+  const ramps=[];
+  for(const s of [-1,1]){
+    for(const {x,next,y,top,z} of rampProfile()){
+      const width=Math.abs(next-x),mid=s*(x+next)/2;
+      const slope=(top-y)/(s*(next-x));
+      const slab=new THREE.BoxGeometry(width,.22,3.5);
+      const pos=slab.attributes.position;
+      for(let i=0;i<pos.count;i++)pos.setY(i,pos.getY(i)+slope*pos.getX(i));
+      slab.computeVertexNormals();
+      ramps.push(slab.translate(mid,(top+y)/2-.11,z));
+      if(top===y)box(ramps,mid,y/2,z,1.55,y-.25,3.1);
+      for(const dz of [-1.7,1.7]){
+        const rail=new THREE.BoxGeometry(Math.hypot(width,top-y),.08,.08);
+        additions.push(rail.rotateZ(Math.atan(slope)).translate(mid,(top+y)/2+1,z+dz));
+        const count=Math.ceil(width/2);
+        for(let i=0;i<count;i++){
+          const t=i/count;
+          box(additions,s*(x+t*(next-x)),y+t*(top-y)+.5,z+dz,.07,1,.07);
+        }
+      }
+    }
+    box(ramps,s*157,1.625,174.625,4,3.25,10.25);
+    box(additions,s*158.96,4.25,174.625,.08,.08,10.25);
+    for(let j=0;j<=5;j++)box(additions,s*158.96,3.75,169.55+j*2.03,.08,1,.08);
+    for(const edge of [169.55,179.7]){
+      box(additions,s*157,4.25,edge,4,.08,.08);
+      box(additions,s*157,3.75,edge,.08,1,.08);
+    }
+    box(ramps,s*81,5.85,171.25,12,.3,3.5);
+    box(ramps,s*76,5.85,168.31,2,.3,2.38);
+    box(ramps,s*89,3,171.25,4,6,3.5);
+    box(additions,s*83,7,172.95,16,.08,.08);
+    for(let j=0;j<=8;j++)box(additions,s*(75+2*j),6.5,172.95,.08,1,.08);
+  }
+  finish(mergeGeometries(ramps),'Side ramps','#bcb9ae','#bcb9ae',surface('stone'),0,modern);
+  for(const x of [-53,-24,-8,8,24,53]){
+    for(let i=0;i<count;i+=4)box(additions,x,floor+(i+1)*rise+.45,treadEdge(i)-run/2,.075,.9,.075);
+    const rail=new THREE.BoxGeometry(.1,.1,Math.hypot(count*run,count*rise));
+    rail.rotateX(Math.atan2(rise,run)).translate(x,4.23,(steps.foot+end)/2);
+    additions.push(rail);
+  }
+  const masonry=mergeGeometries(walls);
+  const {uv,position,normal}=masonry.attributes;
+  for(let i=0;i<uv.count;i++){
+    const horizontal=normal.getX(i) ? position.getZ(i) : position.getX(i);
+    uv.setXY(i,horizontal/8,position.getY(i)/8);
+  }
+  finish(masonry,'Ashlar walls','#ddd1bf','#c5b9a4',ashlar());
+  finish(mergeGeometries(ribsGeo),'Copper ribs','#996646','#46766b',null,.32);
+  finish(mergeGeometries(stone),'Stone trim','#e3d6bb','#d4c9b5',surface('stone'));
+  finish(mergeGeometries(frames),'Metalwork','#896346','#38504f',null,.64);
+  finish(mergeGeometries(glass),'Glazing','#536164','#517786',surface('glass'),0);
+  finish(mergeGeometries(additions),'Rails and entrance doors','#60818b','#81a6ab',null,.25,modern);
+  function update(year,textured){
+    modern.visible=year===2026;
+    for(const change of changes)change(year,textured);
+  }
+  update(1942,false);
+  return {group,update};
+}

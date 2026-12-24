@@ -107,14 +107,20 @@ export function elevations(group){
         #include <colorspace_fragment>
       }`
     });
-    const lit=new THREE.MeshLambertMaterial();
+    const lit=new THREE.MeshStandardMaterial();
     lit.defines=defines;
     lit.onBeforeCompile=shader=>{
       Object.assign(shader.uniforms,uniforms);
       shader.vertexShader=vertexShader+shader.vertexShader.replace('#include <begin_vertex>',
         'elevationPosition();\n#include <begin_vertex>');
       shader.fragmentShader=fragmentShader+'\n'+shader.fragmentShader.replace('#include <color_fragment>',
-        'diffuseColor.rgb = elevationColor();');
+        'diffuseColor.rgb = elevationColor();')
+        .replace('#include <roughnessmap_fragment>',`
+          float roughnessFactor = finish==1. ? .17 : finish==2. ? .38 : .83;
+        `)
+        .replace('#include <metalnessmap_fragment>',`
+          float metalnessFactor = finish==2. ? .63 : 0.;
+        `);
     };
     base.sunlit=lit;
     return base;

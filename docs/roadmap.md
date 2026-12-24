@@ -44,18 +44,22 @@ Le viste **Chancellery windows** e **Balcony detail** permettono di confrontare 
 
 Il modulo lapideo di 1,80 × 0,82 m, le suddivisioni dei serramenti e i colori dei vetri sono scelte illustrative. I riflessi sono stilizzati. Il 2026 introduce colature e depositi, sostituzioni locali di conci, infissi scuri e protezioni metalliche sulle sporgenze. La distribuzione degli interventi è deterministica e ipotetica. Questi dettagli non aggiungono evidenza storica alle [fonti del palazzo](palace.md). Si disattivano con Materials e alle distanze di osservazione urbane.
 
-### Studio di luce sul Großer Platz
+### Illuminazione della città
 
-In Germania, **Original** conserva la resa grafica iniziale. **Daylight** e **Golden hour** impiegano illuminazione emisferica, sole direzionale, cielo sfumato e ombre filtrate. Sono due scelte di regia senza corrispondenza astronomica. Le superfici del modello mantengono parte del contrasto precalcolato. Restano escluse dalle ombre le superfici trasparenti e la città circostante.
+La mappa si apre su **Germania** con **Daylight** e **AO** attivi. La scelta di luce e occlusione resta valida passando a **Berlin** e **Compare**. **Original** conserva la resa grafica iniziale. **Daylight** e **Golden hour** impiegano illuminazione emisferica, sole direzionale, cielo sfumato e ombre filtrate. Sono due scelte di regia senza corrispondenza astronomica. Le superfici del modello mantengono parte del contrasto precalcolato. Restano escluse dalle ombre le superfici trasparenti e le ortofoto.
 
-La mappa delle ombre copre la piazza e si restringe quando ci si avvicina ai dettagli. Viene riutilizzata finché non cambiano la luce, la zona inquadrata o le geometrie visibili. La risoluzione al caricamento è 2048 × 2048, ridotta a 1024 × 1024 sui viewport fino a 700 pixel di larghezza. Verificare su telefoni reali prima di estendere le ombre oltre la piazza.
+La mappa delle ombre segue il punto osservato in tutti i quartieri e si restringe quando ci si avvicina ai dettagli. Viene riutilizzata finché non cambiano la luce, la zona inquadrata o le geometrie visibili. La risoluzione al caricamento è 2048 × 2048, ridotta a 1024 × 1024 sui viewport fino a 700 pixel di larghezza. Verificare su telefoni reali per valutare le prestazioni mobili.
 
 ### Occlusione ambientale
 
 Il comando **AO** è attivo per impostazione predefinita con **Daylight** e **Golden hour**. Selezionarlo da **Original** attiva **Daylight**. Confrontare le viste **Great Hall portico**, **Chancellery windows** e **Balcony detail** mantenendo fissi anno e luce.
 
-La tecnica SSAO stima quanta luce diffusa raggiunge ogni superficie usando 32 campioni della profondità visibile entro 5 m. La luce diretta rimane invariata. Il contributo si attenua con la distanza e la vista urbana salta il passaggio di profondità. Le parti fuori campo, nascoste o trasparenti non contribuiscono alla stima. L’effetto può quindi cambiare ai margini dell’inquadratura.
+La tecnica SSAO stima quanta luce diffusa raggiunge ogni superficie usando 12 o 32 campioni della profondità visibile in un raggio variabile da 5 a 22 m. La luce diretta rimane invariata. L’effetto è presente nella vista iniziale e si attenua nelle panoramiche. Il passaggio di profondità viene sospeso oltre 4,8 km di distanza dal punto osservato. Le parti fuori campo, nascoste o trasparenti non contribuiscono alla stima. L’effetto può quindi cambiare ai margini dell’inquadratura.
 
 ### Großer Platz nel 2026
 
 Aprire **Landmarks → Civic square · 2026** e confrontare le epoche. La [scheda di riuso civile](civic-square.md) distingue i precedenti berlinesi, gli interventi modellati e gli studi ancora necessari.
+
+### Große Halle
+
+Le cinque viste della [scheda degli esterni](hall-exterior.md) selezionano il 2026. Il cambio di anno conserva la camera.

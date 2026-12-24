@@ -1,3 +1,4 @@
+import {historicSquare} from './historic-square.js';
 import {civicSquare} from './civic-square.js';
 import {setupMapControls} from './map-controls.js';
 import {lighting} from './lighting.js';
@@ -44,7 +45,9 @@ function addPart(geometry,x,y,z,angle=AXIS_ANGLE){
 function box(x,y,z,w,h,d){return addPart(new THREE.BoxGeometry(w,h,d),x,y,z)}
 const precincts=buildPrecincts(project,plannedMat);
 const civic=civicSquare();
-precincts.add(civic.group);
+const historic=historicSquare();
+civic.group.add(historic.civicPaving);
+precincts.add(civic.group,historic.group);
 const north=buildNorth(project,plannedMat);
 const proposedCount=precinctCount+3+northBlocks.length+1;
 function traceRiver(enabled){
@@ -61,8 +64,10 @@ const archShape=new THREE.Shape();archShape.moveTo(-85,0);archShape.lineTo(-27,0
 box(SOUTH.x,18,SOUTH.z,800,36,180);
 const roadMaterial=new THREE.MeshBasicMaterial();
 const approach=addAvenue(project,roadMaterial);
-const renderLight=lighting(scene,renderer,[precincts,approach,updateFacades.group],matchMedia('(max-width: 700px)').matches);
-let lightSetting='flat',occlusion=true;
+const land=new THREE.Group(),details=new THREE.Group();
+scene.add(land,details);
+const renderLight=lighting(scene,renderer,[project,base,affected,details,land,ground],matchMedia('(max-width: 700px)').matches);
+let lightSetting='day',occlusion=true;
 const aoButton=$('#ao');
 aoButton.onclick=()=>{
   if(lightSetting==='flat'){
@@ -88,7 +93,7 @@ const modes = {
   compare: ['Compare', 'Yellow shows the proposed structures. Coral marks existing buildings that intersect the estimated plan.'],
   germania: ['Germania', 'The proposed buildings replace the existing volumes that overlap the plan.']
 };
-let mode = 'compare', count = 0, removed = 0;
+let mode = 'germania', count = 0, removed = 0;
 const asphalt=surface('asphalt');
 asphalt.repeat.set(.5,.5);
 const roadFinish=new THREE.MeshBasicMaterial({map:asphalt,color:'#85837e'});
@@ -99,6 +104,9 @@ function updateWalk(){
   $('#era').hidden=!active;
   civic.group.visible=active && year===2026;
   const textured=active && finishes.getAttribute('aria-pressed')==='true';
+  historic.group.visible=active && year===1942;
+  historic.setMaterials(textured);
+  precincts.setHall(active ? year : 1942,textured);
   precincts.setWalk(active ? year : 1942,textured);
   updateFacades.setFinishes(year,textured);
   approach.material=textured ? roadFinish : roadMaterial;
@@ -171,7 +179,7 @@ function makeBoxes(arr,parent){
 }
 
 let city,trees,photo=false,refresh=true,moving=false,settle;
-const updatePlaces=landmarks(scene);
+const updatePlaces=landmarks(details);
 const treeSwitch=$('#trees');
 treeSwitch.onclick=()=>{
   treeSwitch.setAttribute('aria-pressed',String(treeSwitch.getAttribute('aria-pressed')!=='true'));
@@ -190,6 +198,14 @@ $('#places').onchange=event=>{
     spree:{...pointOnAxis(86),eye:[-14,1200,238],y:0,aspect:1.54},
     spreeEast:{x:river[1][0],z:river[1][1],eye:[136,36,-35],y:6,aspect:1.35},
     spreeWest:{x:river.at(-2)[0],z:river.at(-2)[1],eye:[-148,39,-68],y:6,aspect:1.35},
+    historicPlan:{...pointOnAxis(281,-16),eye:[-6,405,98],y:0,aspect:1.54},
+    historicReich:{...places.reichstag,eye:[-174,40,56],y:29,aspect:.88},
+    historicEntry:{...pointOnAxis(177,0),eye:[-118,9,203],y:32,aspect:0},
+    civicExterior:{...pointOnAxis(0),eye:[246,257,530],y:128,aspect:1.13},
+    civicDome:{...pointOnAxis(0),eye:[142,311,248],y:201,aspect:1.48},
+    civicRamps:{...pointOnAxis(172,105),eye:[39,41,92],y:7,aspect:1.4},
+    civicGate:{...pointOnAxis(165,0),eye:[39,14,83],y:26,aspect:1.35},
+    civicLantern:{...pointOnAxis(0),eye:[47,298,64],y:270,aspect:1.4},
     civicPlan:{...pointOnAxis(281,-16),eye:[-6,405,98],y:0,aspect:1.54},
     civicHall:{...pointOnAxis(210,0),eye:[70,102,162],y:23,aspect:1.25},
     civicMarket:{...pointOnAxis(274,44),eye:[54,15,22],y:3,aspect:1.1},
@@ -210,6 +226,11 @@ $('#places').onchange=event=>{
     runder:{...pointOnAxis(RUNDER_PLATZ.z),eye:[165,460,350],y:0},
     plaza:{...pointOnAxis(circle.z,circle.x),eye:[425,550,530],y:12}
   }[event.target.value];
+  if(event.target.value==='tower' && mode==='germania' && year===1942)setMode('berlin');
+  if(event.target.value.startsWith('historic')){
+    if(mode!=='germania')setMode('germania');
+    $('[data-year="1942"]').click();
+  }
   if(event.target.value.startsWith('civic')){
     if(mode!=='germania')setMode('germania');
     $('[data-year="2026"]').click();
@@ -225,8 +246,6 @@ $('#places').onchange=event=>{
   event.target.value='';
   viewport.focus({preventScroll:true});
 };
-const land=new THREE.Group();
-scene.add(land);
 function refreshView(){refresh=true;dirty=true}
 function warn(error){
   $('#warning').hidden=false;
@@ -246,7 +265,7 @@ for(const button of document.querySelectorAll('[data-ground]')){
 
 async function load(){
   setMode(mode);
-  addTrees(scene,()=>{dirty=true},warn).then(update=>{trees=update;refreshView()}).catch(warn);
+  addTrees(details,()=>{dirty=true},warn).then(update=>{trees=update;refreshView()}).catch(warn);
   addLandscape(land).then(refreshView).catch(warn);
   try{
     city=await loadCity({
@@ -301,8 +320,9 @@ renderer.setAnimationLoop(time=>{
   camera.far=scene.fog.far+2000;
   camera.near=Math.max(2,controls.getDistance()/300);
   camera.updateProjectionMatrix();
+  if(refresh)updatePlaces(camera,mode==='germania' && year===1942,
+    mode==='germania' && finishes.getAttribute('aria-pressed')==='true');
   if(refresh && city){
-    updatePlaces(camera);
     city.update(camera,controls,photo,moving,trees,mode,treeSwitch.getAttribute('aria-pressed')==='true');
     refresh=false;
   }
@@ -313,6 +333,6 @@ renderer.setAnimationLoop(time=>{
     civic.trees.visible=north.trees.visible;
     north.update(camera);
   }
-  renderLight(camera,controls.target,mode==='germania' ? lightSetting : 'flat',occlusion);
+  renderLight(camera,controls.target,lightSetting,occlusion,mode==='germania');
 });
 load();

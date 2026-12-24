@@ -152,3 +152,81 @@ export function reichstagBody(add){
     }
   }
 }
+
+// Wallot silhouette for the planning model. The framing and the condition
+// of the panes after 1933 are interpretive. Heights in metres above grade.
+export function wallotRoof(add){
+  const metal='#50605c', trim='#829087', pane='#84969a';
+  function block(x,y,z,w,h,d,c){
+    add(new THREE.BoxGeometry(w,h,d),x,y,z,c);
+  }
+  function hip(x,z,w,d){
+    const g=new THREE.BoxGeometry(w,5,d);
+    const p=g.attributes.position;
+    for(let i=0;i<p.count;i++)if(p.getY(i)>0)
+      p.setXYZ(i,p.getX(i)*(1-13/w),2.5,p.getZ(i)*(1-13/d));
+    g.computeVertexNormals();
+    add(g,x,29.5,z,metal);
+  }
+  for(const s of [-1,1]){
+    hip(-1,s*56.5,58,16);
+    hip(s*34,0,16,101);
+    for(const x of [-39,37]){
+      const z=s*59.7;
+      block(x,39.3,z,15,1,15,metal);
+      block(x,40,z,14,.5,14,trim);
+      for(const dx of [-8,8])for(const dz of [-8,8]){
+        block(x+dx,41,z+dz,1.45,1,1.45,base);
+        add(new THREE.CylinderGeometry(.34,.85,2.4,8),x+dx,42.6,z+dz,stone);
+        add(new THREE.SphereGeometry(.44,8,6),x+dx,44,z+dz,light);
+      }
+    }
+  }
+  block(0,30,0,42,4,42,base);
+  block(0,32,0,43,.7,43,light);
+  block(0,36,0,39,7.4,39,glass);
+  for(const s of [-1,1])for(let j=-6;j<=6;j++){
+    const w=j%3===0?1.3:.38;
+    block(s*19.6,36,j*3.15,1,7.4,w,stone);
+    block(j*3.15,36,s*19.6,w,7.4,1,stone);
+  }
+  block(0,39.8,0,42,1.1,42,light);
+  block(0,40.6,0,40.5,.6,40.5,metal);
+  // Rounded square springing, curving inward beneath the crown.
+  const profile=[[40.8,19.8],[45,19.4],[49,18.6],[53,17.2],[56,15.4],
+    [58.5,13.2],[60.4,10.4],[61.6,7.6],[62,5.1]];
+  function point(angle,[y,r]){
+    const x=Math.sin(angle),z=Math.cos(angle),k=r/(x**6+z**6)**(1/6);
+    return new THREE.Vector3(x*k,y,z*k);
+  }
+  const segments=64;
+  const shell=new THREE.CylinderGeometry(1,1,1,segments,profile.length-1,true);
+  const pos=shell.attributes.position;
+  for(let i=0;i<pos.count;i++){
+    const v=point(i%(segments+1)*2*Math.PI/segments,profile.at(-1-Math.floor(i/(segments+1))));
+    pos.setXYZ(i,v.x,v.y,v.z);
+  }
+  shell.computeVertexNormals();
+  add(shell,0,0,0,pane);
+  function bar(points,r,closed=false){
+    const line=new THREE.CatmullRomCurve3(points,closed);
+    add(new THREE.TubeGeometry(line,points.length,r,6,closed),0,0,0,metal);
+  }
+  for(let i=0;i<40;i++)bar(profile.map(row=>point(i*Math.PI/20,row)),i%5===0?.48:.14);
+  for(const row of profile.slice(1,-1))
+    bar(Array.from({length:segments},(_,i)=>point(i*Math.PI/32,row)),.16,true);
+  function round(y,h,b,t,c){
+    add(new THREE.CylinderGeometry(t,b,h,24),0,y,0,c);
+  }
+  round(62.3,1.2,6.5,6.5,metal);
+  round(64.6,3.4,4.8,4.8,glass);
+  for(let i=0;i<16;i++){
+    const a=i*Math.PI/8;
+    add(new THREE.CylinderGeometry(.24,.3,3.5,6),4.9*Math.sin(a),64.6,4.9*Math.cos(a),trim);
+  }
+  round(66.6,.8,5.7,5.7,metal);
+  round(68.5,3,5.3,1.7,trim);
+  round(71,2,1.7,.8,metal);
+  add(new THREE.SphereGeometry(1,12,8),0,72.5,0,trim);
+  round(74,1.6,.2,.08,metal);
+}

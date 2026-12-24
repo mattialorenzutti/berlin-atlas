@@ -1,3 +1,4 @@
+import {steps,treadEdge} from './hall-exterior.js';
 import * as THREE from 'three';
 
 // Speculative civic reuse, in local metres. See docs/civic-square.md.
@@ -104,21 +105,11 @@ export function civicSquare(){
     visitor(9*Math.sin(i*2),207+i*8,i);
     visitor(-209.5+.6*Math.sin(i),i<9?215+i*5:310+(i-9)*6,i+4);
   }
-  // Timber seating over parts of the six massing steps. Clear approaches between islands.
-  for(const x of [-66,-36,36,66])for(let i=0;i<5;i++){
-    for(let j=0;j<2;j++){
-      const h=i+.5+j*.5;
-      box(x,.55+h/2,178.5-2*i-j,18,h,.99,wood);
-      box(x,h+.59,178.5-2*i-j,18,.14,1,stone);
-    }
-  }
-  // The hall becomes a public foyer behind the original order.
-  for(let i=-4;i<=4;i++){
-    const x=i*16;
-    box(x,16,159.16,8.96,19.9,.08,'#41616b');
-    for(let k=-2;k<=2;k++)box(x+k*2,16,159.26,.095,20,.16,metal);
-    for(let y=10;y<=26;y+=4)box(x,y,159.26,9,.13,.17,metal);
-    for(const s of [-1,1])box(x+2*s,8,159.32,3.75,3.85,.13,'#a0babe');
+  // Each terrace spans exactly three treads. Keep the centre and side runs clear.
+  for(const x of [-66,-36,36,66])for(let i=0;i<steps.count;i+=3){
+    const y=steps.floor+(i+3)*steps.rise,z=treadEdge(i+1.5);
+    box(x,y-.24,z,18,.51,steps.run*3,stone);
+    for(let j=-2;j<=2;j++)box(x,y+.057,z+j*.21,18,.085,.196,wood);
   }
   for(const [i,[x,z]] of groves.entries()){
     const h=7+Math.sin(i*17)*1.4;

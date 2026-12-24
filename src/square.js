@@ -30,6 +30,8 @@ export const galleries=[-1,1].map(side=>{
   };
 });
 
+export const eastLinks=[186,349].map(z=>({x:256,z:z-2,w:90,d:20}));
+
 export function squareBuildings(parts){
   const {box,drum}=parts;
   palace(parts);
@@ -63,13 +65,32 @@ export function squareBuildings(parts){
     }
   }
   // East edge. Leave the existing Reichstag steps and its two courts clear.
-  for(const z of [186,349]){
+  for(const link of eastLinks){
+    const z=link.z+2;
     box(256,10,z,86,20,10);
-    for(let j=0;j<10;j++)drum(216+j*8,10,z-6,1,20,1.12,8);
-    box(256,21,z-2,90,2,20);
+    box(link.x,21,link.z,link.w,2,link.d);
+    box(256,22.4,z-2,87,.8,17,.82);
+    box(256,19.4,z-2,89,.7,19,1.1);
+    // Articulate the west returns facing the square.
+    box(212.8,9,z,1,14,6,.33);
+    for(const dz of [-4,4]){
+      box(212.4,10,z+dz,1.5,19,1.4,1.1);
+      box(212,18.5,z+dz,2,.8,2,1.18);
+    }
+    for(const y of [1,16.6,18])box(212.3,y,z,2,.7,10,1.13);
+    for(let j=0;j<10;j++){
+      const x=216+j*8;
+      drum(x,10,z-7,1,19,1.12,12);
+      for(const y of [1,18.7])box(x,y,z-7,2.8,.9,2.8,1.16);
+      if(j<9)for(const side of [-1,1]){
+        box(x+4,10,z+side*5,4.8,12,.3,.34);
+        box(x+4,10,z+side*5.2,.22,12,.2,1.05);
+        for(const y of [4,12,16])box(x+4,y,z+side*5.2,5,.32,.5,1.1);
+      }
+    }
   }
   // Extend the paving up to the west steps without covering the building.
-  box(220,.25,269,20,.5,180,.59);
+  box(220,.25,264.5,20,.5,157,.59);
   box(260,.25,180,100,.5,12,.59);
   box(260,.25,351,100,.5,16,.59);
   // Low paving border leaves an unobstructed sightline through the centre.

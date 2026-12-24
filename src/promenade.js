@@ -58,7 +58,18 @@ export function promenade(parent,material,{box,drum,add}){
     ramp.computeVertexNormals();
     add(ramp.rotateY(angle),x,y-.1,z,.77);
   }
-  for(const [x,z] of lamps){
+  periodLamps(lamps,{box,drum});
+  return (year,textured)=>{
+    modern.visible=year===2026;
+    paving.material=textured ? stone : material;
+    paving.instanceColor=modern.visible && textured ? repaired : original;
+    shade(textured);
+    setFurniture(textured);
+  };
+}
+
+export function periodLamps(positions,{box,drum}){
+  for(const [x,z] of positions){
     box(x,.76,z,1,.22,1,.44);
     for(const [y,r,h,t] of [
       [1.28,.32,.82,.24],[1.76,.36,.14,.45],[4.25,.115,4.9,.19],
@@ -68,11 +79,4 @@ export function promenade(parent,material,{box,drum,add}){
     for(const dx of [-.29,.29])for(const dz of [-.29,.29])
       box(x+dx,7.32,z+dz,.048,.9,.048,.18);
   }
-  return (year,textured)=>{
-    modern.visible=year===2026;
-    paving.material=textured ? stone : material;
-    paving.instanceColor=modern.visible && textured ? repaired : original;
-    shade(textured);
-    setFurniture(textured);
-  };
 }

@@ -106,12 +106,13 @@ small {display:block;color:#bbb}
 
 
 #era:not([hidden]) {position:absolute;left:var(--gutter);top:calc(var(--gutter) + 90px);display:flex;gap:1px;background:var(--line)}
-#era button {padding:0 11px;height:39px;font:750 12px 'Archivo Variable',sans-serif}
+#era button,#light button {padding:0 11px;height:39px;font:750 12px 'Archivo Variable',sans-serif}
 #era [data-year][aria-pressed=true] {color:var(--ink);background:var(--signal)}
 #finishes::before {content:'';display:inline-block;width:8px;height:8px;border:1px solid;margin-right:6px}
 #finishes[aria-pressed=true]::before {background:var(--signal);border-color:var(--signal)}
 
-#light {position:absolute;top:calc(100% + 3px);left:0;display:flex;gap:1px;background:var(--line);white-space:nowrap}
+#era[hidden] + #light {top:calc(var(--gutter) + 90px)}
+#light {position:absolute;top:calc(var(--gutter) + 132px);left:var(--gutter);display:flex;gap:1px;background:var(--line);white-space:nowrap}
 #light [aria-pressed=true] {background:var(--signal);color:var(--ink)}
 #light #ao {margin-left:3px;background:var(--ink);color:var(--paper)}
 #ao::before {content:'';display:inline-block;width:8px;height:8px;border:1px solid;margin-right:5px;border-radius:50%}
@@ -139,8 +140,8 @@ small {display:block;color:#bbb}
   #closeControls {width:44px;height:44px;display:grid;place-items:center;margin-right:-10px}
   #mapControls :where(.ground,.explore,.tools,.legend),#light,#era:not([hidden]) {position:static;gap:2px;padding:0;background:none}
   #mapControls :is(.ground,.explore,.tools,.legend) {display:flex}
-  #mapControls :is(.ground,.explore,.tools,#era) button {flex:1;min-height:44px;padding:0 4px;font-size:12px;background:#242424}
-  #mapControls :is(.ground,#era) button[aria-pressed=true]:not(#finishes,#ao) {background:var(--signal);color:var(--ink)}
+  #mapControls :is(.ground,.explore,.tools,#era,#light) button {flex:1;min-height:44px;padding:0 4px;font-size:12px;background:#242424}
+  #mapControls :is(.ground,#era,#light) button[aria-pressed=true]:not(#finishes,#ao) {background:var(--signal);color:var(--ink)}
   #era:not([hidden]) {display:grid;grid-template-columns:auto 1fr 1fr auto;padding-top:8px;border-top:1px solid var(--line)}
   #light {grid-column:1/-1}
   #light #ao {margin-left:0}
@@ -165,6 +166,6 @@ small {display:block;color:#bbb}
   .dock:has([aria-expanded=true]) + #mapControls {
     inset:8px 10px auto auto;max-height:calc(100% - 16px);width:min(354px,50vw)
   }
-  #mapControls :is(.ground,.explore,.tools,#era) button {font-size:11px}
+  #mapControls :is(.ground,.explore,.tools,#era,#light) button {font-size:11px}
   .north {display:none}
 }

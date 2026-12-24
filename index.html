@@ -12,8 +12,8 @@
   <h1><svg viewBox="0 0 44 40" aria-hidden="true"><path fill="currentColor" stroke="none" d="M0 8 13 0v32L0 40zm16-8 12 8v32l-12-8zm15 8 13-8v32l-13 8z"/></svg>Berlin Atlas</h1>
   <nav aria-label="Scenario">
     <button data-mode="berlin" aria-pressed="false">Berlin</button>
-    <button data-mode="compare" aria-pressed="true">Compare</button>
-    <button data-mode="germania" aria-pressed="false">Germania</button>
+    <button data-mode="compare" aria-pressed="false">Compare</button>
+    <button data-mode="germania" aria-pressed="true">Germania</button>
   </nav>
   <button id="info" aria-label="Info" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 10v7m0-11v2"/></svg>Info</button>
 </header>
@@ -36,6 +36,14 @@
         <option value="spreeWest">Spree · West portal</option>
       </optgroup>
       <optgroup label="Germania">
+        <option value="historicPlan">Großer Platz · 1942</option>
+        <option value="historicEntry">Hall approach · 1942</option>
+        <option value="historicReich">Reichstag · 1942</option>
+        <option value="civicExterior">Große Halle · 2026</option>
+        <option value="civicGate">Hall entrance · 2026</option>
+        <option value="civicRamps">Hall ramps · 2026</option>
+        <option value="civicDome">Copper dome · 2026</option>
+        <option value="civicLantern">Lantern · 2026</option>
         <option value="civicPlan">Civic square · 2026</option>
         <option value="civicHall">Hall terraces · 2026</option>
         <option value="civicMarket">Market walk · 2026</option>
@@ -77,12 +85,12 @@
       <button data-year="1942" aria-pressed="true">1942</button>
       <button data-year="2026" aria-pressed="false">2026</button>
       <button id="finishes" aria-pressed="true">Materials</button>
-      <div id="light" role="group" aria-label="Großer Platz lighting">
-        <button data-light="flat" aria-pressed="true">Original</button>
-        <button data-light="day" aria-pressed="false">Daylight</button>
-        <button data-light="late" aria-pressed="false">Golden hour</button>
-        <button id="ao" aria-label="Ambient occlusion" aria-pressed="false" title="Ambient occlusion · Close views of Großer Platz">AO</button>
-      </div>
+    </div>
+    <div id="light" role="group" aria-label="Scene lighting">
+      <button data-light="flat" aria-pressed="false">Original</button>
+      <button data-light="day" aria-pressed="true">Daylight</button>
+      <button data-light="late" aria-pressed="false">Golden hour</button>
+      <button id="ao" aria-label="Ambient occlusion" aria-pressed="true" title="Ambient occlusion · Close views across Berlin">AO</button>
     </div>
     <div class="tools" role="group" aria-label="Camera">
       <button id="focus" aria-label="Project area"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/></svg></button>
@@ -115,14 +123,16 @@
   <p>Berlin Atlas pairs cadastral data with elements of the unbuilt Nazi-era Germania plan. The layout combines several planning years. The 1941 station forecourt and 1938 Runder Platz are approximate. Straße des 17. Juni remains visible at the crossing. The road tunnels are omitted. Heights, façades and the Great Hall dome are illustrative. Zoom in to see procedural windows, arcades and entrances inspired by a scale model. Their dimensions are estimates. This alternative city is speculative.</p>
   <h3>Großer Platz</h3>
   <p><a href="./figura-5.html" target="_blank" rel="noopener">Compare the 1937 plan with the 3D model</a> · Interactive diagram in Italian.</p>
-  <p>The government palace (Führerpalast) faces the Reichstag and its proposed extension. The two-storey colonnade and three courts follow descriptions of the 1939–40 scheme. Court proportions, colours and garden details are interpretive. The Chancellery and the OKW headquarters flank the southern entrance. Their footprints and elevations are estimates. The model retains the modern Reichstag dome.</p>
+  <p>The government palace (Führerpalast) faces the Reichstag and its proposed extension. The two-storey colonnade and three courts follow descriptions of the 1939–40 scheme. Court proportions, colours and garden details are interpretive. The Chancellery and the OKW headquarters flank the southern entrance. Their footprints and elevations are estimates. The 1942 design view approximates Wallot’s dome. Glazing after the 1933 fire, paving and lamps are interpretive. Berlin and the 2026 scenario show Foster’s dome.</p>
+  <h3>Große Halle · Exterior</h3>
+  <p>The exterior study keeps the model’s existing silhouette. Copper sheets, patina, glazing, stonework and stairs are interpretations of the scale model. The 2026 version adds handrails, seating, new doors and two proposed exterior ramps. The ramps are illustrative and require accessibility and structural review. Select a Hall view and switch years to compare. Materials toggles the finishes.</p>
   <h3>Civic square · 2026</h3>
   <p>This fictional reuse of the unbuilt square gives priority to the daily walk between the palace and Reichstag. Lawns and trees frame an open forum. Steps become seating outside a public hall. A weekly market and ground jets share the east side. The western panels represent a proposed exhibition about displacement, deportation and forced labour under the Nazi plans.</p>
   <p>Select Civic square in Landmarks and switch to 1942 to compare. The landscape and uses are design proposals. The underground Spree remains covered.</p>
   <h3>Palace walk · Two imagined eras</h3>
   <p>In Germania, select Palace walk and switch years to compare the same route. The 1942 paving and lamps are estimates. The fictional 2026 scheme adds repairs, tactile paving, benches, cycle stands, LED arms and a glazed shelter. Materials toggles the textured finishes. The historic volumes remain in place.</p>
   <p>Choose Chancellery windows or Balcony detail under Landmarks. The stone courses, glazing and frames are interpretive. The 2026 study imagines weathering, individual replacement blocks, new frames and protective metal caps. These are hypothetical conservation choices.</p>
-  <p>Try Daylight and Golden hour at Großer Platz, or choose Original to restore the atlas colours. The two lighting studies use illustrative sun directions. Detailed shadows are local to the square and the walk. In close views, AO (ambient occlusion) shades recesses and contact areas. Toggle it to compare under the same light. Selecting AO from Original switches to Daylight.</p>
+  <p>Daylight and Golden hour work across Berlin, Compare and Germania. Choose Original to restore the atlas colours. The sun directions are illustrative. Shadows follow the camera target. In close views, AO (ambient occlusion) shades recesses and contact areas. AO fades at city scale. Toggle it to compare under the same light. Selecting AO from Original switches to Daylight.</p>
   <h3>Northern district</h3>
   <p>The 1,200 × 400 m basin extends northwest to the proposed Nordbahnhof. The twin towers mark the planned city hall. The station, courtyards, terraces and façades are approximate.</p>
   <p>The <a href="https://img.sub.uni-hamburg.de/kitodo/PPN1699277745_19380412MO/PDF/00000004.pdf" target="_blank" rel="noopener">1938 proposal</a> straightened the Spree beneath the square and widened the river on both sides of the hall. A cyan line traces the covered stretch. The banks, stone portals and tunnel dimensions are estimates. Select Berlin to see the modern river.</p>

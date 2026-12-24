@@ -37,7 +37,7 @@ test('local lighting caches static shadows and restores the original view',()=>{
   assert.ok(scene.fog.color.equals(original));
 });
 
-test('AO only captures close lit views and leaves the camera and shadow pass intact',()=>{
+test('AO follows the camera across districts and leaves the camera and shadow pass intact',()=>{
   const scene=new THREE.Scene();
   scene.background=new THREE.Color('#121214');
   scene.fog=new THREE.Fog(scene.background,100,5000);
@@ -77,11 +77,82 @@ test('AO only captures close lit views and leaves the camera and shadow pass int
   render(camera,target,'day',false);
   render(camera,target,'flat',true);
   render(camera,target,'late',true);
-  camera.position.y=900;
+  camera.position.y=2800;
+  render(camera,target,'day',true);
+  camera.position.y=5200;
   render(camera,target,'day',true);
   camera.position.y=10;
   target.z+=1200;
   camera.position.z+=1200;
   render(camera,target,'late',true);
-  assert.deepEqual(passes,['depth','color','color','color','depth','color','color','color']);
+  assert.deepEqual(passes,['depth','color','color','color','depth','color','depth','color','color','depth','color']);
+});
+
+test('daylight tracks streamed tiles, hidden scenario groups and changing instance counts',()=>{
+  const scene=new THREE.Scene(),tiles=new THREE.Group();
+  scene.add(tiles);
+  scene.background=new THREE.Color('#121214');
+  scene.fog=new THREE.Fog(scene.background,100,5000);
+  const camera=new THREE.PerspectiveCamera();
+  const target=new THREE.Vector3(3400,0,-2700);
+  camera.position.copy(target).addScalar(60);
+  const frames=[];
+  const original=new THREE.MeshBasicMaterial({color:'#ff644d',side:THREE.DoubleSide});
+  const lateTile=new THREE.InstancedMesh(new THREE.BoxGeometry(),original,5);
+  const renderer={shadowMap:{},render(){
+    const sun=scene.children.find(o=>o.isDirectionalLight);
+    assert.ok(sun.target.position.distanceTo(target)<40);
+    frames.push([lateTile.material!==original,sun.shadow.needsUpdate]);
+    assert.equal(lateTile.material.color.getHex(),0xff644d);
+    assert.equal(lateTile.material.side,THREE.DoubleSide);
+    sun.shadow.needsUpdate=false;
+  }};
+  const render=lighting(scene,renderer,[tiles],false);
+  const draw=()=>render(camera,target,'day');
+  draw();
+  tiles.add(lateTile);
+  draw();
+  draw();
+  lateTile.count=2;
+  draw();
+  tiles.visible=false;
+  draw();
+  tiles.remove(lateTile);
+  tiles.visible=true;
+  draw();
+  assert.deepEqual(frames,[[false,true],[true,true],[true,false],[true,true],[false,true],[false,false]]);
+});
+
+test('plaza shadows and reflected skylight follow the preset and reuse the probe',()=>{
+  const scene=new THREE.Scene();
+  scene.background=new THREE.Color();
+  scene.fog=new THREE.Fog(0,50,8000);
+  const mesh=new THREE.Mesh(new THREE.BoxGeometry(),new THREE.MeshBasicMaterial());
+  const finish=mesh.material.sunlit=new THREE.MeshStandardMaterial();
+  scene.add(mesh);
+  const camera=new THREE.PerspectiveCamera(),centre=pointOnAxis(250);
+  const target=new THREE.Vector3(centre.x,4,centre.z);
+  camera.position.copy(target).addScalar(30);
+  const renderer={shadowMap:{},extensions:{has:()=>true},render(){}};
+  const draw=lighting(scene,renderer,[mesh],true);
+  const sun=scene.children.find(o=>o.isDirectionalLight);
+  draw(camera,target,'day',false,true);
+  const day=finish.envMap;
+  assert.equal(day.mapping,THREE.EquirectangularReflectionMapping);
+  assert.equal(day.type,THREE.HalfFloatType);
+  assert.equal(day.image.width,256);
+  assert.ok(finish.envMapIntensity>0);
+  assert.ok(sun.shadow.normalBias<.13);
+  assert.ok(sun.position.z>target.z);
+  draw(camera,target,'late',false,true);
+  assert.notEqual(finish.envMap,day);
+  assert.ok(sun.position.x<target.x);
+  draw(camera,target,'day',false,true);
+  assert.equal(finish.envMap,day);
+  target.x+=2000;
+  camera.position.x+=2000;
+  draw(camera,target,'day',false,true);
+  assert.equal(finish.envMapIntensity,0);
+  assert.equal(sun.shadow.normalBias,.13);
+  assert.ok(sun.position.z<target.z);
 });
