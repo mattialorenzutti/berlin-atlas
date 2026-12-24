@@ -70,12 +70,44 @@ function ashlar(){
   return map;
 }
 
+// Use continuous building coordinates so weather marks do not restart at
+// every stone or sheet. Keep the original joints on the underlying map.
+function weathering(material,aged,roof){
+  material.defines=roof ? {PATINA:1} : {};
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.aged=aged;
+    shader.vertexShader='varying vec3 exteriorPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      exteriorPoint=position;
+    `);
+    shader.fragmentShader='varying vec3 exteriorPoint; uniform float aged;\n'+shader.fragmentShader.replace(
+      '#include <color_fragment>',`
+        #include <color_fragment>
+        vec3 q=exteriorPoint;
+        float u=q.x+q.z;
+        float run=.5+.5*sin(u*3.2+sin(u*2.1)+.31*sin(q.y*.63));
+        #ifdef PATINA
+          float azimuth=atan(q.z,q.x);
+          float streak=sin(azimuth*198.+.7*sin(q.y*.18));
+          float bloom=sin(azimuth*24.+.6*cos(q.y*.09))*sin(q.y*.2+azimuth*9.);
+          vec3 oxide=mix(vec3(.72,.8,.83),vec3(1.15,1.08,1.02),.5+.5*bloom);
+          diffuseColor.rgb*=mix(vec3(1.),oxide*(1.+streak*.07),aged);
+        #else
+          float base=1.-smoothstep(9.,16.,q.y);
+          float ledge=smoothstep(47.,66.,q.y);
+          float stain=base*.22+ledge*.09+run*(.06+.14*ledge+.11*base);
+          diffuseColor.rgb*=1.-stain*aged;
+        #endif
+      `);
+  };
+}
+
 export function hallExterior(model){
   const group=new THREE.Group(),modern=new THREE.Group();
   group.name='Große Halle · exterior';
   modern.name='2026 · exterior adaptations';
   group.add(modern);
-  const changes=[];
+  const changes=[],aged={value:0};
   function finish(geometry,name,early,late,map=null,metalness=0,parent=group){
     const normal=geometry.attributes.normal;
     const shades=new Float32Array(normal.count*3);
@@ -90,11 +122,12 @@ export function hallExterior(model){
     const material=new THREE.MeshBasicMaterial({map,vertexColors:true});
     const copper=name==='Seamed dome' || name==='Copper ribs';
     const glass=name==='Glazing';
-    const depth=name==='Ashlar walls' ? .032 : name==='Seamed dome' ? .065 : 0;
+    const depth=name==='Travertine shafts' ? .016 : name==='Ashlar walls' ? .032 : name==='Seamed dome' ? .065 : 0;
     const lit=material.sunlit=new THREE.MeshStandardMaterial({
       map,metalness,roughness:glass ? .14 : metalness ? .36 : .84,
       ...(depth ? relief(map,depth) : {})
     });
+    if(depth)weathering(lit,aged,copper);
     changes.push((year,textured)=>{
       material.color.set(year===2026?late:early);
       lit.color.copy(material.color);
@@ -109,7 +142,7 @@ export function hallExterior(model){
   const shell=new THREE.SphereGeometry(radius,288,72,0,tau,0,Math.PI/2);
   shell.scale(1,height/radius,1).translate(0,spring,0);
   finish(shell,'Seamed dome','#bb8863','#70a494',copper(),.23);
-  const ribsGeo=[],stone=[],frames=[],glass=[],additions=[],walls=[];
+  const shafts=[],ribsGeo=[],stone=[],frames=[],glass=[],additions=[],walls=[];
   const box=(list,x,y,z,w,h,d,angle=0)=>list.push(new THREE.BoxGeometry(w,h,d).rotateY(angle).translate(x,y,z));
   const band=(list,y,r,h)=>list.push(new THREE.CylinderGeometry(r,r,h,144).translate(0,y,0));
   function radial(list,n,y,r,w,h,d,offset=0){
@@ -175,6 +208,17 @@ export function hallExterior(model){
     // Preserve the portico rhythm on both the plaza and basin fronts.
     for(let i=-9;i<=9;i++){
       const x=i*8,z=side*164;
+      const shaft=new THREE.CylinderGeometry(2.02,2.45,46,48,1,true);
+      const uv=shaft.attributes.uv;
+      for(let k=0;k<uv.count;k++)uv.setXY(k,uv.getX(k)*4+i*.17,uv.getY(k)*11.5+i*.31);
+      shafts.push(shaft.translate(x,33,z));
+      const profile=[[2.13,53.82],[2.28,54],[2.28,54.22],[2.19,54.31],
+        [2.38,54.88],[2.53,55.28],[2.77,55.65],[2.86,55.82],[2.86,56.04]];
+      stone.push(new THREE.LatheGeometry(profile.map(([r,y])=>new THREE.Vector2(r,y)),32).translate(x,0,z));
+      for(const y of [10.65,53.68,56.22]){
+        const radius=y<20 ? 2.49 : y<55 ? 2.1 : 2.82;
+        stone.push(new THREE.TorusGeometry(radius,.095,5,32).rotateX(Math.PI/2).translate(x,y,z));
+      }
       for(const [y,r,h] of [[10.25,2.67,.48],[11,2.54,.23],[54.5,2.38,.4],[55.2,2.58,.56],[57.8,2.98,.31]]){
         stone.push(new THREE.CylinderGeometry(r,r,h,24).translate(x,y,z));
       }
@@ -194,9 +238,20 @@ export function hallExterior(model){
         for(const k of [-1,1])box(stone,x+k*(w/2+.32),y,z,.6,h+.4,.83);
         box(stone,x,y+h/2+.39,z,w+2,.63,1.31);
       }
+      // Recessed double doors and cast bronze surrounds below the fanlight.
+      for(const sign of [-1,1]){
+        const u=x+sign*2.19;
+        box(frames,u,8.55,side*159.37,4.33,4.48,.16);
+        for(const y of [7.54,9.58]){
+          box(glass,u,y,side*159.48,3.82,1.68,.075);
+          for(const dy of [-.87,.87])box(frames,u,y+dy,side*159.56,3.96,.08,.09);
+        }
+        box(stone,x+sign*4.91,10,side*159.62,.44,7.9,.56);
+      }
+      box(stone,x,14.22,side*159.64,11.1,.48,1.33);
       if(side===1)for(const k of [-1,1]){
-        box(additions,x+k*2,8,159.46,3.8,3.85,.13);
-        box(frames,x+k*.36,7.7,159.54,.08,1.05,.14);
+        box(additions,x+k*2,8,159.65,3.8,3.85,.13);
+        box(frames,x+k*.36,7.7,159.78,.08,1.05,.14);
       }
     }
     for(const y of [60,64.6,65.85])box(stone,0,y,side*169,172,.47,1.3);
@@ -258,6 +313,15 @@ export function hallExterior(model){
     const horizontal=normal.getX(i) ? position.getZ(i) : position.getX(i);
     uv.setXY(i,horizontal/8,position.getY(i)/8);
   }
+  const travertine=surface('stone');
+  const {width,data}=travertine.image;
+  for(let j=0;j<width;j++)for(let i=0;i<width;i++){
+    const k=4*(j*width+i);
+    const vein=Math.sin(tau*(7*j/width+.12*Math.sin(tau*i/width)));
+    const pore=data[k]<205 && vein<-.6;
+    data.fill(Math.min(255,Math.round(220+.52*(data[k]-220)+vein*6-(pore?32:0))),k,k+3);
+  }
+  finish(mergeGeometries(shafts),'Travertine shafts','#e9ddc8','#d6c9b2',travertine);
   finish(masonry,'Ashlar walls','#ddd1bf','#c5b9a4',ashlar());
   finish(mergeGeometries(ribsGeo),'Copper ribs','#996646','#46766b',null,.32);
   finish(mergeGeometries(stone),'Stone trim','#e3d6bb','#d4c9b5',surface('stone'));
@@ -266,6 +330,7 @@ export function hallExterior(model){
   finish(mergeGeometries(additions),'Rails and entrance doors','#60818b','#81a6ab',null,.25,modern);
   function update(year,textured){
     modern.visible=year===2026;
+    aged.value=Number(modern.visible);
     for(const change of changes)change(year,textured);
   }
   update(1942,false);

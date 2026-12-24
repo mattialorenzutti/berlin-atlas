@@ -86,6 +86,35 @@ export function historicSquare(){
     box(x,.69,z,1.24,.12,1.24,.5);
   }
   periodLamps(positions,{box,drum});
+  // Shallow drainage channels sit inside the stone border. The grate tops
+  // stay below the 0.65 m kerbs and clear of the two main crossings.
+  for(const x of [-217,191]){
+    for(const z of [221,345]){
+      box(x,.551,z,.48,.038,69,.5);
+      box(x,.575,z,.145,.022,69,.25);
+      for(let i=-2;i<=2;i++){
+        const v=z+14*i;
+        box(x,.578,v,.46,.04,.92,.15);
+        for(let j=-3;j<=3;j++)box(x,.602,v+j*.12,.44,.018,.049,.52);
+      }
+    }
+  }
+  for(const sign of [-1,1]){
+    const x=sign*128;
+    box(x,.558,182,116,.048,.48,.58);
+    box(x,.587,182,116,.025,.102,.24);
+    for(let j=0;j<9;j++){
+      const v=sign*(76+j*12);
+      box(v,.576,182,.91,.05,.42,.23);
+      for(let k=-3;k<=3;k++)box(v+k*.12,.61,182,.05,.02,.39,.52);
+    }
+  }
+  for(const [x,z] of positions){
+    drum(x,2.05,z,.18,.11,.23,12);
+    drum(x,6.3,z,.19,.1,.23,12);
+    drum(x,7.27,z,.415,.046,.21,12);
+    part(fixtures,new THREE.CylinderGeometry(.08,.42,.19,12),x,8.03,z,iron);
+  }
   const finish=new THREE.MeshBasicMaterial({vertexColors:true,map:granite(),
     polygonOffset:true,polygonOffsetFactor:-.5,polygonOffsetUnits:-1});
   const slab={map:finish.map,roughness:.88,...relief(finish.map,.025)};

@@ -156,3 +156,32 @@ test('plaza shadows and reflected skylight follow the preset and reuse the probe
   assert.equal(sun.shadow.normalBias,.13);
   assert.ok(sun.position.z<target.z);
 });
+
+test('a stationary breeze keeps the depth buffer and excludes leaf cutouts from opaque AO',()=>{
+  const scene=new THREE.Scene();
+  scene.background=new THREE.Color();
+  scene.fog=new THREE.Fog(0,50,8000);
+  const leaves=new THREE.Mesh(new THREE.PlaneGeometry(),new THREE.MeshBasicMaterial());
+  leaves.material.sunlit=new THREE.MeshStandardMaterial({alphaTest:.42});
+  const trunk=new THREE.Mesh(new THREE.BoxGeometry(),new THREE.MeshBasicMaterial());
+  scene.add(trunk,leaves);
+  const camera=new THREE.PerspectiveCamera();
+  camera.position.set(0,3,20);
+  const target=new THREE.Vector3();
+  const calls=[];
+  let buffer=null;
+  const renderer={shadowMap:{},getDrawingBufferSize:v=>v.set(600,400),
+    getRenderTarget:()=>buffer,setRenderTarget:b=>buffer=b,render(){
+      if(buffer){
+        assert.equal(camera.layers.test(leaves.layers),false);
+        assert.equal(camera.layers.test(trunk.layers),true);
+      }
+      calls.push(buffer?'depth':'colour');
+    }};
+  const draw=lighting(scene,renderer,[trunk,leaves],false);
+  draw(camera,target,'day',true,true);
+  draw(camera,target,'day',true,true,true);
+  assert.deepEqual(calls,['depth','colour','colour']);
+  assert.equal(leaves.layers.mask,1);
+  assert.equal(trunk.layers.mask,1);
+});

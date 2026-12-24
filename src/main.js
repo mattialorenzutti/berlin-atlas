@@ -106,6 +106,7 @@ function updateWalk(){
   const textured=active && finishes.getAttribute('aria-pressed')==='true';
   historic.group.visible=active && year===1942;
   historic.setMaterials(textured);
+  civic.setMaterials(textured);
   precincts.setHall(active ? year : 1942,textured);
   precincts.setWalk(active ? year : 1942,textured);
   updateFacades.setFinishes(year,textured);
@@ -208,6 +209,8 @@ $('#places').onchange=event=>{
     civicLantern:{...pointOnAxis(0),eye:[47,298,64],y:270,aspect:1.4},
     civicPlan:{...pointOnAxis(281,-16),eye:[-6,405,98],y:0,aspect:1.54},
     civicHall:{...pointOnAxis(210,0),eye:[70,102,162],y:23,aspect:1.25},
+    civicGrove:{...pointOnAxis(230,-177),eye:[25,2.4,49],y:5.7,aspect:0},
+    civicShade:{...pointOnAxis(213,148),eye:[4,2.1,39],y:4.3,aspect:0},
     civicMarket:{...pointOnAxis(274,44),eye:[54,15,22],y:3,aspect:1.1},
     square:{...pointOnAxis(242,-48),eye:[155,638,629],y:55,aspect:1.38},
     walkPlan:{...pointOnAxis(366,-128),eye:[-5,335,110],y:0,aspect:1.45},
@@ -300,10 +303,20 @@ window.addEventListener('resize',refreshView);
 // Reduce fill cost only on slow devices during navigation. Restore at rest.
 const nativeRatio=renderer.getPixelRatio();
 let slowFrames=0,lastRender=0;
+const still=matchMedia('(prefers-reduced-motion: reduce), (max-width: 700px)');
+let nearGrove=false,lastWind=0,lastActivity=0;
 const moveWithKeys=keyboardPan(controls);
 renderer.setAnimationLoop(time=>{
   moveWithKeys(time);
   controls.update();
+  const breezeOnly=!dirty;
+  if(dirty)lastActivity=time;
+  // Let the GPU sleep after a short breeze when the camera settles.
+  if(time-lastActivity<12000 && nearGrove && !moving && !still.matches && lightSetting!=='flat' && !document.hidden && time-lastWind>85){
+    civic.wind.value=time*.0013;
+    lastWind=time;
+    dirty=true;
+  }
   if(!dirty)return;
   dirty=false;
   const interval=time-lastRender;
@@ -333,6 +346,7 @@ renderer.setAnimationLoop(time=>{
     civic.trees.visible=north.trees.visible;
     north.update(camera);
   }
-  renderLight(camera,controls.target,lightSetting,occlusion,mode==='germania');
+  nearGrove=project.visible && civic.updateTrees(camera);
+  renderLight(camera,controls.target,lightSetting,occlusion,mode==='germania',breezeOnly);
 });
 load();

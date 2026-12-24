@@ -101,6 +101,17 @@ export function buildPrecincts(project,material){
     profile.closePath();
     const arch=new THREE.ExtrudeGeometry(profile,{depth,curveSegments:16,bevelEnabled:false});
     add(arch.rotateY(Math.PI/2),start,0,z);
+    // Individual voussoirs around the outer arch, with a projecting key.
+    for(let j=0;j<21;j++){
+      const key=j===10;
+      const a=j*Math.PI/21+.003,b=(j+1)*Math.PI/21-.003;
+      const sector=new THREE.Shape();
+      sector.absarc(0,0,5.02,a,b,false);
+      sector.absarc(0,0,key ? 5.94 : 5.67,b,a,true);
+      sector.closePath();
+      const voussoir=new THREE.ExtrudeGeometry(sector,{depth:key ? .54:.28,curveSegments:2,bevelEnabled:false});
+      add(voussoir.rotateY(Math.PI/2),start+depth-.04,8,z,key?1.25:1.12);
+    }
   }
   squareBuildings({box,drum,fluted,archway,addPanel:(x,y,z,w,h,d,color)=>{
     const g=new THREE.BoxGeometry(w,h,d).toNonIndexed().translate(x,y,z);
@@ -118,7 +129,6 @@ export function buildPrecincts(project,material){
       const x=i*8,z=side*164;
       box(x,7,z,6,2,6,1.15);
       drum(x,9,z,2.94,2,1.1,16);
-      add(new THREE.CylinderGeometry(2.02,2.45,46,16),x,33,z,1.16);
       drum(x,56.8,z,2.8,1.8,1.12,16);
       box(x,58.5,z,6.2,1.6,6.2,1.17);
     }

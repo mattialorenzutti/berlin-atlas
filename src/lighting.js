@@ -10,6 +10,25 @@ const presets={
 
 export function lighting(scene,renderer,roots,compact){
   const ao=ambientOcclusion();
+  const grade={value:0},graded=new WeakSet();
+  // A soft shoulder retains colour in bright masonry and metal glints.
+  function finishLight(material){
+    if(graded.has(material))return;
+    graded.add(material);
+    const build=material.onBeforeCompile,key=material.customProgramCacheKey();
+    material.customProgramCacheKey=()=>key+'-plaza-light';
+    material.onBeforeCompile=function(shader,renderer){
+      build.call(this,shader,renderer);
+      shader.uniforms.plazaGrade=grade;
+      shader.fragmentShader='uniform float plazaGrade;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+        float peak=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
+        float excess=max(peak-.65,0.);
+        float rolloff=(.65+.35*excess/(.35+excess))/max(peak,.001);
+        outgoingLight*=mix(1.,min(1.,rolloff),plazaGrade);
+        #include <opaque_fragment>
+      `);
+    };
+  }
   const sun=new THREE.DirectionalLight();
   const sky=new THREE.HemisphereLight();
   const original=scene.background;
@@ -17,18 +36,26 @@ export function lighting(scene,renderer,roots,compact){
   const haze=new THREE.Mesh(new THREE.SphereGeometry(1000,32,16),
     new THREE.ShaderMaterial({
       side:THREE.BackSide,depthWrite:false,
-      uniforms:{horizon:{value:background},zenith:{value:new THREE.Color()}},
+      uniforms:{horizon:{value:background},zenith:{value:new THREE.Color()},
+        solar:{value:new THREE.Vector3()},glow:{value:new THREE.Color()},amount:{value:0}},
       vertexShader:`
-        varying float altitude;
+        varying vec3 ray;
         void main(){
-          altitude=normalize(position).y;
+          ray=position;
           gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
         }`,
       fragmentShader:`
-        varying float altitude;
-        uniform vec3 horizon,zenith;
+        varying vec3 ray;
+        uniform vec3 horizon,zenith,solar,glow;
+        uniform float amount;
         void main(){
-          gl_FragColor=vec4(mix(horizon,zenith,smoothstep(-.05,.62,altitude)),1.);
+          vec3 v=normalize(ray);
+          float sunAngle=max(dot(v,solar),0.);
+          float altitude=mix(smoothstep(-.05,.62,v.y),1.-exp(-3.1*max(v.y,0.)),amount);
+          vec3 sky=mix(horizon,zenith,altitude);
+          float halo=.23*pow(sunAngle,9.)+.39*pow(sunAngle,175.);
+          float disc=smoothstep(.99995,.99999,sunAngle);
+          gl_FragColor=vec4(sky+amount*glow*(halo+disc),1.);
           #include <colorspace_fragment>
         }`
     }));
@@ -75,7 +102,7 @@ export function lighting(scene,renderer,roots,compact){
   const direction=new THREE.Vector3(),localSun=new THREE.Vector3();
   const probes=new Map();
   const hdr=renderer.extensions?.has('EXT_color_buffer_float') || renderer.extensions?.has('EXT_color_buffer_half_float');
-  function render(camera,target,setting,occlusion=false,plaza=false){
+  function render(camera,target,setting,occlusion=false,plaza=false,breezeOnly=false){
     const preset=presets[setting];
     if(!preset){
       lastKey='';
@@ -99,7 +126,12 @@ export function lighting(scene,renderer,roots,compact){
     const distance=camera.position.distanceTo(target);
     const weight=plaza ? plazaWeight(target,distance) : 0;
     direction.fromArray(preset.dir).lerp(localSun.fromArray(preset.plaza),weight).normalize();
-    sky.intensity*=1-.18*weight;
+    const atmosphere=haze.material.uniforms;
+    atmosphere.solar.value.copy(direction);
+    atmosphere.glow.value.set(preset.sun);
+    atmosphere.amount.value=weight;
+    grade.value=weight;
+    sky.intensity*=1-.21*weight;
     sun.intensity*=1-.085*weight;
     const strength=occlusion ? 1-THREE.MathUtils.smoothstep(distance,3200,4800) : 0;
     // Track the orbit target anywhere on the map. Quantise each scale to
@@ -122,7 +154,7 @@ export function lighting(scene,renderer,roots,compact){
     for(const root of roots)root.traverseVisible(obj=>{
       if(!obj.isMesh || obj.material.transparent ||
          !(obj.material.isMeshBasicMaterial || obj.material.sunlit))return;
-      layout+=obj.id+'-'+obj.geometry.id+'-'+(obj.count??1)+',';
+      layout+=obj.id+'-'+obj.geometry.id+'-'+(obj.count??1)+'-'+(obj.instanceMatrix?.version??0)+',';
       saved.push([obj,obj.material,obj.castShadow,obj.receiveShadow]);
       obj.material=lit(obj.material);
       if(obj.material.isMeshStandardMaterial && hdr){
@@ -130,6 +162,7 @@ export function lighting(scene,renderer,roots,compact){
         obj.material.envMap=probes.get(setting);
         obj.material.envMapIntensity=weight*(setting==='day' ? .48 : .38);
       }
+      finishLight(obj.material);
       ao.prepare(obj.material);
       obj.castShadow=obj.material.depthWrite;
       obj.receiveShadow=true;
@@ -158,7 +191,9 @@ export function lighting(scene,renderer,roots,compact){
       lastLayout=layout;
     }
     try{
-      ao.capture(renderer,scene,camera,saved,strength);
+      // Leaves are excluded from the opaque depth pass. With a stationary
+      // camera the breeze can reuse that pass and the cached shadow map.
+      if(!breezeOnly)ao.capture(renderer,scene,camera,saved,strength);
       renderer.render(scene,camera);
     }
     finally{

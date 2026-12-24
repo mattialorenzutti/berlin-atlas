@@ -122,8 +122,27 @@ export function reichstagBody(add){
     }
     f(u,25.2,7,2.9,.65,2.9,light);
   }
+  for(const u of [-15,-9,-3,3,9,15]){
+    for(const y of [9,23.5,24.86]){
+      front.shape(new THREE.TorusGeometry(y<10 ? 1.15 : y>24 ? 1.32 : .98,.1,5,20).rotateX(Math.PI/2),u,y,7,light);
+    }
+    for(let i=0;i<12;i++){
+      const a=i*Math.PI/6;
+      front.shape(new THREE.CylinderGeometry(.16,.08,.84,6),u+1.25*Math.cos(a),24.41,7+1.25*Math.sin(a),light);
+    }
+  }
+  for(let i=-2;i<=2;i++){
+    const u=i*6;
+    for(const y of [8.4,11.6,16.4])f(u,y,.46,4.42,.18,.18,frame);
+    for(const s of [-1,1])f(u+s*1.1,13.68,.46,.11,12.35,.18,frame);
+    for(let j=1;j<6;j++){
+      const a=j*Math.PI/6;
+      front.shape(new THREE.BoxGeometry(2.18,.095,.12).rotateZ(a),u+1.1*Math.cos(a),19.95+1.1*Math.sin(a),.48,frame);
+    }
+  }
   f(0,26.9,4,34,2.8,10,stone);
   for(const y of [25.65,28.3])f(0,y,4,35,.58,10.9,light);
+  for(let i=-26;i<=26;i++)f(i*.645,28.03,9.26,.32,.31,.53,light);
   const pediment=new THREE.Shape();
   pediment.moveTo(-17.5,0);pediment.lineTo(17.5,0);pediment.lineTo(0,6.5);pediment.closePath();
   front.shape(new THREE.ExtrudeGeometry(pediment,{depth:9,bevelEnabled:false}),0,28.5,0,base);

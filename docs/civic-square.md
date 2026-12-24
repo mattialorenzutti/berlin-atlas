@@ -29,3 +29,11 @@ La spianata misura 452 × 247 metri, circa 11,16 ettari. Dal lato del palazzo a 
 ## Cosa verificherei prima di estendere la proposta
 
 Un parco continuo offrirebbe più verde ma ridurrebbe lo spazio per assemblee e mercati. Una piazza interamente pavimentata sarebbe facile da allestire e difficile da vivere al caldo. La soluzione mista va provata anche senza mercato, con pioggia e in inverno. Prima di fissare il disegno servono una sezione del tunnel, verifiche su drenaggio e carichi, percorsi senza gradini fino all’atrio e un piano di accesso per soccorsi e fornitori. La scalinata attuale è ancora schematica. Le luci del modello sono illustrative e non misurano l’ombra stagionale.
+
+## Vegetazione e viste pedonali
+
+Le viste **Garden walk** e **Under the trees** mostrano gli 80 alberi proposti nel 2026. Le quattro sagome richiamano tiglio, platano, quercia e acero. Specie, portamento e maturità sono ipotesi progettuali. Il modello mantiene i filari lontani dal tratto coperto della Sprea. Le griglie nei filari vicini al percorso trasversale e le sedute con braccioli sono studi di dettaglio.
+
+Entro 80 m la chioma combina rami secondari e gruppi di foglie ritagliate. Da 80 a 300 m diminuiscono i rami e gli strati di fogliame. Oltre 300 m restano volumi semplificati. Il resto della città conserva il sistema di alberi dell’atlante. Nelle viste ravvicinate una breve brezza si attiva dopo lo spostamento della camera. È disattivata fino a 700 px di larghezza, con movimento ridotto o con illuminazione Original.
+
+La vista 1942 mantiene la spianata aperta. Canaline, caditoie, modanature e finiture del portico sono interpretazioni del progetto. La simulazione non calcola portate idrauliche, esposizione solare o comportamento strutturale.

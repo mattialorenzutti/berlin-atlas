@@ -48,8 +48,19 @@ export function skyProbe(preset,compact){
 export function relief(map,depth){
   const {width,height,data}=map.image;
   const values=new Uint8Array(data.length);
+  const normals=new Uint8Array(data.length);
   for(let k=0;k<values.length;k+=4){
     const v=data[k];
+    // Central differences in texture space, with a wrapped horizontal seam.
+    const row=4*width;
+    const dx=data[k%row ? k-4 : k+row-4]-data[k%row===row-4 ? k-row+4 : k+4];
+    const dy=data[k>=row ? k-row : map.wrapT===THREE.RepeatWrapping ? k+data.length-row : k]-
+      data[k+row<data.length ? k+row : map.wrapT===THREE.RepeatWrapping ? k+row-data.length : k];
+    const f=127/Math.hypot(dx,dy,148);
+    normals[k]=128+Math.round(f*dx);
+    normals[k+1]=128+Math.round(f*dy);
+    normals[k+2]=128+Math.round(f*148);
+    normals[k+3]=255;
     values[k]=v;
     values[k+1]=Math.min(255,220+(210-v)*.6);
     values[k+3]=255;
@@ -63,5 +74,9 @@ export function relief(map,depth){
   detail.magFilter=THREE.LinearFilter;
   detail.anisotropy=map.anisotropy;
   detail.needsUpdate=true;
-  return {bumpMap:detail,bumpScale:depth,roughnessMap:detail};
+  const normalMap=detail.clone();
+  normalMap.source=new THREE.Source({data:normals,width,height});
+  normalMap.needsUpdate=true;
+  const strength=Math.min(.56,depth*9);
+  return {normalMap,normalScale:new THREE.Vector2(strength,strength),roughnessMap:detail};
 }

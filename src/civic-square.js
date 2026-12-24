@@ -1,3 +1,5 @@
+import {surface} from './street.js';
+import {plantGrove,lawnTexture} from './grove.js';
 import {steps,treadEdge} from './hall-exterior.js';
 import * as THREE from 'three';
 
@@ -27,14 +29,30 @@ export function civicSquare(){
   const group=new THREE.Group(),trees=new THREE.Group();
   group.visible=false;
   group.add(trees);
-  const boxes=[],trunks=[],leaves=[],roofs=[],people=[];
+  const boxes=[],boards=[],beds=[],roofs=[],people=[];
   const stone='#d9cbb0',wood='#b47644',metal='#364545';
-  const box=(...args)=>boxes.push(args);
+  const box=(...args)=>(args[6]===wood ? boards : boxes).push(args);
+  const grass=lawnTexture(),lawnsMesh=[];
   // Low limestone edges with flush gaps across the pedestrian routes.
   for(const [i,points] of lawns.entries()){
     const shape=new THREE.Shape(points.map(([x,z])=>new THREE.Vector2(x,-z)));
     const turf=new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(-Math.PI/2),
       new THREE.MeshBasicMaterial({color:i%2?'#92ac66':'#849f61'}));
+    const cover=new THREE.MeshBasicMaterial({color:i%2?'#94b465':'#83a55f',map:grass});
+    cover.sunlit=new THREE.MeshStandardMaterial({color:cover.color,map:grass,roughness:1});
+    // Break up the 18 m repeat at city scale with a second, oblique
+    // sample. Keep fine grass grain in the pedestrian view.
+    cover.sunlit.onBeforeCompile=shader=>{
+      shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+        vec2 st=vMapUv;
+        vec2 warped=st+.12*sin(st.yx*1.33)+.067*sin(st.xy*3.14);
+        vec3 blades=texture2D(map,warped).rgb;
+        vec3 field=texture2D(map,mat2(.29,-.19,.19,.29)*st).rgb;
+        float scale=smoothstep(.002,.023,length(fwidth(st)));
+        diffuseColor.rgb*=mix(blades,field,.24+.39*scale);
+      `);
+    };
+    lawnsMesh.push({turf,plain:turf.material,cover});
     turf.position.y=.55;
     group.add(turf);
     points.forEach(([x,z],j)=>{
@@ -53,7 +71,14 @@ export function civicSquare(){
     box(x,.58+h/2,z,.13,h,.13,'#d4eff1');
   }
   function seat(x,z,w){
-    box(x,.77,z,w,.5,1.15,'#aea492');
+    for(const side of [-1,1]){
+      box(x+side*w*.37,.79,z,.42,.52,1.15,'#aea492');
+      box(x,.93,z+side*.39,w-.32,.16,.095,metal);
+    }
+    if(w>5)for(const dx of [-3.5,0,3.5]){
+      for(const sign of [-1,1])box(x+dx,1.19,z+sign*.38,.07,.4,.08,metal);
+      box(x+dx,1.4,z,.085,.075,.84,metal);
+    }
     for(let i=-2;i<=2;i++)box(x,1.06,z+i*.22,w,.11,.19,wood);
   }
   for(const x of [-184,-162,-129,-103,104,130,156,174]){
@@ -79,7 +104,7 @@ export function civicSquare(){
     if(x===152 && z===330)continue;
     seat(x,z-1.26,4);
     seat(x,z+1.26,4);
-    box(x,1.35,z,4,.14,1.1,wood);
+    for(let j=-2;j<=2;j++)box(x,1.35,z+.22*j,4,.14,.207,wood);
     for(const a of [-1.4,1.4])box(x+a,.91,z,.2,.78,.74,metal);
   }
   // Scale figures in small groups show everyday use of the shared surfaces.
@@ -111,15 +136,16 @@ export function civicSquare(){
     box(x,y-.24,z,18,.51,steps.run*3,stone);
     for(let j=-2;j<=2;j++)box(x,y+.057,z+j*.21,18,.085,.196,wood);
   }
-  for(const [i,[x,z]] of groves.entries()){
-    const h=7+Math.sin(i*17)*1.4;
-    trunks.push([x,.55+h/2,z,.28,h,.28,'#665340']);
-    for(let j=0;j<5;j++){
-      const angle=j*1.57+i;
-      const offset=j===4?0:2.05;
-      const r=2.9+.53*Math.cos(i*3+j);
-      leaves.push([x+Math.cos(angle)*offset,h+(j===4?3.1:1),z+Math.sin(angle)*offset,
-        r,r*1.24,r,['#577745','#779349','#608651','#849e58'][(i+j)%4],angle]);
+  for(const [x,z] of groves){
+    beds.push([x,.551,z,1.78,.032,1.78,'#625039']);
+    if(Math.abs(z-281)>31)continue;
+    for(const side of [-1,1]){
+      beds.push([x+side*.87,.58,z,.09,.09,1.83,metal]);
+      beds.push([x,.58,z+side*.87,1.68,.09,.09,metal]);
+      for(let j=-6;j<=6;j++){
+        const gap=Math.abs(j)<3 ? .36 : 0;
+        beds.push([x+j*.13,.585,z+side*(.42+gap/2),.055,.05,.84-gap,metal]);
+      }
     }
   }
   // Group repeated details by geometry and bake gentle shading for Original.
@@ -135,11 +161,29 @@ export function civicSquare(){
       mesh.setColorAt(i,color.set(tint));
     });
     parent.add(mesh);
+    return mesh;
   }
   batch(group,new THREE.BoxGeometry(),boxes);
+  const slats=batch(group,new THREE.BoxGeometry(),boards);
+  const plain=slats.material;
+  const timber=new THREE.MeshBasicMaterial({map:surface('wood'),vertexColors:true,color:'#ffeed4'});
+  timber.sunlit=new THREE.MeshStandardMaterial({map:timber.map,roughness:.68});
   batch(group,new THREE.ConeGeometry(1,1,4),roofs);
   batch(group,new THREE.IcosahedronGeometry(1,1),people);
-  batch(trees,new THREE.CylinderGeometry(.76,1,1,8),trunks);
-  batch(trees,new THREE.IcosahedronGeometry(1,1),leaves);
-  return {group,trees};
+  const plants=new THREE.Group();
+  trees.add(plants);
+  batch(trees,new THREE.BoxGeometry(),beds);
+  const grove=plantGrove(plants,groves);
+  const local=new THREE.Vector3();
+  function updateTrees(camera){
+    if(!group.visible || !trees.visible)return false;
+    plants.worldToLocal(local.copy(camera.position));
+    return grove.update(local);
+  }
+  function setMaterials(enabled){
+    for(const {turf,plain,cover} of lawnsMesh)turf.material=enabled ? cover : plain;
+    grove.setMaterials(enabled);
+    slats.material=enabled ? timber : plain;
+  }
+  return {group,trees,updateTrees,wind:grove.wind,setMaterials};
 }

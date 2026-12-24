@@ -19,7 +19,7 @@ float atlasVisibility(vec3 viewPos, vec3 faceNormal){
   float reach=clamp(7.*pixelM,5.,22.);
   float radius=clamp(.9*reach/pixelM,3.,85.);
   int taps=radius<10. ? 12 : 32;
-  float blocked=0.;
+  float blocked=0.,contact=0.;
   // A spiral concentrates samples near the joint without a temporal jitter.
   vec2 ray=vec2(.879,.477);
   const mat2 rotateRay=mat2(-.73737,.67549,-.67549,-.73737);
@@ -35,9 +35,11 @@ float atlasVisibility(vec3 viewPos, vec3 faceNormal){
     vec3 offset=samplePos.xyz/samplePos.w-viewPos;
     float len=max(length(offset),.001);
     float cosine=(dot(faceNormal,offset)-.012)/len;
-    blocked+=max(cosine-.045,0.)*(1.-smoothstep(.45,reach,len));
+    float facing=max(cosine-.045,0.);
+    blocked+=facing*(1.-smoothstep(.45,reach,len));
+    contact+=facing*(1.-smoothstep(.045,.84,len));
   }
-  return 1.-gain*min(.64,blocked*(3.55/float(taps)));
+  return 1.-gain*min(.72,(blocked*3.55+contact*1.7)/float(taps));
 }
 `;
 
@@ -83,7 +85,8 @@ export function ambientOcclusion(){
     try{
       // Restrict this pass to the same meshes as the direct-light pass.
       camera.layers.set(30);
-      for(const [mesh] of objects)mesh.layers.enable(30);
+      // Opaque depth override cannot represent cutout leaves.
+      for(const [mesh] of objects)if(!mesh.material.alphaTest)mesh.layers.enable(30);
       scene.overrideMaterial=override;
       renderer.shadowMap.enabled=false;
       renderer.setRenderTarget(buffer);

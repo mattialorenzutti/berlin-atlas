@@ -52,9 +52,10 @@ test('copper oxidises and stone keeps matching relief and roughness across eras'
   update(1942,true);
   const roof=material('Seamed dome'),walls=material('Ashlar walls');
   const {metalness,roughness}=roof;
-  assert.equal(roof.bumpMap.repeat.x,roof.map.repeat.x);
-  assert.equal(walls.bumpMap,walls.roughnessMap);
-  assert.equal(walls.bumpMap.colorSpace,THREE.NoColorSpace);
+  assert.equal(roof.normalMap.repeat.x,roof.map.repeat.x);
+  assert.notEqual(walls.normalMap.image.data,walls.roughnessMap.image.data);
+  assert.equal(walls.normalMap.image.width,walls.roughnessMap.image.width);
+  assert.equal(walls.normalMap.colorSpace,THREE.NoColorSpace);
   assert.ok(material('Glazing').roughness<walls.roughness);
   update(2026,true);
   assert.ok(roof.metalness<metalness);

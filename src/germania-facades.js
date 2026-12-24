@@ -43,6 +43,12 @@ function bay(floors,portal,study){
     box(0,3,.32,.12,6,.16,.58,2);
     box(0,5.36,.32,4,.18,.17,.7,2);
     if(study){
+      // Stone archivolt with a separate springing course and bronze fanlight.
+      add(new THREE.TorusGeometry(2.16,.115,5,18,Math.PI),0,5.4,1.54,1.14);
+      for(let j=1;j<=5;j++){
+        const a=j*Math.PI/6;
+        add(new THREE.BoxGeometry(1.95,.084,.11).rotateZ(a),Math.cos(a),5.4+Math.sin(a),.34,.69,2);
+      }
       for(const x of [-1,1])box(x,2.95,.34,.085,4.83,.15,.62,2);
       box(0,3.56,.34,4,.1,.15,.62,2);
       box(0,.78,.34,4,.52,.16,.6,2);
@@ -115,7 +121,7 @@ export function addGermaniaFacades(project,material,north=null){
     let count=Math.max(1,Math.round(length/6));
     if(count%2===0)count++;
     const step=length/count;
-    const arcade=!!study && angle===Math.PI && Math.abs(z-405)<.01 && x<0;
+    const arcade=!!study && angle===Math.PI && Math.abs(z-405)<.01 && Math.abs(x)<360;
     for(let i=0;i<count;i++){
       const u=(i-(count-1)/2)*step;
       const portal=entry && count>=9 && Math.abs(u)<1.51*step;

@@ -63,7 +63,12 @@ test('façade finishes follow the era, material toggle and camera distance',()=>
   update(camera);
   const detailed=()=>group.children.filter(m=>m.visible && m.material!==model);
   const bays=detailed().filter(m=>m.geometry.hasAttribute('finishId'));
-  assert.equal(bays.reduce((n,b)=>n+b.count,0),47);
+  const counts=[0,0],matrix=new THREE.Matrix4();
+  for(const bay of bays)for(let i=0;i<bay.count;i++){
+    bay.getMatrixAt(i,matrix);
+    counts[Number(matrix.elements[12]>0)]++;
+  }
+  assert.deepEqual(counts,[47,23]); // Chancellery and OKW from this camera
   for(const b of bays){
     assert.deepEqual(new Set(b.geometry.attributes.finishId.array),new Set([0,1,2,3]));
     assert.equal(b.material.uniforms.modern.value,0);
