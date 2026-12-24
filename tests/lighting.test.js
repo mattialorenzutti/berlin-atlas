@@ -36,3 +36,52 @@ test('local lighting caches static shadows and restores the original view',()=>{
   assert.equal(scene.background,original);
   assert.ok(scene.fog.color.equals(original));
 });
+
+test('AO only captures close lit views and leaves the camera and shadow pass intact',()=>{
+  const scene=new THREE.Scene();
+  scene.background=new THREE.Color('#121214');
+  scene.fog=new THREE.Fog(scene.background,100,5000);
+  const object=new THREE.Mesh(new THREE.BoxGeometry(),new THREE.MeshBasicMaterial());
+  scene.add(object);
+  const camera=new THREE.PerspectiveCamera();
+  const {x,z}=pointOnAxis(282,-220);
+  const target=new THREE.Vector3(x,2,z);
+  camera.position.copy(target).addScalar(20);
+  const passes=[];
+  let buffer=null;
+  const renderer={
+    shadowMap:{},
+    getDrawingBufferSize:v=>v.set(800,450),
+    getRenderTarget:()=>buffer,
+    setRenderTarget:value=>buffer=value,
+    render(){
+      if(buffer){
+        assert.equal(buffer.width,800);
+        assert.equal(buffer.height,450);
+        assert.ok(buffer.depthTexture);
+        assert.ok(scene.overrideMaterial.isMeshDepthMaterial);
+        assert.equal(this.shadowMap.enabled,false);
+        assert.ok(camera.layers.test(object.layers));
+        passes.push('depth');
+      }else{
+        assert.equal(camera.layers.mask,1);
+        assert.equal(object.layers.mask,1);
+        assert.equal(scene.overrideMaterial,null);
+        passes.push('color');
+      }
+    }
+  };
+  const render=lighting(scene,renderer,[object],false);
+  render(camera,target,'day',true);
+  assert.equal(renderer.shadowMap.enabled,true);
+  render(camera,target,'day',false);
+  render(camera,target,'flat',true);
+  render(camera,target,'late',true);
+  camera.position.y=900;
+  render(camera,target,'day',true);
+  camera.position.y=10;
+  target.z+=1200;
+  camera.position.z+=1200;
+  render(camera,target,'late',true);
+  assert.deepEqual(passes,['depth','color','color','color','depth','color','color','color']);
+});

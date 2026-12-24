@@ -49,3 +49,9 @@ Il modulo lapideo di 1,80 × 0,82 m, le suddivisioni dei serramenti e i colori d
 In Germania, **Original** conserva la resa grafica iniziale. **Daylight** e **Golden hour** impiegano illuminazione emisferica, sole direzionale, cielo sfumato e ombre filtrate. Sono due scelte di regia senza corrispondenza astronomica. Le superfici del modello mantengono parte del contrasto precalcolato. Restano escluse dalle ombre le superfici trasparenti e la città circostante.
 
 La mappa delle ombre copre la piazza e si restringe quando ci si avvicina ai dettagli. Viene riutilizzata finché non cambiano la luce, la zona inquadrata o le geometrie visibili. La risoluzione al caricamento è 2048 × 2048, ridotta a 1024 × 1024 sui viewport fino a 700 pixel di larghezza. Verificare su telefoni reali prima di estendere le ombre oltre la piazza.
+
+### Occlusione ambientale
+
+Il comando **AO** è attivo per impostazione predefinita con **Daylight** e **Golden hour**. Selezionarlo da **Original** attiva **Daylight**. Confrontare le viste **Great Hall portico**, **Chancellery windows** e **Balcony detail** mantenendo fissi anno e luce.
+
+La tecnica SSAO stima quanta luce diffusa raggiunge ogni superficie usando 32 campioni della profondità visibile entro 5 m. La luce diretta rimane invariata. Il contributo si attenua con la distanza e la vista urbana salta il passaggio di profondità. Le parti fuori campo, nascoste o trasparenti non contribuiscono alla stima. L’effetto può quindi cambiare ai margini dell’inquadratura.

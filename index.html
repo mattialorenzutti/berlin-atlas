@@ -15,15 +15,11 @@
     <button data-mode="compare" aria-pressed="true">Compare</button>
     <button data-mode="germania" aria-pressed="false">Germania</button>
   </nav>
-  <button id="info" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 10v7m0-11v2"/></svg>Info</button>
+  <button id="info" aria-label="Info" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 10v7m0-11v2"/></svg>Info</button>
 </header>
 <main>
   <div id="viewport" tabindex="-1" aria-label="Interactive 3D city model"></div>
-  <div class="ground" role="group" aria-label="Ground layer">
-    <button data-ground="map" aria-pressed="true">Stylized</button>
-    <button data-ground="aerial" aria-pressed="false">Aerial</button>
-  </div>
-  <div class="explore">
+  <div class="dock">
     <select id="places" aria-label="Go to landmark">
       <option value="">Landmarks</option>
       <option value="gate">Brandenburg Gate</option>
@@ -58,34 +54,48 @@
         <option value="plaza">Western plaza</option>
       </optgroup>
     </select>
-    <button id="trees" aria-pressed="true">Trees</button>
-    <button id="river" aria-pressed="false" title="Trace the proposed underground Spree in cyan">Spree tunnel</button>
+    <button id="controlsToggle" aria-controls="mapControls" aria-expanded="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5m4 0h9M3 17h10m4 0h4"/><circle cx="10" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>
+      Controls
+    </button>
   </div>
-  <div id="era" role="group" aria-label="Palace walk study" hidden>
-    <button id="visitWalk" title="Go to the Palace walk">Palace walk ↗</button>
-    <button data-year="1942" aria-pressed="true">1942</button>
-    <button data-year="2026" aria-pressed="false">2026</button>
-    <button id="finishes" aria-pressed="true">Materials</button>
-    <div id="light" role="group" aria-label="Großer Platz lighting">
-      <button data-light="flat" aria-pressed="true">Original</button>
-      <button data-light="day" aria-pressed="false">Daylight</button>
-      <button data-light="late" aria-pressed="false">Golden hour</button>
+  <section id="mapControls" aria-label="Map controls">
+    <div class="panelTitle">Map controls<button id="closeControls" aria-label="Close map controls"><svg viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></svg></button></div>
+    <div class="ground" role="group" aria-label="Ground layer">
+      <button data-ground="map" aria-pressed="true">Stylized</button>
+      <button data-ground="aerial" aria-pressed="false">Aerial</button>
     </div>
-  </div>
-  <div class="tools" role="group" aria-label="Camera">
-    <button id="focus" aria-label="Project area"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/></svg></button>
-    <button id="overview" aria-label="Whole city"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/><rect x="9" y="9" width="6" height="6"/></svg></button>
-    <button id="top" aria-label="Top view"><svg viewBox="0 0 24 24"><path d="m2 15 10-5 10 5-10 6zM12 1v10M8 6l4 5 4-5"/></svg></button>
-    <button id="reset" aria-label="Reset camera"><svg viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2 7M4 4v7h7"/></svg></button>
-  </div>
+    <div class="explore">
+      <button id="trees" aria-pressed="true">Trees</button>
+      <button id="river" aria-pressed="false" title="Trace the proposed underground Spree in cyan">Spree tunnel</button>
+    </div>
+    <div id="era" role="group" aria-label="Palace walk study" hidden>
+      <button id="visitWalk" title="Go to the Palace walk">Palace walk ↗</button>
+      <button data-year="1942" aria-pressed="true">1942</button>
+      <button data-year="2026" aria-pressed="false">2026</button>
+      <button id="finishes" aria-pressed="true">Materials</button>
+      <div id="light" role="group" aria-label="Großer Platz lighting">
+        <button data-light="flat" aria-pressed="true">Original</button>
+        <button data-light="day" aria-pressed="false">Daylight</button>
+        <button data-light="late" aria-pressed="false">Golden hour</button>
+        <button id="ao" aria-label="Ambient occlusion" aria-pressed="false" title="Ambient occlusion · Close views of Großer Platz">AO</button>
+      </div>
+    </div>
+    <div class="tools" role="group" aria-label="Camera">
+      <button id="focus" aria-label="Project area"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/></svg></button>
+      <button id="overview" aria-label="Whole city"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/><rect x="9" y="9" width="6" height="6"/></svg></button>
+      <button id="top" aria-label="Top view"><svg viewBox="0 0 24 24"><path d="m2 15 10-5 10 5-10 6zM12 1v10M8 6l4 5 4-5"/></svg></button>
+      <button id="reset" aria-label="Reset camera"><svg viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2 7M4 4v7h7"/></svg></button>
+    </div>
+    <div class="legend">
+      <span class="existing">Buildings</span>
+      <span class="water">Water</span>
+      <span class="green">Green space</span>
+      <span class="planned-legend">Unbuilt plan</span>
+      <span class="removed-legend">Potential conflicts</span>
+    </div>
+  </section>
   <div class="north" aria-label="North">N<svg viewBox="0 0 22 28"><path d="M11 2 2 25l9-5 9 5z"/><path fill="currentColor" d="M11 2v18l-9 5z"/></svg></div>
-  <div class="legend">
-    <span class="existing">Buildings</span>
-    <span class="water">Water</span>
-    <span class="green">Green space</span>
-    <span class="planned-legend">Unbuilt plan</span>
-    <span class="removed-legend">Potential conflicts</span>
-  </div>
   <span id="warning" hidden>Some layers unavailable. Reload to retry.</span>
   <div id="status" role="status">Loading city data…</div>
 </main>
@@ -106,13 +116,14 @@
   <h3>Palace walk · Two imagined eras</h3>
   <p>In Germania, select Palace walk and switch years to compare the same route. The 1942 paving and lamps are estimates. The fictional 2026 scheme adds repairs, tactile paving, benches, cycle stands, LED arms and a glazed shelter. Materials toggles the textured finishes. The rest of the city stays unchanged.</p>
   <p>Choose Chancellery windows or Balcony detail under Landmarks. The stone courses, glazing and frames are interpretive. The 2026 study imagines weathering, individual replacement blocks, new frames and protective metal caps. These are hypothetical conservation choices.</p>
-  <p>Try Daylight and Golden hour at Großer Platz, or choose Original to restore the atlas colours. The two lighting studies use illustrative sun directions. Detailed shadows are local to the square and the walk.</p>
+  <p>Try Daylight and Golden hour at Großer Platz, or choose Original to restore the atlas colours. The two lighting studies use illustrative sun directions. Detailed shadows are local to the square and the walk. In close views, AO (ambient occlusion) shades recesses and contact areas. Toggle it to compare under the same light. Selecting AO from Original switches to Daylight.</p>
   <h3>Northern district</h3>
   <p>The 1,200 × 400 m basin extends northwest to the proposed Nordbahnhof. The twin towers mark the planned city hall. The station, courtyards, terraces and façades are approximate.</p>
   <p>The <a href="https://img.sub.uni-hamburg.de/kitodo/PPN1699277745_19380412MO/PDF/00000004.pdf" target="_blank" rel="noopener">1938 proposal</a> straightened the Spree beneath the square and widened the river on both sides of the hall. A cyan line traces the covered stretch. The banks, stone portals and tunnel dimensions are estimates. Select Berlin to see the modern river.</p>
   <p>The Brandenburg Gate colonnade, Reichstag building and TV Tower are illustrative additions to the cadastral model. Five buildings around Alexanderplatz have procedural façades. Windows and entrances are estimates, not surveyed LoD3 data.</p>
   <p><a href="https://daten.berlin.de/datensaetze/baumbestand-berlin-wfs-48ad3a23" target="_blank" rel="noopener">Berlin tree inventory</a> covers streets and some parks. Zoom in to see trees. Missing heights and crown sizes are estimated. Trees overlapping proposals are hidden in Compare and Germania.</p>
   <h3>Explore</h3>
+  <p>On smaller screens, open Controls for map layers, camera views and the legend. In Germania you can also change the year and lighting. Tap the map to close the panel.</p>
   <p>Drag to orbit and scroll to zoom. Use the arrow keys or right-drag to pan. Hold Shift with the arrows to move faster. On a touchscreen, use two fingers to pan or pinch to zoom.</p>
   <p>Camera controls, from top to bottom: project area, whole city, top view and reset.</p>
   <p>Berlin LoD2 covers the city. Zooming in replaces the overview blocks with detailed building outlines and generalized roofs. The ground is flat. Potential conflicts are estimates based on bounding boxes.</p>

@@ -1,3 +1,4 @@
+import {setupMapControls} from './map-controls.js';
 import {lighting} from './lighting.js';
 import {surface} from './street.js';
 import {palaceFront} from './square.js';
@@ -15,6 +16,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { HALL, SOUTH, ARCH, AXIS_ANGLE,pointOnAxis,crossingAt,RUNDER_PLATZ,stationAt } from './scenario.js';
 const $=s=>document.querySelector(s), viewport=$('#viewport');
+setupMapControls();
 const scene=new THREE.Scene();scene.background=new THREE.Color('#121214');scene.fog=new THREE.Fog('#121214',18000,200000);
 const camera=new THREE.PerspectiveCamera(45,1,5,220000);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));viewport.appendChild(renderer.domElement);
@@ -57,10 +59,22 @@ box(SOUTH.x,18,SOUTH.z,800,36,180);
 const roadMaterial=new THREE.MeshBasicMaterial();
 const approach=addAvenue(project,roadMaterial);
 const renderLight=lighting(scene,renderer,[precincts,approach,updateFacades.group],matchMedia('(max-width: 700px)').matches);
-let lightSetting='flat';
+let lightSetting='flat',occlusion=true;
+const aoButton=$('#ao');
+aoButton.onclick=()=>{
+  if(lightSetting==='flat'){
+    occlusion=true;
+    $('[data-light=day]').click();
+  }else{
+    occlusion=!occlusion;
+    aoButton.setAttribute('aria-pressed',String(occlusion));
+    dirty=true;
+  }
+};
 for(const button of document.querySelectorAll('[data-light]')){
   button.onclick=()=>{
     lightSetting=button.dataset.light;
+    aoButton.setAttribute('aria-pressed',String(occlusion && lightSetting!=='flat'));
     for(const b of document.querySelectorAll('[data-light]'))b.setAttribute('aria-pressed',String(b===button));
     dirty=true;
   };
@@ -287,6 +301,6 @@ renderer.setAnimationLoop(time=>{
     north.trees.visible=treeSwitch.getAttribute('aria-pressed')==='true';
     north.update(camera);
   }
-  renderLight(camera,controls.target,mode==='germania' ? lightSetting : 'flat');
+  renderLight(camera,controls.target,mode==='germania' ? lightSetting : 'flat',occlusion);
 });
 load();

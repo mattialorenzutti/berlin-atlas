@@ -1,3 +1,4 @@
+import {ambientOcclusion} from './occlusion.js';
 import * as THREE from 'three';
 import {pointOnAxis} from './alignment.js';
 
@@ -8,6 +9,7 @@ const presets={
 };
 
 export function lighting(scene,renderer,roots,compact){
+  const ao=ambientOcclusion();
   const sun=new THREE.DirectionalLight();
   const sky=new THREE.HemisphereLight();
   const original=scene.background;
@@ -75,7 +77,7 @@ export function lighting(scene,renderer,roots,compact){
   let lastKey='',lastLayout='';
   const centre=pointOnAxis(265,-54);
   const direction=new THREE.Vector3();
-  function render(camera,target,setting){
+  function render(camera,target,setting,occlusion=false){
     const preset=presets[setting];
     if(!preset){
       lastKey='';
@@ -96,7 +98,11 @@ export function lighting(scene,renderer,roots,compact){
     sky.intensity=preset.fill;
     sun.color.set(preset.sun);
     sun.intensity=preset.power;
-    const close=camera.position.distanceTo(target)<180 && Math.hypot(target.x-centre.x,target.z-centre.z)<390;
+    const offset=Math.hypot(target.x-centre.x,target.z-centre.z);
+    const distance=camera.position.distanceTo(target);
+    const close=distance<180 && offset<390;
+    const strength=occlusion ? (1-THREE.MathUtils.smoothstep(offset,390,530))*
+      (1-THREE.MathUtils.smoothstep(distance,320,540)) : 0;
     // Quantise the centre so that small pans and camera rotations reuse
     // the depth map. Widen the footprint for the whole square.
     const x=close ? Math.round(target.x/40)*40 : centre.x;
@@ -113,6 +119,7 @@ export function lighting(scene,renderer,roots,compact){
       layout+=obj.id+'-'+obj.geometry.id+',';
       saved.push([obj,obj.material]);
       obj.material=lit(obj.material);
+      ao.prepare(obj.material);
       obj.castShadow=obj.receiveShadow=true;
     }
     if(key!==lastKey || layout!==lastLayout){
@@ -125,7 +132,10 @@ export function lighting(scene,renderer,roots,compact){
       lastKey=key;
       lastLayout=layout;
     }
-    try{renderer.render(scene,camera)}
+    try{
+      ao.capture(renderer,scene,camera,saved,strength);
+      renderer.render(scene,camera);
+    }
     finally{
       for(const [obj,material] of saved){
         obj.material=material;

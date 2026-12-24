@@ -65,12 +65,11 @@ small {display:block;color:#bbb}
   #info {font-size:0;gap:0;width:44px;justify-content:center}
 }
 @media(max-width:620px){
-  header {flex-wrap:wrap;gap:0;padding:0}
-  h1 {margin-left:14px;font-size:30px}
-  #info {margin-right:8px}
-  nav {order:3;width:100%;border-top:1px solid var(--line)}
-  nav button {flex:1;padding:0;height:44px}
-  .legend {display:grid;gap:6px;padding:10px}
+  header {gap:0;padding:0}
+  h1 {font-size:0;width:46px;justify-content:center}
+  h1 svg {width:26px;height:24px}
+  nav {flex:1}
+  nav button {flex:1;padding:0;height:48px;font-size:clamp(14px,4.3vw,18px)}
   footer {font-size:12px;min-height:36px}
 }
 @media(max-height:480px){
@@ -95,28 +94,77 @@ small {display:block;color:#bbb}
 .photo .photo-source {display:inline}
 #status,#warning {top:calc(var(--gutter) + 50px)}
 @media(max-height:480px){.ground{top:6px}.ground button{padding:0 8px}}
-.explore {position:absolute;left:var(--gutter);top:calc(var(--gutter) + 48px);display:flex;gap:3px}
-.explore > * {appearance:none;background:var(--ink);color:var(--paper);font:700 12px 'Archivo Variable',sans-serif;text-transform:uppercase;padding:0 10px;height:39px;cursor:pointer;border:0}
-.explore select {width:134px;background:var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='white' stroke-width='2' fill='none'/%3E%3C/svg%3E") right 10px center no-repeat}
+.dock {position:absolute;left:var(--gutter);top:calc(var(--gutter) + 48px)}
+.explore {position:absolute;left:calc(var(--gutter) + 137px);top:calc(var(--gutter) + 48px);display:flex;gap:3px}
+.explore > *,#places {appearance:none;background:var(--ink);color:var(--paper);font:700 12px 'Archivo Variable',sans-serif;text-transform:uppercase;padding:0 10px;height:39px;cursor:pointer;border:0}
+#places {width:134px;background:var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='white' stroke-width='2' fill='none'/%3E%3C/svg%3E") right 10px center no-repeat}
 :is(#trees,#river)::before {content:'';display:inline-block;width:8px;height:8px;margin-right:6px;border:1px solid currentColor}
 #trees[aria-pressed=true]::before {background:var(--signal);border-color:var(--signal)}
 #status,#warning {top:calc(var(--gutter) + 94px)}
 
 #river[aria-pressed=true]::before {background:#36dcff;border-color:#36dcff}
-@media(max-width:450px){
-  .explore {flex-wrap:wrap;max-width:230px}
-  #river {margin-right:60px}
-  #warning {top:calc(var(--gutter) + 136px)}
-}
+
 
 #era:not([hidden]) {position:absolute;left:var(--gutter);top:calc(var(--gutter) + 90px);display:flex;gap:1px;background:var(--line)}
 #era button {padding:0 11px;height:39px;font:750 12px 'Archivo Variable',sans-serif}
 #era [data-year][aria-pressed=true] {color:var(--ink);background:var(--signal)}
 #finishes::before {content:'';display:inline-block;width:8px;height:8px;border:1px solid;margin-right:6px}
 #finishes[aria-pressed=true]::before {background:var(--signal);border-color:var(--signal)}
-@media(max-width:450px){
-  #era:not([hidden]) {top:calc(var(--gutter) + 132px);flex-wrap:wrap;max-width:calc(100% - 80px)}
-  #era button {padding:0 7px;font-size:11px}
-}
+
 #light {position:absolute;top:calc(100% + 3px);left:0;display:flex;gap:1px;background:var(--line);white-space:nowrap}
 #light [aria-pressed=true] {background:var(--signal);color:var(--ink)}
+#light #ao {margin-left:3px;background:var(--ink);color:var(--paper)}
+#ao::before {content:'';display:inline-block;width:8px;height:8px;border:1px solid;margin-right:5px;border-radius:50%}
+#ao[aria-pressed=true]::before {background:var(--signal);border-color:var(--signal)}
+
+#mapControls {display:contents}
+#controlsToggle,.panelTitle {display:none}
+
+@media(max-width:760px),(max-height:500px) and (max-width:1000px){
+  #status,#warning {top:10px;max-width:calc(100% - 28px)}
+  .dock {top:auto;bottom:12px;display:flex;gap:2px;background:var(--ink);box-shadow:0 2px 12px #0004}
+  #places {width:clamp(121px,34vw,145px);height:44px}
+  #controlsToggle {display:flex;align-items:center;gap:7px;padding:0 12px;font-size:12px;font-weight:750;color:var(--signal);border-left:1px solid var(--line)}
+  #controlsToggle[aria-expanded=true] {color:var(--ink);background:var(--signal)}
+  #controlsToggle svg {width:18px;height:18px}
+  .north {bottom:12px;width:44px}
+  #mapControls {display:none}
+  .dock:has([aria-expanded=true]) + #mapControls {
+    display:grid;position:absolute;bottom:64px;left:var(--gutter);z-index:1;
+    width:min(374px,100% - 2 * var(--gutter));max-height:calc(100% - 76px);
+    overflow:auto;overscroll-behavior:contain;background:var(--ink);padding:0 12px 12px;
+    border:1px solid var(--line);box-shadow:0 6px 26px #0006;gap:8px
+  }
+  .panelTitle {display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:1;background:var(--ink);font:18px Anton,sans-serif;text-transform:uppercase}
+  #closeControls {width:44px;height:44px;display:grid;place-items:center;margin-right:-10px}
+  #mapControls :where(.ground,.explore,.tools,.legend),#light,#era:not([hidden]) {position:static;gap:2px;padding:0;background:none}
+  #mapControls :is(.ground,.explore,.tools,.legend) {display:flex}
+  #mapControls :is(.ground,.explore,.tools,#era) button {flex:1;min-height:44px;padding:0 4px;font-size:12px;background:#242424}
+  #mapControls :is(.ground,#era) button[aria-pressed=true]:not(#finishes,#ao) {background:var(--signal);color:var(--ink)}
+  #era:not([hidden]) {display:grid;grid-template-columns:auto 1fr 1fr auto;padding-top:8px;border-top:1px solid var(--line)}
+  #light {grid-column:1/-1}
+  #light #ao {margin-left:0}
+  #mapControls #light button:last-child {flex:.58;min-width:44px}
+  #mapControls .tools button {height:60px;align-content:center;gap:5px}
+  .tools button::before {display:none}
+  .tools button::after {content:attr(aria-label);font-size:10px;font-weight:650}
+  #mapControls .legend {flex-wrap:wrap;gap:7px 14px;padding-top:6px}
+  .legend span:not([hidden]) {font-size:12px}
+  .legend span::before {width:9px;height:9px}
+  #viewport:focus {outline:none}
+  #mapControls button:focus-visible,.dock :focus-visible {outline-offset:-3px}
+}
+@media(max-width:360px){
+  #mapControls :is(#era,#light) button {font-size:10px}
+  #controlsToggle {padding:0 8px}
+  #places {font-size:11px;width:115px}
+  .tools button::after {font-size:9px}
+}
+
+@media(min-width:660px) and (max-width:1000px) and (max-height:500px){
+  .dock:has([aria-expanded=true]) + #mapControls {
+    inset:8px 10px auto auto;max-height:calc(100% - 16px);width:min(354px,50vw)
+  }
+  #mapControls :is(.ground,.explore,.tools,#era) button {font-size:11px}
+  .north {display:none}
+}
