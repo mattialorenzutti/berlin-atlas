@@ -10,6 +10,8 @@ import * as THREE from 'three';
 
 // Speculative civic reuse, in local metres. See docs/civic-square.md.
 // Leave the hall forecourt, both central crossings and the 1938 river clear.
+export const crossing={x:-14,z:281,w:420,d:19};
+export const fountain={x:35,z:235,w:21,d:33};
 // Study A. The four 133 × 62 m lawns frame a 104 m axial opening.
 export const lawns=[-185,52].flatMap(x=>[202,309].map(z=>
   [[x,z],[x+133,z],[x+133,z+62],[x,z+62]]
@@ -80,11 +82,15 @@ export function civicSquare(compact=false){
     });
   }
   // A transverse stone promenade between the palace and Reichstag.
-  box(-14,.52,281,420,.04,19,'#d5cbb7');
-  for(const z of [273,289])box(-14,.55,z,420,.025,.35,'#82766a');
-  for(let x=-215;x<195;x+=5)box(x,.545,281,.055,.01,18.9,'#ab9f89');
-  // A dry fountain east of the central events space. Its water is independent of the river.
-  box(35,.54,235,21,.08,33,'#729da0');
+  // Flush slabs receive the sun shadow. Casting from their undersides
+  // creates stripes at grazing angles when a shadow texel spans metres.
+  const paving=[
+    [crossing.x,.52,crossing.z,crossing.w,.04,crossing.d,'#d5cbb7'],
+    [fountain.x,.54,fountain.z,fountain.w,.08,fountain.d,'#729da0']
+  ];
+  for(const z of [273,289])paving.push([-14,.55,z,420,.025,.35,'#82766a']);
+  for(let x=-215;x<195;x+=5)paving.push([x,.545,281,.055,.01,18.9,'#ab9f89']);
+  // A dry fountain east of the central events space.
   for(let x=29;x<=41;x+=3)for(let z=223;z<=247;z+=3){
     const h=.45+.9*Math.abs(Math.sin(x+z*.33));
     box(x,.58+h/2,z,.13,h,.13,'#d4eff1');
@@ -185,6 +191,9 @@ export function civicSquare(compact=false){
     return mesh;
   }
   batch(group,new THREE.BoxGeometry(),boxes);
+  const pavement=batch(group,new THREE.BoxGeometry(),paving);
+  pavement.userData.noSunCast=true;
+  pavement.userData.lampCaster=false;
   const slats=batch(group,new THREE.BoxGeometry(),boards);
   const plain=slats.material;
   const timber=new THREE.MeshBasicMaterial({map:surface('wood'),vertexColors:true,color:'#ffeed4'});

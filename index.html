@@ -85,6 +85,10 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5m4 0h9M3 17h10m4 0h4"/><circle cx="10" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>
       Controls
     </button>
+    <button id="walkMode" aria-label="Walk in first person">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="14" cy="4" r="2" fill="currentColor"/><path d="m5 14 2-5 6-2 3 5 4 1M13 7l-2 7 5 3 1 5M11 14l-3 6-4 2"/></svg>
+      <span>Walk</span>
+    </button>
   </div>
   <section id="mapControls" aria-label="Map controls">
     <div class="panelTitle">Map controls<button id="closeControls" aria-label="Close map controls"><svg viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></svg></button></div>
@@ -123,6 +127,24 @@
       <span class="removed-legend">Potential conflicts</span>
     </div>
   </section>
+  <section id="walkHud" hidden aria-label="First-person controls">
+    <div class="walkBar">
+      <button id="walkExit">← Map</button>
+      <select id="walkPlaces" aria-label="Walk from"></select>
+      <button id="walkEra" aria-label="Switch year"></button>
+      <button id="walkLight" aria-pressed="false" aria-label="Night lighting">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z"/></svg>
+      </button>
+    </div>
+    <div id="walkPad" aria-label="Movement joystick" role="group">
+      <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M44 13l6-6 6 6M44 87l6 6 6-6M13 44l-6 6 6 6M87 44l6 6-6 6"/></svg>
+      <div id="walkKnob"></div>
+    </div>
+    <span class="walkTip">Drag to look around</span>
+    <button id="walkRun" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 8-7 8 7M4 19l8-7 8 7"/></svg>Run
+    </button>
+  </section>
   <div class="north" aria-label="North">N<svg viewBox="0 0 22 28"><path d="M11 2 2 25l9-5 9 5z"/><path fill="currentColor" d="M11 2v18l-9 5z"/></svg></div>
   <span id="warning" hidden>Some layers unavailable. Reload to retry.</span>
   <div id="status" role="status">Loading city data…</div>
@@ -158,6 +180,7 @@
   <p>The Brandenburg Gate colonnade, Reichstag building and TV Tower are illustrative additions to the cadastral model. Five buildings around Alexanderplatz have procedural façades. Windows and entrances are estimates, not surveyed LoD3 data.</p>
   <p><a href="https://daten.berlin.de/datensaetze/baumbestand-berlin-wfs-48ad3a23" target="_blank" rel="noopener">Berlin tree inventory</a> covers streets and some parks. Zoom in to see trees. Missing heights and crown sizes are estimated. Trees overlapping proposals are hidden in Compare and Germania.</p>
   <h3>Explore</h3>
+  <p>Tap Walk to explore at street level. Move with the left joystick and drag the scene to look around. Tap Run for speed or choose a new starting point above. Map restores your previous view.</p>
   <p>On smaller screens, open Controls for map layers, camera views and the legend. In Germania you can also change the year and lighting. Tap the map to close the panel.</p>
   <p>Drag to orbit and scroll to zoom. Use the arrow keys or right-drag to pan. Hold Shift with the arrows to move faster. On a touchscreen, use two fingers to pan or pinch to zoom.</p>
   <p>Camera controls, from top to bottom: project area, whole city, top view and reset.</p>

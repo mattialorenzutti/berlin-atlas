@@ -13,7 +13,7 @@ test('local lighting caches static shadows and restores the original view',()=>{
   scene.add(object);
   const frames=[];
   const renderer={shadowMap:{},render(){
-    const sun=scene.children.find(o=>o.isDirectionalLight);
+    const sun=scene.children.find(o=>o.isSunLight);
     frames.push([sun.visible,sun.shadow.needsUpdate,object.material.isMeshLambertMaterial===true]);
     sun.shadow.needsUpdate=false;
   }};
@@ -23,13 +23,14 @@ test('local lighting caches static shadows and restores the original view',()=>{
   const camera=new THREE.PerspectiveCamera();
   camera.position.copy(target).addScalar(20);
   render(camera,target,'day');
+  render(camera,target,'day');
   camera.position.x+=2;
   render(camera,target,'day');
   render(camera,target,'late');
   object.geometry=new THREE.BoxGeometry(2,2,2);
   render(camera,target,'late');
   render(camera,target,'flat');
-  assert.deepEqual(frames,[[true,true,true],[true,false,true],[true,true,true],[true,true,true],[false,false,false]]);
+  assert.deepEqual(frames,[[true,true,true],[true,false,true],[true,true,true],[true,true,true],[true,true,true],[false,false,false]]);
   assert.equal(object.material,base);
   assert.equal(object.castShadow,false);
   assert.equal(renderer.shadowMap.enabled,false);
@@ -100,8 +101,8 @@ test('daylight tracks streamed tiles, hidden scenario groups and changing instan
   const original=new THREE.MeshBasicMaterial({color:'#ff644d',side:THREE.DoubleSide});
   const lateTile=new THREE.InstancedMesh(new THREE.BoxGeometry(),original,5);
   const renderer={shadowMap:{},render(){
-    const sun=scene.children.find(o=>o.isDirectionalLight);
-    assert.ok(sun.target.position.distanceTo(target)<40);
+    const sun=scene.children.find(o=>o.isSunLight);
+    assert.equal(sun.shadow.getViewportCount(),2);
     frames.push([lateTile.material!==original,sun.shadow.needsUpdate]);
     assert.equal(lateTile.material.color.getHex(),0xff644d);
     assert.equal(lateTile.material.side,THREE.DoubleSide);
@@ -135,7 +136,7 @@ test('plaza shadows and reflected skylight follow the preset and reuse the probe
   camera.position.copy(target).addScalar(30);
   const renderer={shadowMap:{},extensions:{has:()=>true},render(){}};
   const draw=lighting(scene,renderer,[mesh],true);
-  const sun=scene.children.find(o=>o.isDirectionalLight);
+  const sun=scene.children.find(o=>o.isSunLight);
   draw(camera,target,'day',false,true);
   const day=finish.envMap;
   assert.equal(day.mapping,THREE.EquirectangularReflectionMapping);
@@ -143,18 +144,18 @@ test('plaza shadows and reflected skylight follow the preset and reuse the probe
   assert.equal(day.image.width,256);
   assert.ok(finish.envMapIntensity>0);
   assert.ok(sun.shadow.normalBias<.13);
-  assert.ok(sun.position.z>target.z);
+  assert.ok(sun.position.z>0);
+  const direction=sun.position.clone();
   draw(camera,target,'late',false,true);
   assert.notEqual(finish.envMap,day);
-  assert.ok(sun.position.x<target.x);
+  assert.ok(sun.position.x<0);
   draw(camera,target,'day',false,true);
   assert.equal(finish.envMap,day);
   target.x+=2000;
   camera.position.x+=2000;
   draw(camera,target,'day',false,true);
   assert.equal(finish.envMapIntensity,0);
-  assert.equal(sun.shadow.normalBias,.13);
-  assert.ok(sun.position.z<target.z);
+  assert.ok(sun.position.equals(direction));
 });
 
 test('a stationary breeze keeps the depth buffer and excludes leaf cutouts from opaque AO',()=>{
@@ -210,4 +211,34 @@ test('night lighting follows the civic year and resets when switching to dayligh
   draw(camera,target,'day',false,true,false,true);
   assert.equal(state.value,0);
   assert.notEqual(scene.background.getHex(),0x344361);
+});
+
+test('zoom keeps the sun fixed with two cascades and a smaller mobile atlas',()=>{
+  for(const compact of [true,false]){
+    const scene=new THREE.Scene();
+    scene.background=new THREE.Color();
+    scene.fog=new THREE.Fog(0,50,8000);
+    const camera=new THREE.PerspectiveCamera(45,1,2,20000);
+    const {x,z}=pointOnAxis(226);
+    const target=new THREE.Vector3(x,0,z);
+    const draw=lighting(scene,{shadowMap:{},render(){}},[],compact);
+    const sun=scene.children.find(o=>o.isSunLight);
+    assert.equal(sun.shadow.getViewportCount(),2);
+    assert.equal(sun.shadow.mapSize.x,compact ? 768 : 1536);
+    for(const preset of ['day','late','night']){
+      let direction;
+      for(const distance of [30,95,235,480,900,1250,1600,2400]){
+        camera.position.copy(target).addScaledVector(new THREE.Vector3(0,.6,.8),distance);
+        camera.lookAt(target);
+        camera.updateMatrixWorld();
+        draw(camera,target,preset,false,true);
+        direction??=sun.position.clone();
+        assert.ok(sun.position.equals(direction));
+        sun.updateMatrixWorld();
+        sun.shadow.updateMatrices(sun,camera);
+        assert.ok(sun.shadow.getCamera(0).right<sun.shadow.getCamera(1).right);
+        assert.ok(sun.shadow.camera.far>distance);
+      }
+    }
+  }
 });

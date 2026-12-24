@@ -6,7 +6,7 @@ import {surface} from './street.js';
 // Estimates in the existing hall frame. The two dates share a single envelope.
 const tau=Math.PI*2;
 export const dome={radius:133,rise:146.3,spring:116,ribs:72};
-export const steps={count:33,rise:5.5/33,run:.36,foot:179,floor:.5};
+export const steps={width:174,count:33,rise:5.5/33,run:.36,foot:179,floor:.5};
 export const treadEdge=i=>steps.foot-i*steps.run;
 
 // Eight repeating sectors. Staggered sheet joints, run-off and occasional
@@ -262,10 +262,10 @@ export function hallExterior(model){
   // same treads, with open runs at the centre and between seating banks.
   const {count,run,floor,rise}=steps;
   const end=treadEdge(count);
-  box(stone,0,3,(155+end)/2,174,6,end-155);
+  box(stone,0,3,(155+end)/2,steps.width,6,end-155);
   for(let i=0;i<count;i++){
     const y=floor+(i+1)*rise;
-    box(stone,0,y/2,treadEdge(i)-run/2,174,y,run);
+    box(stone,0,y/2,treadEdge(i)-run/2,steps.width,y,run);
   }
   const ramps=[];
   for(const s of [-1,1]){

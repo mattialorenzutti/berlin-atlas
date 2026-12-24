@@ -115,6 +115,26 @@ test('historic paving switches finishes and protects the east colonnades',async(
   assert.ok(Math.abs(ray.intersectObject(group)[0].point.y-.54)<.001);
 });
 
+test('1942 lanterns flank the hall without entering the stair flight',async()=>{
+  const {historicSquare}=await import('../src/historic-square.js');
+  const {steps,treadEdge}=await import('../src/hall-exterior.js');
+  const {group}=historicSquare();
+  const flight=new THREE.Box3(
+    new THREE.Vector3(-steps.width/2,0,treadEdge(steps.count)),
+    new THREE.Vector3(steps.width/2,12,steps.foot)
+  );
+  const fixtures=group.children[1].geometry.attributes.position;
+  const point=new THREE.Vector3();
+  for(let i=0;i<fixtures.count;i++){
+    point.fromBufferAttribute(fixtures,i);
+    assert.ok(!flight.containsPoint(point),'fixture on stairs at '+point.toArray());
+  }
+  for(const x of [-100,100]){
+    const ray=new THREE.Raycaster(new THREE.Vector3(x,15,172),new THREE.Vector3(0,-1,0));
+    assert.ok(ray.intersectObject(group)[0].point.y>3);
+  }
+});
+
 test('Reichstag west wings have five arched bays and Foster glazing leaves an open oculus',()=>{
   const scene=new THREE.Scene(),update=landmarks(scene),camera=new THREE.PerspectiveCamera();
   const building=scene.children[1],panes=building.getObjectByName('Foster · glazing');
@@ -141,4 +161,30 @@ test('Reichstag west wings have five arched bays and Foster glazing leaves an op
   assert.equal(panes.visible,false);
   update(camera,false,true);
   assert.equal(panes.visible,true);
+});
+
+test('2026 paving stops at the lawns, crossing and fountain with both finishes',async()=>{
+  const {historicSquare}=await import('../src/historic-square.js');
+  const {lawns,crossing,fountain}=await import('../src/civic-square.js');
+  const {civicPaving,setMaterials}=historicSquare();
+  civicPaving.updateMatrixWorld();
+  const ray=new THREE.Raycaster(new THREE.Vector3(),new THREE.Vector3(0,-1,0));
+  function paved(x,z){
+    ray.ray.origin.set(x,5,z);
+    return ray.intersectObject(civicPaving).length>0;
+  }
+  for(const enabled of [true,false]){
+    setMaterials(enabled);
+    assert.equal(civicPaving.visible,true);
+    assert.equal(Boolean(civicPaving.material.map),enabled);
+    for(const [[x,z],,[a,b]] of lawns){
+      assert.ok(!paved((x+a)/2,(z+b)/2));
+      assert.ok(paved(x-1,z+1));
+    }
+    for(const {x,z,d} of [crossing,fountain]){
+      assert.ok(!paved(x,z));
+      assert.ok(paved(x,z+d/2+1));
+    }
+    assert.ok(paved(0,210));
+  }
 });

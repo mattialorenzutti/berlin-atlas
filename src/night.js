@@ -3,7 +3,7 @@ import {places} from './landmarks.js';
 
 // Art-directed late evening. Coordinates in metres, linear RGB. The diffuse
 // contribution goes through the existing ambient-occlusion and colour passes.
-export const night={plaza:[.6,.9,-.35],dir:[.6,.9,-.35],sun:0x91b5fb,power:.22,
+export const night={dir:[.6,.9,-.35],sun:0x91b5fb,power:.22,
   sky:0x829fd6,ground:0x665768,fill:.55,horizon:0x344361,zenith:0x050a20};
 const c=Math.cos(AXIS_ANGLE),s=Math.sin(AXIS_ANGLE);
 const lighting=`

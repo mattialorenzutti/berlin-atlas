@@ -1,3 +1,5 @@
+import {lawns,crossing,fountain} from './civic-square.js';
+import {steps} from './hall-exterior.js';
 import {relief} from './plaza-light.js';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -78,7 +80,8 @@ export function historicSquare(){
   for(let z=182;z<=254;z+=24)positions.push([-225,z]);
   for(let z=194;z<=362;z+=24)if(Math.abs(z-263)>22)positions.push([199,z]);
   for(const s of [-1,1])for(let x=76;x<=172;x+=24){
-    positions.push([s*x,172]);
+    // Keep the entire 1.6 m plinth outside the hall steps.
+    if(x-.8>steps.width/2)positions.push([s*x,172]);
     if(s>0)positions.push([x,395]);
   }
   for(const [x,z] of positions){
@@ -120,15 +123,24 @@ export function historicSquare(){
   const slab={map:finish.map,roughness:.88,...relief(finish.map,.025)};
   finish.sunlit=new THREE.MeshStandardMaterial({...slab,vertexColors:true,
     polygonOffset:true,polygonOffsetFactor:-.5,polygonOffsetUnits:-1});
-  // Reuse the same stone under the 2026 lawns, below the crosswalk at .54.
-  const reuse=new THREE.PlaneGeometry(square.w,square.d).rotateX(-Math.PI/2);
+  // Cut the paving at each change of surface. At city scale gaps of
+  // 2–3 cm can quantise to the same depth as the lawn or crossing.
+  function rectangle({x,z,w,d}){
+    return [[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]];
+  }
+  const outline=points=>points.map(([x,z])=>new THREE.Vector2(x,-z));
+  const plan=new THREE.Shape(outline(rectangle(square)));
+  for(const points of [...lawns,rectangle(crossing),rectangle(fountain)])
+    plan.holes.push(new THREE.Path(outline(points)));
+  const reuse=new THREE.ShapeGeometry(plan).rotateX(-Math.PI/2);
   const {position,uv}=reuse.attributes;
   for(let i=0;i<uv.count;i++)
-    uv.setXY(i,(position.getX(i)+square.x)/16,(position.getZ(i)+square.z)/16);
+    uv.setXY(i,position.getX(i)/16,position.getZ(i)/16);
+  const plainPath=new THREE.MeshBasicMaterial({color:0xb9b2a1});
   const path=new THREE.MeshBasicMaterial({map:finish.map,color:0xe7e2d9});
   path.sunlit=new THREE.MeshStandardMaterial({...slab,color:path.color});
   const civicPaving=new THREE.Mesh(reuse,path);
-  civicPaving.position.set(square.x,.52,square.z);
+  civicPaving.position.y=.52;
   const ground=new THREE.Mesh(mergeGeometries(paving),finish);
   const lights=new THREE.Mesh(mergeGeometries(fixtures),new THREE.MeshBasicMaterial({vertexColors:true}));
   group.add(ground,lights);
@@ -136,7 +148,7 @@ export function historicSquare(){
   plain.map=null;
   plain.color.set(0xe0d9cb);
   return {group,civicPaving,setMaterials(enabled){
-    civicPaving.visible=enabled;
+    civicPaving.material=enabled ? path : plainPath;
     ground.material=enabled ? finish : plain;
   }};
 }

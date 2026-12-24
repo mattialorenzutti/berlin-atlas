@@ -4,9 +4,8 @@ import {pointOnAxis} from './alignment.js';
 const centre=pointOnAxis(220);
 export function plazaWeight(target,distance){
   const radius=Math.hypot(target.x-centre.x,target.z-centre.z);
-  // Discrete steps keep the shadow map reusable during short pans.
-  return Math.round(16*(1-THREE.MathUtils.smoothstep(radius,390,880))*
-    (1-THREE.MathUtils.smoothstep(distance,900,1600)))/16;
+  return (1-THREE.MathUtils.smoothstep(radius,390,880))*
+    (1-THREE.MathUtils.smoothstep(distance,900,1600));
 }
 
 // Linear HDR radiance. Three filters this panorama into roughness levels
@@ -16,7 +15,7 @@ export function skyProbe(preset,compact){
   const pixels=new Uint16Array(w*h*4);
   const zenith=new THREE.Color(preset.zenith),horizon=new THREE.Color(preset.horizon);
   const ground=new THREE.Color(preset.ground).multiplyScalar(.35);
-  const sun=new THREE.Color(preset.sun).multiplyScalar(preset.power<1?.025:1),dir=new THREE.Vector3(...preset.plaza).normalize();
+  const sun=new THREE.Color(preset.sun).multiplyScalar(preset.power<1?.025:1),dir=new THREE.Vector3(...preset.dir).normalize();
   const rgb=new THREE.Color(),glow=new THREE.Color();
   for(let j=0;j<h;j++){
     const latitude=Math.PI*((j+.5)/h-.5),y=Math.sin(latitude),ring=Math.cos(latitude);

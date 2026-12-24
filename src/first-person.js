@@ -1,0 +1,154 @@
+import {advance,eyeHeight,floorAt,starts,walkerCollision} from './walking.js';
+
+const keys=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight']);
+export function firstPerson({camera,controls,canvas,settings,changed,resetLens}){
+  const el=id=>document.getElementById(id);
+  const enter=el('walkMode'),exit=el('walkExit'),hud=el('walkHud');
+  const pad=el('walkPad'),knob=el('walkKnob'),run=el('walkRun'),places=el('walkPlaces');
+  const light=el('walkLight'),era=el('walkEra');
+  let saved,locations,p,blocked,germania,look,stick,previous,fast=false;
+  let right=0,forward=0,dirty=false;
+  const held=new Set();
+  function releaseStick(){
+    stick=null;
+    right=forward=0;
+    knob.style.transform='';
+  }
+  function stop(){
+    releaseStick();
+    look=null;held.clear();previous=undefined;
+  }
+  function jump(i){
+    stop();
+    p={...locations[i]};
+    places.value=String(i);
+    dirty=true;
+  }
+  function configure(keep=false){
+    const state=settings();
+    germania=state.germania;
+    blocked=walkerCollision(state);
+    locations=starts(germania,state.modern);
+    era.hidden=!germania;
+    era.textContent=state.modern?'2026':'1942';
+    light.setAttribute('aria-pressed',String(state.night));
+    if(keep && !blocked(p.x,p.z))locations.unshift({...p,label:'Here'});
+    places.replaceChildren(...locations.map(({label},i)=>new Option(label,i)));
+    const prompt=new Option('Walk from…','');
+    prompt.disabled=true;
+    places.prepend(prompt);
+    jump(0);
+  }
+  enter.onclick=()=>{
+    if(saved)return;
+    saved={position:camera.position.clone(),target:controls.target.clone(),fov:camera.fov};
+    // Consume any remaining orbital inertia before handing the camera over.
+    const damping=controls.enableDamping;
+    controls.enableDamping=false;
+    controls.update();
+    controls.enableDamping=damping;
+    controls.enabled=false;
+    document.body.classList.add('walking');
+    hud.hidden=false;
+    el('controlsToggle').setAttribute('aria-expanded','false');
+    camera.zoom=1;
+    fast=false;run.setAttribute('aria-pressed','false');
+    const dir=saved.target.clone().sub(saved.position);
+    p={x:saved.position.x,z:saved.position.z,yaw:Math.atan2(dir.x,-dir.z),pitch:.06};
+    configure(saved.position.y<9);
+    exit.focus({preventScroll:true});
+  };
+  function leave(){
+    if(!saved)return;
+    stop();
+    document.body.classList.remove('walking');
+    hud.hidden=true;
+    camera.fov=saved.fov;
+    camera.position.copy(saved.position);
+    controls.target.copy(saved.target);
+    saved=null;
+    controls.enabled=true;
+    resetLens();
+    controls.update();
+    changed();
+    enter.focus({preventScroll:true});
+  }
+  exit.onclick=leave;
+  places.onchange=()=>jump(Number(places.value));
+  era.onclick=()=>{
+    document.querySelector(settings().modern?'[data-year="1942"]':'[data-year="2026"]').click();
+    configure(true);
+  };
+  light.onclick=()=>{
+    const night=!settings().night;
+    document.querySelector(night?'[data-light=night]':'[data-light=day]').click();
+    light.setAttribute('aria-pressed',String(night));
+  };
+  run.onclick=()=>{fast=!fast;run.setAttribute('aria-pressed',String(fast))};
+  function steer(e){
+    const dx=e.clientX-stick.x,dy=e.clientY-stick.y;
+    const length=Math.hypot(dx,dy),radius=stick.radius;
+    const k=Math.min(1,radius/(length||1));
+    knob.style.transform='translate('+dx*k+'px,'+dy*k+'px)';
+    const speed=Math.max(0,Math.min(1,(length/radius-.1)/.9))/(length||1);
+    right=dx*speed;forward=-dy*speed;
+  }
+  pad.onpointerdown=e=>{
+    if(stick || e.button!==0)return;
+    e.preventDefault();
+    const r=pad.getBoundingClientRect();
+    stick={id:e.pointerId,x:r.left+r.width/2,y:r.top+r.height/2,radius:r.width*.34};
+    pad.setPointerCapture(e.pointerId);
+    steer(e);
+  };
+  pad.onpointermove=e=>{if(e.pointerId===stick?.id)steer(e)};
+  canvas.addEventListener('pointerdown',e=>{
+    if(!saved || look || e.button!==0)return;
+    e.preventDefault();
+    look={id:e.pointerId,x:e.clientX,y:e.clientY};
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove',e=>{
+    if(e.pointerId!==look?.id)return;
+    const gain=2.55/Math.max(310,Math.min(canvas.clientWidth,canvas.clientHeight));
+    p.yaw+=(e.clientX-look.x)*gain;
+    p.pitch=Math.max(-1.23,Math.min(1.43,p.pitch-(e.clientY-look.y)*gain));
+    look.x=e.clientX;look.y=e.clientY;
+    dirty=true;
+  });
+  for(const event of ['pointercancel','pointerup','lostpointercapture']){
+    pad.addEventListener(event,e=>{if(e.pointerId===stick?.id)releaseStick()});
+    canvas.addEventListener(event,e=>{if(e.pointerId===look?.id)look=null});
+  }
+  window.addEventListener('blur',stop);
+  document.addEventListener('visibilitychange',stop);
+  window.addEventListener('resize',()=>{if(saved){stop();dirty=true}});
+  window.addEventListener('keydown',e=>{
+    if(!saved || e.ctrlKey || e.altKey || e.metaKey)return;
+    if(e.key==='Escape')return leave();
+    if(!keys.has(e.code) || e.target===places)return;
+    e.preventDefault();held.add(e.code);
+  });
+  window.addEventListener('keyup',e=>held.delete(e.code));
+  const key=(a,b)=>Number(held.has(a)||held.has(b));
+  return time=>{
+    if(!saved)return false;
+    const dt=(time-(previous??time))/1000;
+    previous=time;
+    const dx=right+key('KeyD','ArrowRight')-key('KeyA','ArrowLeft');
+    const dz=forward+key('KeyW','ArrowUp')-key('KeyS','ArrowDown');
+    if(advance(p,dx,dz,dt,fast||key('ShiftLeft','ShiftRight'),blocked,germania))dirty=true;
+    if(dirty){
+      const start=locations[places.value];
+      if(start && Math.hypot(start.x-p.x,start.z-p.z)>2)places.value='';
+      camera.fov=camera.aspect<1?79:66;
+      camera.zoom=1;
+      camera.position.set(p.x,floorAt(p.x,p.z,germania)+eyeHeight,p.z);
+      camera.rotation.set(p.pitch,-p.yaw,0,'YXZ');
+      camera.getWorldDirection(controls.target).multiplyScalar(30).add(camera.position);
+      changed();
+      dirty=false;
+    }
+    return true;
+  };
+}

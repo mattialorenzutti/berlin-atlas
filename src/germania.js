@@ -1,6 +1,6 @@
 import {hallExterior} from './hall-exterior.js';
 import {promenade} from './promenade.js';
-import {squareBuildings,entrance} from './square.js';
+import {square,squareBuildings,entrance} from './square.js';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {wings,courts,circle,sidewalks} from './precincts.js';
@@ -8,7 +8,7 @@ import {AXIS_ANGLE,HALL,ARCH_DISTANCE,AXIS_LENGTH,RUNDER_PLATZ,crossingAt} from 
 
 export function buildPrecincts(project,material){
   const parts=[],panels=[];
-  function add(geometry,x,y,z,brightness=1){
+  function shaded(geometry,x,y,z,brightness=1){
     const geo=geometry.index?geometry.toNonIndexed():geometry;
     const normal=geo.attributes.normal;
     const colors=new Float32Array(normal.count*3);
@@ -17,8 +17,9 @@ export function buildPrecincts(project,material){
       colors.fill(brightness*shade,i*3,i*3+3);
     }
     geo.setAttribute('color',new THREE.BufferAttribute(colors,3));
-    parts.push(geo.translate(x,y,z));
+    return geo.translate(x,y,z);
   }
+  const add=(...args)=>parts.push(shaded(...args));
   const box=(x,y,z,w,h,d,t)=>add(new THREE.BoxGeometry(w,h,d),x,y,z,t);
   const drum=(x,y,z,r,h,t,n=64)=>add(new THREE.CylinderGeometry(r,r,h,n),x,y,z,t);
   for(const {x,z,w,d,h,round} of wings){
@@ -38,7 +39,12 @@ export function buildPrecincts(project,material){
       box(x,1.1,z,w+.2,2.2,d+.2,.82);
     }
   }
-  for(const {x,z,w,d} of courts)box(x,.25,z,w,.5,d,.59);
+  // Compare uses a single massing slab. Germania supplies its own paving.
+  for(const court of courts){
+    if(court===square)continue;
+    const {x,z,w,d}=court;
+    box(x,.25,z,w,.5,d,.59);
+  }
   for(const {x,z,w,d} of sidewalks){
     box(x,.23,z,w,.46,d,.55);
     box(Math.sign(x)*61,.28,z,2,.56,d,.96);
@@ -179,6 +185,9 @@ export function buildPrecincts(project,material){
   const mesh=new THREE.Mesh(mergeGeometries(parts),material);
   const hall=hallExterior(material);
   mesh.add(root,hall.group);
+  const slab=new THREE.BoxGeometry(square.w,.5,square.d);
+  mesh.squareBase=new THREE.Mesh(shaded(slab,square.x,.25,square.z,.59),material);
+  mesh.add(mesh.squareBase);
   mesh.setHall=hall.update;
   mesh.setWalk=setWalk;
   mesh.position.set(HALL.x,0,HALL.z);

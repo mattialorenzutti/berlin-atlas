@@ -175,5 +175,26 @@ export async function loadCity({scene,base,affected,material,makeBoxes,redraw,wa
     trees?.(camera,controls.target,distance,frustum,mode,enabled);
     updateAerial(photo,frustum,controls.target,distance);
   }
-  return {count:index.count,removed,tiles:tiles.length,update};
+  // Reuse the overview bounds even while the detailed tile is streaming.
+  // Only refresh a small walking neighbourhood after crossing 20 metres.
+  let cx=Infinity,cz=Infinity,scenario;
+  const nearby=[];
+  function blocked(x,z,germania){
+    if(Math.abs(x-cx)>20 || Math.abs(z-cz)>20 || scenario!==germania){
+      cx=x;cz=z;scenario=germania;nearby.length=0;
+      for(const tile of tiles){
+        if(Math.abs(tile.center.x-x)>650 || Math.abs(tile.center.z-z)>650)continue;
+        for(const mesh of tile.low){
+          if(germania && mesh.parent===affected)continue;
+          const m=mesh.instanceMatrix.array;
+          for(let i=0;i<m.length;i+=16){
+            const u=m[i+12],v=m[i+14],w=m[i]/2+.32,d=m[i+10]/2+.32;
+            if(Math.abs(u-x)<w+22 && Math.abs(v-z)<d+22)nearby.push({u,v,w,d});
+          }
+        }
+      }
+    }
+    return nearby.some(r=>Math.abs(x-r.u)<r.w && Math.abs(z-r.v)<r.d);
+  }
+  return {count:index.count,removed,tiles:tiles.length,update,blocked};
 }

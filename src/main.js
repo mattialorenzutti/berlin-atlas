@@ -1,3 +1,4 @@
+import {firstPerson} from './first-person.js';
 import {historicSquare} from './historic-square.js';
 import {civicSquare} from './civic-square.js';
 import {setupMapControls} from './map-controls.js';
@@ -103,6 +104,7 @@ const finishes=$('#finishes');
 function updateWalk(){
   const active=mode==='germania';
   $('#era').hidden=!active;
+  precincts.squareBase.visible=!active;
   civic.group.visible=active && year===2026;
   const textured=active && finishes.getAttribute('aria-pressed')==='true';
   historic.group.visible=active && year===1942;
@@ -157,7 +159,7 @@ $('#info').onclick = () => $('dialog').showModal();
 document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
 let westLens=false;
 function adjustLens(){
-  camera.zoom=westLens?Math.min(2.08,.84*camera.aspect):1;
+  camera.zoom=controls.enabled && westLens?Math.min(2.08,.84*camera.aspect):1;
 }
 function view(target,pos,west=false){
   westLens=west;
@@ -324,7 +326,7 @@ async function load(){
     console.error(error);
   }
 }
-controls.addEventListener('change',()=>{
+function cameraChanged(){
   refreshView();
   moving=true;
   clearTimeout(settle);
@@ -332,17 +334,27 @@ controls.addEventListener('change',()=>{
     moving=false;
     refreshView();
   },160);
+}
+controls.addEventListener('change',cameraChanged);
+const walkFrame=firstPerson({
+  camera,controls,canvas:renderer.domElement,changed:cameraChanged,resetLens:adjustLens,
+  settings:()=>({
+    cityBlocked:(x,z,germania)=>city?.blocked(x,z,germania),
+    trees:treeSwitch.getAttribute('aria-pressed')==='true',
+    germania:mode==='germania',modern:year===2026,night:lightSetting==='night'
+  })
 });
 window.addEventListener('resize',refreshView);
 // Reduce fill cost only on slow devices during navigation. Restore at rest.
 const nativeRatio=renderer.getPixelRatio();
+const adaptive=matchMedia('(pointer: coarse)');
 let slowFrames=0,lastRender=0;
 const still=matchMedia('(prefers-reduced-motion: reduce), (max-width: 700px)');
 let nearGrove=false,lastWind=0,lastActivity=0;
 const moveWithKeys=keyboardPan(controls);
 renderer.setAnimationLoop(time=>{
-  moveWithKeys(time);
-  controls.update();
+  const walking=walkFrame(time);
+  if(!walking){moveWithKeys(time);controls.update()}
   const breezeOnly=!dirty;
   if(dirty)lastActivity=time;
   // Let the GPU sleep after a short breeze when the camera settles.
@@ -356,7 +368,7 @@ renderer.setAnimationLoop(time=>{
   const interval=time-lastRender;
   lastRender=time;
   slowFrames=moving && interval>22 && interval<250?slowFrames+1:0;
-  if(slowFrames>=3 && renderer.getPixelRatio()===nativeRatio){
+  if(adaptive.matches && slowFrames>=3 && renderer.getPixelRatio()===nativeRatio){
     renderer.setPixelRatio(Math.max(.8,nativeRatio*.68));
   }else if(!moving && renderer.getPixelRatio()!==nativeRatio){
     renderer.setPixelRatio(nativeRatio);
@@ -367,7 +379,9 @@ renderer.setAnimationLoop(time=>{
   camera.far=scene.fog.far+2000;
   // Above the skyline, gain depth precision for the centimetres between
   // paving and turf in the high portrait overview.
-  camera.near=Math.max(2,distance/300,(camera.position.y-400)*.12);
+  const altitude=camera.position.y;
+  camera.near=walking ? .3 : Math.max(2,distance/300,(altitude-400)*.12,
+    Math.min(altitude*.06,distance*.025));
   camera.updateProjectionMatrix();
   if(refresh)updatePlaces(camera,mode==='germania' && year===1942,
     mode==='germania' && finishes.getAttribute('aria-pressed')==='true');

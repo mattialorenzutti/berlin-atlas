@@ -23,6 +23,7 @@ export function keyboardPan(controls) {
   document.addEventListener('visibilitychange',stop);
   document.addEventListener('focusin',stop);
   window.addEventListener('keydown',event=>{
+    if (controls.enabled===false) return;
     if (event.key === 'Shift') fast = true;
     if (!arrows.has(event.key) || event.defaultPrevented || event.metaKey ||
         event.ctrlKey || event.altKey || document.querySelector('dialog[open]') ||
