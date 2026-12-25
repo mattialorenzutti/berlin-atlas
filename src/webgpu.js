@@ -145,6 +145,10 @@ export function lighting(scene,renderer,water,mobile,precincts,reflectors=[]){
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=GPU.PCFShadowMap;
   sun.castShadow=true;
+  // The pool can trigger the shared shadow pass before the main camera.
+  // With only layer 0 Three inherits the triggering camera's mask, which
+  // would restrict sunlight blockers to the reflection subset (29).
+  sun.shadow.camera.layers.enable(29);
   sun.shadow.mapSize.setScalar(mobile?1024:2048);
   sun.shadow.normalBias=.14;
   sun.shadow.bias=-.00015;
@@ -233,7 +237,13 @@ export function lighting(scene,renderer,water,mobile,precincts,reflectors=[]){
       sky.intensity=preset.fill*.85;
       sun.color.set(preset.sun);
       sun.intensity=preset.power*.88;
-      const reach=GPU.MathUtils.clamp(camera.position.distanceTo(target)*.85,200,2200);
+      // At plaza level a 1024-wide map spanning 400 m can miss an
+      // 18 cm pole. Match desktop texel density here, retaining depth
+      // for tall blockers and easing back to city coverage outside.
+      const minimum=mobile && civic
+        ? 100+100*GPU.MathUtils.smoothstep(cameraPosition.distanceTo(water.getWorldPosition(poolCentre)),215,320)
+        : 200;
+      const reach=GPU.MathUtils.clamp(camera.position.distanceTo(target)*.85,minimum,2200);
       // The orthographic map is in world space. Small camera movements
       // can use the same map until the centre leaves its safe margin.
       sun.shadow.autoUpdate=!moving;
@@ -245,9 +255,10 @@ export function lighting(scene,renderer,water,mobile,precincts,reflectors=[]){
         lastCivic=civic;
         lastReach=reach;
         sun.target.position.copy(target);
-        sun.position.copy(target).addScaledVector(direction.value,reach*2);
+        const depth=Math.max(200,reach);
+        sun.position.copy(target).addScaledVector(direction.value,depth*2);
         const c=sun.shadow.camera;
-        Object.assign(c,{left:-reach,right:reach,bottom:-reach,top:reach,near:1,far:reach*4});
+        Object.assign(c,{left:-reach,right:reach,bottom:-reach,top:reach,near:1,far:depth*4});
         c.updateProjectionMatrix();
       }
     }else scene.fog.color.copy(original);

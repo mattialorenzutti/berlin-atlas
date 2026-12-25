@@ -119,10 +119,16 @@ test('mobile motion reuses the shadow map and the pool camera excludes unrelated
     assert.ok(mirror.layers.test(near.layers));
     assert.ok(!mirror.layers.test(remote.layers));
     const {shadow}=scene.children.find(obj=>obj.isDirectionalLight);
+    // A reflection rendered first must not exclude ordinary lamp posts
+    // from the sun pass. A default-only mask inherits the mirror layers.
+    assert.ok(shadow.camera.layers.test(remote.layers));
+    assert.ok(shadow.camera.layers.test(mirror.layers));
+    assert.equal(shadow.camera.right,100);
+    assert.equal(shadow.camera.far,800);
     updates.push(shadow.autoUpdate || shadow.needsUpdate);
     shadow.needsUpdate=false;
   }},water,true,null,[near]);
-  const frame=(x,move)=>draw(camera,new THREE.Vector3(x,0,0),'day',true,true,false,true,true,false,move);
+  const frame=(x,move)=>draw(camera,new THREE.Vector3(x,0,camera.position.z-30),'day',true,true,false,true,true,false,move);
   frame(0,true);
   frame(.15,true);
   frame(8,true);
