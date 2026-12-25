@@ -158,7 +158,7 @@ export function lighting(scene,renderer,water,mobile,precincts,reflectors=[]){
   }
   function surface(source,mesh){
     if(source.sunlit?.userData.nightKind==='parliament'){
-      if(!cache.has(source.sunlit))cache.set(source.sunlit,parliament(dark));
+      if(!cache.has(source.sunlit))cache.set(source.sunlit,parliament(dark,source.sunlit));
       return cache.get(source.sunlit);
     }
     if(mesh.name==='Foster · glazing'){

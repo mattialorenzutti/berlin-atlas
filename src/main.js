@@ -328,7 +328,7 @@ function makeBoxes(arr,parent){
 }
 
 let city,trees,photo=false,refresh=true,moving=false,settle;
-const updatePlaces=landmarks(details);
+const updatePlaces=landmarks(details,trial?null:refreshView);
 const treeSwitch=$('#trees');
 treeSwitch.onclick=()=>{
   treeSwitch.setAttribute('aria-pressed',String(treeSwitch.getAttribute('aria-pressed')!=='true'));

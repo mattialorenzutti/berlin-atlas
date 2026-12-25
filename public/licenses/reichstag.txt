@@ -1,0 +1,12 @@
+Sandstone Blocks 08 by Rob Tuytel, Poly Haven
+https://polyhaven.com/a/sandstone_blocks_08
+CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
+
+Original 1K JPEG maps, renamed for local use.
+color.jpg    sandstone_blocks_08_diff_1k.jpg
+normal.jpg   sandstone_blocks_08_nor_gl_1k.jpg
+surface.jpg  sandstone_blocks_08_arm_1k.jpg (occlusion and roughness)
+
+The material is illustrative. It is not a scan of the Reichstag.
+The Deutscher Bundestag describes sandstone from several German regions:
+https://www.bundestag.de/resource/blob/491342/100-Todestag-des-Reichstagsarchitekten-Paul-Wallot.pdf#page=2

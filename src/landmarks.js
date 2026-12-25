@@ -1,3 +1,4 @@
+import {masonryUV,loadSandstone} from './reichstag-stone.js';
 import {reichstagBody,wallotRoof} from './reichstag.js';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -29,8 +30,8 @@ function parliamentFinish(color,modernRoof){
   return modernRoof || ['#50605c','#829087','#687579','#b7bfba','#443d35'].includes(color) ? 2 : 0;
 }
 
-function parliamentMaterial(){
-  const mat=new THREE.MeshStandardMaterial();
+function parliamentMaterial(maps={}){
+  const mat=new THREE.MeshStandardMaterial(maps);
   mat.userData.nightKind='parliament';
   mat.onBeforeCompile=shader=>{
     shader.vertexShader='attribute vec4 parliamentSurface; varying vec4 finishData; varying vec3 localStone;\n'+
@@ -40,10 +41,21 @@ function parliamentMaterial(){
         localStone=position;
       `);
     shader.fragmentShader='varying vec4 finishData; varying vec3 localStone;\n'+shader.fragmentShader
+      .replace('#include <map_fragment>',`
+        #ifdef USE_MAP
+          vec3 sandstone=texture2D(map,vMapUv).rgb;
+          vec2 properties=texture2D(roughnessMap,vRoughnessMapUv).rg;
+        #endif
+      `)
       .replace('#include <color_fragment>',`
         diffuseColor.rgb=finishData.rgb;
         if(finishData.a<.5){
           vec3 p=localStone;
+          #ifdef USE_MAP
+          // Preserve Wallot's stone palette while retaining the scanned grain.
+          vec3 ratio=sandstone/vec3(.377,.289,.176);
+          diffuseColor.rgb*=clamp(.90+1.55*(ratio-1.),.48,1.25)*properties.r;
+          #else
           vec2 uv=vec2(p.x+p.z,p.y)/vec2(1.56,.735);
           uv.x+=mod(floor(uv.y),2.)*.5;
           vec2 cell=floor(uv);
@@ -52,6 +64,7 @@ function parliamentMaterial(){
           float edge=min(seam.x,seam.y);
           float blend=1.-smoothstep(.22,.66,length(fwidth(uv)));
           diffuseColor.rgb*=mix(.92,.72+.27*variation+.11*smoothstep(0.,.06,edge),blend);
+          #endif
           // Weathered parapets and sheltered stone below the projecting courses.
           float course=min(abs(p.y-25.9),abs(p.y-35.5));
           diffuseColor.rgb*=1.-.26*exp(-course*2.)-.33*smoothstep(36.6,38.2,p.y);
@@ -61,6 +74,15 @@ function parliamentMaterial(){
         }`)
       .replace('#include <roughnessmap_fragment>',`
         float roughnessFactor=finishData.a<.5 ? .82 : finishData.a<1.5 ? .16 : .44;
+        #ifdef USE_MAP
+          if(finishData.a<.5)roughnessFactor=clamp(properties.g*1.5,.44,.95);
+        #endif
+      `)
+      .replace('#include <normal_fragment_maps>',`
+        #ifdef USE_NORMALMAP
+          vec2 slope=(texture2D(normalMap,vNormalMapUv).rg-vec2(.472,.469))*3.6;
+          if(finishData.a<.5)normal=normalize(tbn*vec3(slope,1.));
+        #endif
       `)
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=finishData.a>1.5 ? .62 : 0.;');
   };
@@ -88,7 +110,12 @@ function model(build,place,angle=0){
       }
       geo.setAttribute('parliamentSurface',new THREE.BufferAttribute(surface,4));
     }
-    parts.push(geo.translate(x,y,z));
+    geo.translate(x,y,z);
+    if(build===reichstagBody){
+      const shaft=g.type==='CylinderGeometry' ? g.parameters.radiusBottom : 0;
+      masonryUV(geo,shaft);
+    }
+    parts.push(geo);
   }
   build(part);
   const mesh=new THREE.Mesh(mergeGeometries(parts),new THREE.MeshBasicMaterial({vertexColors:true}));
@@ -206,7 +233,7 @@ function tower(add){
   }
 }
 
-export function landmarks(scene){
+export function landmarks(scene,redraw){
   const reichstag=model(reichstagBody,places.reichstag,-.0292);
   const roof=model(dome,{x:0,z:0});
   const current=roof.geometry;
@@ -236,8 +263,17 @@ export function landmarks(scene){
   const meshes=[model(gate,places.gate,.087),reichstag,tvTower];
   scene.add(...meshes);
   const physical=parliamentMaterial();
+  let body=physical,requested=false;
   return (camera,historical=false,textured=false)=>{
-    roof.material.sunlit=reichstag.material.sunlit=textured ? physical : null;
+    if(textured && redraw && !requested && camera.position.distanceToSquared(reichstag.position)<240**2){
+      requested=true;
+      loadSandstone().then(maps=>{
+        body=parliamentMaterial(maps);
+        redraw();
+      }).catch(error=>console.warn('Keeping procedural Reichstag stone',error));
+    }
+    roof.material.sunlit=textured ? physical : null;
+    reichstag.material.sunlit=textured ? body : null;
     panes.visible=!historical;
     roof.geometry=historical ? historic : current;
     for(const m of meshes)m.visible=!(historical && m===tvTower) && camera.position.distanceToSquared(m.position)<12000**2;

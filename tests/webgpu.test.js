@@ -129,3 +129,12 @@ test('mobile motion reuses the shadow map and the pool camera excludes unrelated
   frame(8,false);
   assert.deepEqual(updates,[true,false,true,true]);
 });
+
+test('scanned Reichstag masonry adds a normal node while procedural finish remains available',async()=>{
+  const {parliament}=await import('../src/webgpu-reichstag.js');
+  const {uniform}=await import('three/tsl');
+  const maps={map:new THREE.Texture(),normalMap:new THREE.Texture(),roughnessMap:new THREE.Texture()};
+  const stone=parliament(uniform(0),maps);
+  assert.ok(stone.normalNode.isNode && stone.roughnessNode.isNode);
+  assert.equal(parliament(uniform(0)).normalNode,null);
+});

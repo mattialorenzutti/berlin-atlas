@@ -199,3 +199,22 @@ test('mobile landscape range keeps crossing triangles intact and restores all ou
   assert.deepEqual(planar,[...cross,...local,...remote]);
   assert.equal(landscapeVertices(xy,0,false).centreCount,9);
 });
+
+test('Reichstag masonry has consistent scale on perpendicular faces and unwrapped shafts',async()=>{
+  const {masonryUV}=await import('../src/reichstag-stone.js');
+  const wall=new THREE.BoxGeometry(3.675,3.675,3.675).toNonIndexed();
+  masonryUV(wall);
+  const {uv}=wall.attributes;
+  for(let i=0;i<uv.count;i+=3){
+    const area=(uv.getX(i+1)-uv.getX(i))*(uv.getY(i+2)-uv.getY(i))-
+      (uv.getY(i+1)-uv.getY(i))*(uv.getX(i+2)-uv.getX(i));
+    assert.ok(Math.abs(Math.abs(area)-1)<1e-5);
+  }
+  const shaft=new THREE.CylinderGeometry(.86,1,7.35,12,1,true).toNonIndexed();
+  const before=shaft.attributes.uv.clone();
+  masonryUV(shaft,1);
+  for(let j=0;j<before.count;j++){
+    assert.equal(shaft.attributes.uv.getX(j),before.getX(j)*2);
+    assert.ok(Math.abs(Math.abs(shaft.attributes.uv.getY(j))-1)<1e-5);
+  }
+});
