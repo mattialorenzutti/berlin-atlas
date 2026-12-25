@@ -17,20 +17,37 @@ async function binary(name) {
 }
 
 // Separate passes preserve bridge > water > street > park at city-scale zoom.
-export async function addLandscape(scene) {
+// Put central triangles first so nearby mobile views can skip the rest
+// with a single draw range. Test the entire bounding box, including bridges
+// whose endpoints can both lie beyond the central district.
+export function landscapeVertices(xy,y,partition){
+  const vertices=new Float32Array(xy.length/2*3);
+  let front=0,back=vertices.length;
+  for(let j=0;j<xy.length;j+=6){
+    const remote=partition && (Math.min(xy[j],xy[j+2],xy[j+4])>4000 ||
+      Math.max(xy[j],xy[j+2],xy[j+4])< -4000 ||
+      Math.min(xy[j+1],xy[j+3],xy[j+5])>4000 ||
+      Math.max(xy[j+1],xy[j+3],xy[j+5])< -4000);
+    let k=remote?(back-=9):front;
+    if(!remote)front+=9;
+    for(let i=j;i<j+6;i+=2){
+      vertices[k++]=xy[i];
+      vertices[k++]=y;
+      vertices[k++]=xy[i+1];
+    }
+  }
+  return {vertices,centreCount:front/3};
+}
+export async function addLandscape(scene,partition=false) {
   const palette = {green:0x305342, roads:0x525258, water:0x207eaa, bridges:0x85858a};
   await Promise.all(Object.entries(palette).map(async ([name,color],i)=>{
     const xy = new Int16Array(await binary(name));
-    const vertices = new Float32Array(xy.length / 2 * 3);
-    for (let j=0, k=0; j<xy.length; j+=2) {
-      vertices[k++] = xy[j];
-      vertices[k++] = -.15 + .04*i;
-      vertices[k++] = xy[j+1];
-    }
+    const {vertices,centreCount}=landscapeVertices(xy,-.15+.04*i,partition);
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position',new THREE.BufferAttribute(vertices,3));
     const material = new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide,depthWrite:false});
     const mesh = new THREE.Mesh(geometry,material);
+    if(partition)mesh.userData.centreCount=centreCount;
     mesh.renderOrder = i-5;
     scene.add(mesh);
   }));

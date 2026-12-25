@@ -1,3 +1,4 @@
+import {parliament,fosterGlass} from './webgpu-reichstag.js';
 import {granite} from './webgpu-stone.js';
 import {bakeLampLight} from './lamp-shadows.js';
 import {effects} from './webgpu-effects.js';
@@ -49,6 +50,7 @@ function reflectingWater(water,mobile,dark){
   const material=new GPU.MeshBasicNodeMaterial();
   const fresnel=clamp(dot(positionViewDirection,normalView),0,1).oneMinus().pow(4);
   material.colorNode=mix(vec3(.045,.12,.14).mul(dark.mul(-.94).add(1)),mirror.rgb.mul(vec3(.85,.945,.98)),fresnel.mul(.56).add(.36));
+  material.mirror=mirror.reflector;
   return material;
 }
 
@@ -123,7 +125,7 @@ function travertine(lit,late,daylight){
   return node;
 }
 
-export function lighting(scene,renderer,water,mobile,precincts){
+export function lighting(scene,renderer,water,mobile,precincts,reflectors=[]){
   const sky=new GPU.HemisphereLight();
   const sun=new GPU.DirectionalLight();
   const horizon=uniform(new GPU.Color()),zenith=uniform(new GPU.Color());
@@ -132,6 +134,13 @@ export function lighting(scene,renderer,water,mobile,precincts){
   const gradient=atmosphere(horizon,zenith,direction,glow,late,dark);
   const pool=reflectingWater(water,mobile,dark);
   scene.add(sky,sun,sun.target);
+  // Layer 29 mirrors only the square, as on the WebGL path. Never draw
+  // distant city tiles, traffic or the other side of Berlin in the pool.
+  const reflected=[sun,sky,precincts,...reflectors];
+  precincts?.getObjectByName('Große Halle · exterior')?.traverse(obj=>{
+    if(obj.isMesh)reflected.push(obj);
+  });
+  for(const obj of reflected)obj?.layers.enable(29);
   const original=scene.background;
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=GPU.PCFShadowMap;
@@ -148,6 +157,14 @@ export function lighting(scene,renderer,water,mobile,precincts){
     return node;
   }
   function surface(source,mesh){
+    if(source.sunlit?.userData.nightKind==='parliament'){
+      if(!cache.has(source.sunlit))cache.set(source.sunlit,parliament(dark));
+      return cache.get(source.sunlit);
+    }
+    if(mesh.name==='Foster · glazing'){
+      if(!cache.has(source))cache.set(source,fosterGlass(horizon));
+      return cache.get(source);
+    }
     if(mesh===water && cameraPosition.distanceTo(mesh.getWorldPosition(poolCentre))<220)return pool;
     if(source.isShaderMaterial && source.sunlit){
       if(!cache.has(mesh))cache.set(mesh,elevation(mesh,litNight));
@@ -189,13 +206,16 @@ export function lighting(scene,renderer,water,mobile,precincts){
     return lit;
   }
   const cameraPosition=new GPU.Vector3(),poolCentre=new GPU.Vector3();
-  let post;
+  let post,lastSetting,lastCivic;
+  const shadowCentre=new GPU.Vector3(Infinity,Infinity,Infinity);
+  let lastReach=0;
   return (camera,target,setting,occlusion=true,plaza=false,breeze=false,civic=false,rays=true,printing=false,moving=false)=>{
     cameraPosition.copy(camera.position);
     late.value=Number(setting==='late');
     dark.value=Number(setting==='night');
     litNight.value=Number(civic && setting==='night');
     const fast=mobile && moving;
+    if(civic && presets[setting])pool.mirror.getVirtualCamera(camera).layers.set(29);
     const preset=presets[setting];
     sun.visible=sky.visible=!!preset;
     scene.backgroundNode=preset?gradient:null;
@@ -214,11 +234,22 @@ export function lighting(scene,renderer,water,mobile,precincts){
       sun.color.set(preset.sun);
       sun.intensity=preset.power*.88;
       const reach=GPU.MathUtils.clamp(camera.position.distanceTo(target)*.85,200,2200);
-      sun.target.position.copy(target);
-      sun.position.copy(target).addScaledVector(direction.value,reach*2);
-      const c=sun.shadow.camera;
-      Object.assign(c,{left:-reach,right:reach,bottom:-reach,top:reach,near:1,far:reach*4});
-      c.updateProjectionMatrix();
+      // The orthographic map is in world space. Small camera movements
+      // can use the same map until the centre leaves its safe margin.
+      sun.shadow.autoUpdate=!fast;
+      if(!fast || lastSetting!==setting || lastCivic!==civic ||
+         shadowCentre.distanceToSquared(target)>36 || Math.abs(lastReach-reach)>5){
+        sun.shadow.needsUpdate=true;
+        shadowCentre.copy(target);
+        lastSetting=setting;
+        lastCivic=civic;
+        lastReach=reach;
+        sun.target.position.copy(target);
+        sun.position.copy(target).addScaledVector(direction.value,reach*2);
+        const c=sun.shadow.camera;
+        Object.assign(c,{left:-reach,right:reach,bottom:-reach,top:reach,near:1,far:reach*4});
+        c.updateProjectionMatrix();
+      }
     }else scene.fog.color.copy(original);
     const saved=[];
     try{
@@ -237,7 +268,7 @@ export function lighting(scene,renderer,water,mobile,precincts){
           obj.material.depthWrite && !obj.material.transparent;
         obj.receiveShadow=!!preset;
       });
-      if(renderer.isWebGPURenderer && preset && (!fast || printing)){
+      if(renderer.isWebGPURenderer && preset){
         post??=effects(renderer,scene,camera,sun,mobile);
         post(setting,occlusion,rays,printing,camera.position.distanceTo(target),fast);
       }else renderer.render(scene,camera);

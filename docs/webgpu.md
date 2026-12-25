@@ -39,3 +39,16 @@ shadow maps, reflection budgets and post-processing methods.
 Keep WebGL as default. Compare the same effects and resolution before
 drawing conclusions about GPU performance. Verify on physical Safari and
 Chrome devices before changing the default.
+
+## Mobile and landmark regression checks
+
+- Check `?engine=webgpu&view=reichstag-1942` and
+  `?engine=webgpu&view=reichstag` for masonry courses, dark glazing,
+  metalwork and the two roof geometries. The merged surface attribute
+  contains a material ID in its fourth component.
+- FXAA runs after output conversion in both lit pipelines. Mobile motion
+  reduces the scene resolution, reuses the local sun map for short moves
+  and keeps the reflected foreground on layer 29. Verify that the colonnade
+  remains reflected when walking along the pool.
+- Touch devices use a shorter street-level fog and clip distance. Check
+  the return to the city overview, including outer roads and parks.

@@ -188,3 +188,14 @@ test('2026 paving stops at the lawns, crossing and fountain with both finishes',
     assert.ok(paved(0,210));
   }
 });
+
+test('mobile landscape range keeps crossing triangles intact and restores all outer triangles',async()=>{
+  const {landscapeVertices}=await import('../src/geography.js');
+  const remote=[4200,0,4200,2,4210,2],cross=[-4100,0,4200,2,4210,2],local=[1,2,3,4,5,6];
+  const xy=new Int16Array([...remote,...cross,...local]);
+  const {vertices,centreCount}=landscapeVertices(xy,0,true);
+  assert.equal(centreCount,6);
+  const planar=Array.from(vertices).filter((_,i)=>i%3!==1);
+  assert.deepEqual(planar,[...cross,...local,...remote]);
+  assert.equal(landscapeVertices(xy,0,false).centreCount,9);
+});

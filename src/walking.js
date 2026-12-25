@@ -21,7 +21,7 @@ function axis(label,x,z,heading,pitch){
 }
 export function starts(germania,modern){
   const gate={label:'Brandenburger Tor',x:places.gate.x+44,z:places.gate.z-4,yaw:-pi/2+.09,pitch:.17};
-  const reich={label:'Reichstag',x:places.reichstag.x-110,z:places.reichstag.z,yaw:pi/2,pitch:.21};
+  const reich={label:'Reichstag',view:'reichstag',x:places.reichstag.x-110,z:places.reichstag.z,yaw:pi/2,pitch:.21};
   if(!germania)return [gate,reich];
   return [
     axis('Großer Platz',-12,345,.035,.28),

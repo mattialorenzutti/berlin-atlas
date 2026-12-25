@@ -83,3 +83,49 @@ test('WebGPU gives the modern portico its own lighting and leaves the model inta
   assert.equal(glass.material,original);
   assert.equal(original.sunlit.emissiveNode,undefined);
 });
+
+test('Reichstag uses the merged surface palette on both roofs and glass only on the modern dome',async()=>{
+  const {landmarks,places}=await import('../src/landmarks.js');
+  const scene=new THREE.Scene();
+  scene.fog=new THREE.Fog(0,100,2000);
+  const update=landmarks(scene);
+  const hall=scene.children.find(m=>m.position.x===places.reichstag.x);
+  const [roof,glass]=hall.children;
+  const camera=new THREE.PerspectiveCamera();
+  camera.position.copy(hall.position);
+  const draw=lighting(scene,{shadowMap:{},render(){
+    for(const part of [hall,roof]){
+      assert.equal(part.geometry.attributes.parliamentSurface.itemSize,4);
+      assert.ok(part.material.colorNode && part.material.roughnessNode && part.material.metalnessNode);
+    }
+    if(glass.visible)assert.ok(glass.material.opacityNode);
+  }},reflectingPool(),true);
+  for(const historical of [true,false]){
+    update(camera,historical,true);
+    assert.equal(glass.visible,!historical);
+    draw(camera,hall.position,'late');
+  }
+});
+
+test('mobile motion reuses the shadow map and the pool camera excludes unrelated city meshes',()=>{
+  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera();
+  scene.fog=new THREE.Fog(0,100,2000);
+  const water=reflectingPool(),near=new THREE.Mesh(),remote=new THREE.Mesh();
+  scene.add(water,near,remote);
+  camera.position.copy(water.position);
+  const updates=[];
+  const draw=lighting(scene,{shadowMap:{},render(){
+    const mirror=water.material.mirror.getVirtualCamera(camera);
+    assert.ok(mirror.layers.test(near.layers));
+    assert.ok(!mirror.layers.test(remote.layers));
+    const {shadow}=scene.children.find(obj=>obj.isDirectionalLight);
+    updates.push(shadow.autoUpdate || shadow.needsUpdate);
+    shadow.needsUpdate=false;
+  }},water,true,null,[near]);
+  const frame=(x,move)=>draw(camera,new THREE.Vector3(x,0,0),'day',true,true,false,true,true,false,move);
+  frame(0,true);
+  frame(.15,true);
+  frame(8,true);
+  frame(8,false);
+  assert.deepEqual(updates,[true,false,true,true]);
+});

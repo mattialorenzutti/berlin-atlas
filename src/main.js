@@ -95,7 +95,7 @@ function addPart(geometry,x,y,z,angle=AXIS_ANGLE){
   const m=new THREE.Mesh(geometry,plannedMat);m.position.set(x,y,z);m.rotation.y=angle;project.add(m);const e=new THREE.LineSegments(new THREE.EdgesGeometry(geometry,25),edgeMat);e.position.copy(m.position);e.rotation.copy(m.rotation);project.add(e);return m;}
 function box(x,y,z,w,h,d){return addPart(new THREE.BoxGeometry(w,h,d),x,y,z)}
 const precincts=buildPrecincts(project,plannedMat);
-const compact=matchMedia('(max-width: 700px)').matches;
+const compact=matchMedia('(max-width: 700px), (pointer: coarse)').matches;
 const southPark=southApproach(precincts);
 const civic=civicSquare(compact);
 const historic=historicSquare();
@@ -145,7 +145,7 @@ cityApron.position.set(middle.x,-.18,middle.z);
 cityApron.renderOrder=-5.9;
 cityApron.userData.noSunCast=true;
 land.add(cityApron);
-const renderLight=gpu ? gpu.lighting(scene,renderer,civic.water,compact || matchMedia('(pointer: coarse)').matches,precincts) :
+const renderLight=gpu ? gpu.lighting(scene,renderer,civic.water,compact,precincts,civic.reflectors) :
   trial ? renderer.draw.bind(null,scene) : lighting(scene,renderer,[project,base,affected,details,land,ground],compact,precincts,civic);
 let lightSetting='day',occlusion=true;
 const aoButton=$('#ao');
@@ -482,7 +482,7 @@ async function load(){
   startupProgress(10,'Loading city data');
   setMode(mode);
   addTrees(details,()=>{dirty=true},warn,southPark.setRows,!!trial).then(update=>{trees=update;refreshView()}).catch(warn);
-  addLandscape(land).then(refreshView).catch(warn);
+  addLandscape(land,touch.matches).then(refreshView).catch(warn);
   try{
     city=await loadCity({progress:startupProgress,
       scene,base,affected,material:conflictMat,makeBoxes,warn,
@@ -648,6 +648,18 @@ renderer.setAnimationLoop(time=>{
   scene.fog.near=(aerialPerspective?390:7000)+distance;
   scene.fog.far=(aerialPerspective?7800:17000)+distance*1.65;
   camera.far=19000+distance*1.65;
+  // At street level the skyline fades before the far clip. Bound the city
+  // pass even when switching from portrait to landscape mid-walk.
+  if(touch.matches && !trial && aerialPerspective){
+    const fade=THREE.MathUtils.smoothstep(distance,140,1800);
+    camera.far=THREE.MathUtils.lerp(1450+distance*2,camera.far,fade);
+    scene.fog.far=Math.min(scene.fog.far,camera.far-50);
+  }
+  const centreOnly=Math.hypot(camera.position.x,camera.position.z)+camera.far<4000;
+  for(const part of land.children){
+    if(part.userData.centreCount!==undefined)
+      part.geometry.setDrawRange(0,centreOnly?part.userData.centreCount:Infinity);
+  }
   // Above the skyline, gain depth precision for the centimetres between
   // paving and turf in the high portrait overview.
   const altitude=camera.position.y;
@@ -696,7 +708,11 @@ preparePaving();
 if(!trial)preparePortico();
 const query=new URLSearchParams(location.search);
 const preview=(trial?['paving']:['portico','steps','paving']).find(key=>query.has(key));
-if(!trial && query.has('history')){
+if(['reichstag','reichstag-1942'].includes(query.get('view'))){
+  if(query.get('view')==='reichstag')$('[data-year="2026"]').click();
+  $('[data-light=late]').click();
+  walk.preview('reichstag');
+}else if(!trial && query.has('history')){
   const look=query.get('history');
   if(look==='print')printLook.click();
   if(look==='late' || look==='print')$('[data-light=late]').click();
