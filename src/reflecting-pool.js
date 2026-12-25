@@ -46,7 +46,10 @@ const fragmentShader=`
     float b=sin(31.*z-3.6*x+sin(6.*z+x));
     float c=sin(8.*z+1.7*x+sin(3.*x));
     vec2 slope=vec2(.3*a+.24*c,a+.52*b+.45*c)*calm;
-    st+=.0021*slope;
+    // Lower-frequency ripples remain visible past the short-wave cutoff.
+    float swell=sin(3.8*z+.9*x+sin(1.7*x-2.2*z));
+    slope+=vec2(.16*sin(x-1.5*z),.35*swell)*(1.-smoothstep(.12,.8,footprint));
+    st+=.00185*slope;
     vec3 reflected=texture2D(reflection,st).rgb;
     float grazing=1.-clamp(normalize(sight).y,0.,1.);
     float fresnel=.085+.9*pow(grazing,3.2);
@@ -69,7 +72,11 @@ export function poolPass(renderer,scene,mesh,objects,compact){
   const mirror=new THREE.PerspectiveCamera();
   mirror.layers.set(29);
   for(const object of objects)object.layers.enable(29);
-  const target=new THREE.WebGLRenderTarget(1,1);
+  // Preserve fine mouldings and low-light gradients in the reflected hall.
+  const target=new THREE.WebGLRenderTarget(1,1,{
+    colorSpace:THREE.SRGBColorSpace,resolveDepthBuffer:false,
+    samples:Math.min(renderer.capabilities?.maxSamples??0,compact?2:4)
+  });
   const size=new THREE.Vector2(1,1),matrix=new THREE.Matrix4(),frustum=new THREE.Frustum();
   const centre=new THREE.Vector3();
   const box=new THREE.Box3();
@@ -111,19 +118,24 @@ export function poolPass(renderer,scene,mesh,objects,compact){
     renderer.getDrawingBufferSize(size);
     // Asynchronous stone maps and the materials toggle also change the reflected scene.
     const key=[setting,size.x,size.y,...camera.matrixWorld.elements,...camera.projectionMatrix.elements,
-      ...objects.map(obj=>obj.visible?obj.material?.id:-1)].join('/');
+      ...objects.map(obj=>obj.visible?obj.material?.id+":"+obj.geometry?.id:-1)].join('/');
     if(key===last)return false;
-    const ratio=Math.min(.5,(compact?512:960)/Math.max(size.x,size.y));
+    const ratio=Math.min(1,(compact?1600:2560)/Math.max(size.x,size.y));
     target.setSize(Math.max(1,Math.round(size.x*ratio)),Math.max(1,Math.round(size.y*ratio)));
     mirroredView(camera,mirror);
     const previous=renderer.getRenderTarget(),shadows=renderer.shadowMap.enabled;
+    // A cached material can still sample the previous main-camera cascade
+    // when shadow updates are disabled. Keep the mirror independent of it.
+    const receivers=objects.filter(obj=>obj.receiveShadow);
     try{
       beforeRender();
+      for(const obj of receivers)obj.receiveShadow=false;
       renderer.shadowMap.enabled=false;
       renderer.setRenderTarget(target);
       renderer.render(scene,mirror);
       last=key;
     }finally{
+      for(const obj of receivers)obj.receiveShadow=true;
       renderer.setRenderTarget(previous);
       renderer.shadowMap.enabled=shadows;
     }

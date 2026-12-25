@@ -39,17 +39,22 @@ test('mirror projection matches the horizontal plane at oblique and vertical ang
 test('only visible close water renders, reusing a static view and restoring the target',()=>{
   const scene=new THREE.Scene(),water=reflectingPool(),plain=water.material;
   const hall=new THREE.Mesh();
+  hall.receiveShadow=true;
   scene.add(water,hall);
   const camera=new THREE.PerspectiveCamera(65,1.6,.3,2000);
   camera.position.set(0,2,266);
   const original={},preset={horizon:0xddddff};
   let output=original,count=0;
-  const renderer={shadowMap:{enabled:true},getDrawingBufferSize:v=>v.set(2400,1500),
+  const renderer={capabilities:{maxSamples:4},shadowMap:{enabled:true},getDrawingBufferSize:v=>v.set(2400,1500),
     getRenderTarget:()=>output,setRenderTarget:target=>{output=target},
     render(world,mirror){
       assert.equal(world,scene);
-      assert.equal(output.width,960);
+      assert.equal(output.width,2400);
+      assert.equal(output.height,1500);
+      assert.equal(output.samples,4);
+      assert.equal(output.texture.colorSpace,THREE.SRGBColorSpace);
       assert.equal(renderer.shadowMap.enabled,false);
+      assert.equal(hall.receiveShadow,false);
       assert.ok(mirror.layers.test(hall.layers));
       assert.ok(!mirror.layers.test(water.layers));
       count++;
@@ -59,6 +64,7 @@ test('only visible close water renders, reusing a static view and restoring the 
   pass.setActive(true);
   assert.ok(render());
   assert.equal(output,original);
+  assert.equal(hall.receiveShadow,true);
   assert.equal(renderer.shadowMap.enabled,true);
   assert.ok(!render());
   assert.ok(render('late'));

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {lighting} from '../src/lighting.js';
+import {lighting,renderRatio} from '../src/lighting.js';
 import {pointOnAxis} from '../src/alignment.js';
 
 test('local lighting caches static shadows and restores the original view',()=>{
@@ -224,7 +224,7 @@ test('zoom keeps the sun fixed with two cascades and a smaller mobile atlas',()=
     const draw=lighting(scene,{shadowMap:{},render(){}},[],compact);
     const sun=scene.children.find(o=>o.isSunLight);
     assert.equal(sun.shadow.getViewportCount(),2);
-    assert.equal(sun.shadow.mapSize.x,compact ? 768 : 1536);
+    assert.equal(sun.shadow.mapSize.x,compact ? 1536 : 3072);
     for(const preset of ['day','late','night']){
       let direction;
       for(const distance of [30,95,235,480,900,1250,1600,2400]){
@@ -241,4 +241,19 @@ test('zoom keeps the sun fixed with two cascades and a smaller mobile atlas',()=
       }
     }
   }
+});
+
+test('supersampling respects the drawing budget and texture limit',()=>{
+  assert.equal(renderRatio(1920,1080,1,false,8192),1.5);
+  assert.equal(renderRatio(1920,1080,2,false,8192),2);
+  assert.equal(renderRatio(3840,2160,2,false,8192),1);
+  assert.equal(renderRatio(390,844,3,true,4096),3);
+  assert.ok(renderRatio(1200,1200,3,true,4096)**2*1200*1200<=3600001);
+  assert.equal(renderRatio(4096,240,2,false,4096),1);
+});
+
+test('the two shadow tiles fit even if the GPU restricts texture width',()=>{
+  const scene=new THREE.Scene();
+  lighting(scene,{shadowMap:{},capabilities:{maxTextureSize:4096}},[],false);
+  assert.equal(scene.children.find(o=>o.isSunLight).shadow.mapSize.x,2048);
 });

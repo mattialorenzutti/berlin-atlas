@@ -1,3 +1,4 @@
+import {lanternFinial} from './historical-view.js';
 import {firstPerson} from './first-person.js';
 import {pavingTest} from './paving-test.js';
 import {loadPortico} from './portico.js';
@@ -5,7 +6,7 @@ import {loadPaving} from './plaza-paving.js';
 import {historicSquare} from './historic-square.js';
 import {civicSquare} from './civic-square.js';
 import {setupMapControls} from './map-controls.js';
-import {lighting} from './lighting.js';
+import {lighting,renderRatio} from './lighting.js';
 import {surface} from './street.js';
 import {palaceFront} from './square.js';
 import {buildNorth} from './north.js';
@@ -25,7 +26,8 @@ const $=s=>document.querySelector(s), viewport=$('#viewport');
 setupMapControls();
 const scene=new THREE.Scene();scene.background=new THREE.Color('#121214');scene.fog=new THREE.Fog('#121214',18000,200000);
 const camera=new THREE.PerspectiveCamera(45,1,5,220000);
-const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));viewport.appendChild(renderer.domElement);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+viewport.appendChild(renderer.domElement);
 let dirty=true;
 const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.dampingFactor=.12;controls.maxPolarAngle=Math.PI/2-.015;controls.minDistance=40;controls.maxDistance=155000;controls.zoomToCursor=true;
 const base=new THREE.Group(), affected=new THREE.Group(), project=new THREE.Group();scene.add(base,affected,project);
@@ -62,6 +64,14 @@ function traceRiver(enabled){
 traceRiver(false);
 $('#river').onclick=()=>{traceRiver(!north.trace.visible);refreshView()};
 const updateFacades=addGermaniaFacades(project,plannedMat);
+{
+  // Window and arcade batches are separate from the masonry reflected
+  // by the pool. Only include the ranges lining the square.
+  const poolCentre=civic.water.position;
+  for(const mesh of updateFacades.group.children){
+    if(mesh.userData.bays && mesh.boundingSphere.distanceToPoint(poolCentre)<320)civic.reflectors.push(mesh);
+  }
+}
 // 170 x 117 x 119 m Triumphal Arch with indicative central opening, no iconography.
 // An opening that is flush with the ground is modeled as a single concave outline.
 const archShape=new THREE.Shape();archShape.moveTo(-85,0);archShape.lineTo(-27,0);archShape.lineTo(-27,60);archShape.absarc(0,60,27,Math.PI,0,true);archShape.lineTo(27,0);archShape.lineTo(85,0);archShape.lineTo(85,117);archShape.lineTo(-85,117);archShape.closePath();const ag=new THREE.ExtrudeGeometry(archShape,{depth:119,bevelEnabled:false,curveSegments:18});ag.translate(0,0,-59.5);addPart(ag,ARCH.x,0,ARCH.z);
@@ -88,6 +98,7 @@ for(const button of document.querySelectorAll('[data-light]')){
   button.onclick=()=>{
     paving.cancel();
     lightSetting=button.dataset.light;
+    printLook.disabled=lightSetting==='flat';
     $('#pavingSun').setAttribute('aria-pressed',String(lightSetting==='late'));
     $('#walkLight').setAttribute('aria-pressed',String(lightSetting==='night'));
     aoButton.setAttribute('aria-pressed',String(occlusion && lightSetting!=='flat'));
@@ -106,6 +117,16 @@ const asphalt=surface('asphalt');
 asphalt.repeat.set(.5,.5);
 const roadFinish=new THREE.MeshBasicMaterial({map:asphalt,color:'#85837e'});
 let year=1942;
+const finial=lanternFinial();
+project.add(finial);
+const printLook=$('#printLook');
+$('#historyNote').onclick=()=>$('#historyDialog').showModal();
+$('#showFinial').onchange=()=>updateWalk();
+printLook.onclick=()=>{
+  paving.cancel();
+  printLook.setAttribute('aria-pressed',String(printLook.getAttribute('aria-pressed')!=='true'));
+  dirty=true;
+};
 const finishes=$('#finishes');
 function updateWalk(){
   const active=mode==='germania';
@@ -114,6 +135,8 @@ function updateWalk(){
   civic.group.visible=active && year===2026;
   const textured=active && finishes.getAttribute('aria-pressed')==='true';
   historic.group.visible=active && year===1942;
+  $('#history').hidden=!historic.group.visible;
+  finial.visible=historic.group.visible && $('#showFinial').checked;
   historic.setMaterials(textured);
   civic.setMaterials(textured);
   precincts.setHall(active ? year : 1942,textured);
@@ -182,7 +205,18 @@ function focus(){view([-1560,0,1500],[2700,5700,7600])}function overview(){
 }
 function top(){const t=controls.target.clone();const d=controls.getDistance();view([t.x,0,t.z],[t.x,Math.max(800,d),t.z+.01])}
 $('#focus').onclick=focus;$('#overview').onclick=overview;$('#reset').onclick=reset;$('#top').onclick=top;reset();
-function resize(){dirty=true;const w=viewport.clientWidth,h=viewport.clientHeight;if(!w||!h)return;camera.aspect=w/h;adjustLens();camera.updateProjectionMatrix();renderer.setSize(w,h,false)}new ResizeObserver(resize).observe(viewport);resize();
+const touch=matchMedia('(pointer: coarse)');
+function resize(){
+  dirty=true;
+  const w=viewport.clientWidth,h=viewport.clientHeight;
+  if(!w||!h)return;
+  camera.aspect=w/h;
+  adjustLens();
+  camera.updateProjectionMatrix();
+  renderer.setDrawingBufferSize(w,h,renderRatio(w,h,devicePixelRatio,touch.matches,renderer.capabilities.maxTextureSize));
+}
+new ResizeObserver(resize).observe(viewport);
+resize();
 const instance=new THREE.Object3D();
 function makeBoxes(arr,parent){
   if(!arr.length) return null;
@@ -208,10 +242,17 @@ treeSwitch.onclick=()=>{
 };
 $('#places').onchange=event=>{
   const test=event.target.value;
-  if(['paving','steps','portico','pool'].includes(test)){
+  if(['paving','steps','portico','pool','atmosphere'].includes(test)){
     event.target.value='';
     if(mode!=='germania')setMode('germania');
-    if(test==='pool')$('[data-year="2026"]').click();
+    if(test==='pool' || test==='atmosphere')$('[data-year="2026"]').click();
+    walk.preview(test);
+    return;
+  }
+  if(test==='historicView'){
+    event.target.value='';
+    if(mode!=='germania')setMode('germania');
+    $('[data-year="1942"]').click();
     walk.preview(test);
     return;
   }
@@ -236,6 +277,8 @@ $('#places').onchange=event=>{
     spreeWest:{x:river.at(-2)[0],z:river.at(-2)[1],eye:[-148,39,-68],y:6,aspect:1.35},
     historicPlan:{...pointOnAxis(281,-16),eye:[-6,405,98],y:0,aspect:1.54},
     historicReich:{...places.reichstag,eye:[-174,40,56],y:29,aspect:.88},
+
+    historicLantern:{...pointOnAxis(0,0),eye:[-38,309,95],y:284,aspect:1.1},
     historicEntry:{...pointOnAxis(177,0),eye:[-118,9,203],y:32,aspect:0},
     civicEvening:{...pointOnAxis(88),eye:[-17,37,418],y:111,aspect:1.05},
     civicReichWest:{...places.reichstag,eye:[-210,21,-6.13],y:17.8,aspect:0},
@@ -342,6 +385,9 @@ async function load(){
 }
 function cameraChanged(){
   paving.cancel();
+  markMoving();
+}
+function markMoving(){
   refreshView();
   moving=true;
   clearTimeout(settle);
@@ -351,7 +397,7 @@ function cameraChanged(){
   },160);
 }
 controls.addEventListener('change',cameraChanged);
-const paving=pavingTest(()=>{dirty=true});
+const paving=pavingTest(()=>{dirty=true},()=>renderer.getContext());
 let applyPaving,loadingPaving=false,applyPortico,loadingPortico=false;
 let currentTest;
 function testStatus(){
@@ -394,10 +440,14 @@ let beforeTest;
 const walk=firstPerson({
   camera,controls,canvas:renderer.domElement,changed:cameraChanged,resetLens:adjustLens,
   onTest(test){
+    const enteringAtmosphere=test==='atmosphere' && currentTest!==test;
     currentTest=test;
     if(test){
       beforeTest??={light:lightSetting,plain:finishes.getAttribute('aria-pressed')!=='true'};
-      if(lightSetting==='flat')$('[data-light=day]').click();
+      if(enteringAtmosphere){
+        const light=query.get('atmosphere');
+        $('[data-light='+(['day','night'].includes(light)?light:'late')+']').click();
+      }else if(lightSetting==='flat')$('[data-light=day]').click();
       if(finishes.getAttribute('aria-pressed')!=='true')finishes.click();
     }else if(beforeTest){
       if(beforeTest.plain)finishes.click();
@@ -418,16 +468,13 @@ const walk=firstPerson({
   })
 });
 window.addEventListener('resize',refreshView);
-// Reduce fill cost only on slow devices during navigation. Restore at rest.
-const nativeRatio=renderer.getPixelRatio();
-const adaptive=matchMedia('(pointer: coarse)');
-let slowFrames=0,lastRender=0;
 const still=matchMedia('(prefers-reduced-motion: reduce), (max-width: 700px)');
 let nearGrove=false,lastWind=0,lastActivity=0;
 const moveWithKeys=keyboardPan(controls);
 renderer.setAnimationLoop(time=>{
   const walking=walk.frame(time);
-  paving.frame(time);
+  const progress=paving.frame(time);
+  if(walk.replay(progress))markMoving();
   if(!walking){moveWithKeys(time);controls.update()}
   const breezeOnly=!dirty;
   if(dirty)lastActivity=time;
@@ -439,18 +486,11 @@ renderer.setAnimationLoop(time=>{
   }
   if(!dirty)return;
   dirty=false;
-  const interval=time-lastRender;
-  lastRender=time;
-  slowFrames=moving && interval>22 && interval<250?slowFrames+1:0;
-  if(adaptive.matches && slowFrames>=3 && renderer.getPixelRatio()===nativeRatio){
-    renderer.setPixelRatio(Math.max(.8,nativeRatio*.68));
-  }else if(!moving && renderer.getPixelRatio()!==nativeRatio){
-    renderer.setPixelRatio(nativeRatio);
-  }
   const distance=controls.getDistance();
-  scene.fog.near=7000+distance;
-  scene.fog.far=17000+distance*1.65;
-  camera.far=scene.fog.far+2000;
+  const aerialPerspective=mode==='germania' && lightSetting!=='flat';
+  scene.fog.near=(aerialPerspective?390:7000)+distance;
+  scene.fog.far=(aerialPerspective?7800:17000)+distance*1.65;
+  camera.far=19000+distance*1.65;
   // Above the skyline, gain depth precision for the centimetres between
   // paving and turf in the high portrait overview.
   const altitude=camera.position.y;
@@ -474,14 +514,25 @@ renderer.setAnimationLoop(time=>{
   nearGrove=project.visible && civic.updateTrees(camera);
   applyPaving?.(paving.mode,camera.position.y);
   applyPortico?.(paving.porticoMode,lightSetting);
-  renderLight(camera,controls.target,lightSetting,occlusion,mode==='germania',breezeOnly,civic.group.visible);
+  renderLight(camera,controls.target,lightSetting,occlusion,mode==='germania',breezeOnly,civic.group.visible,paving.rays,
+    historic.group.visible && printLook.getAttribute('aria-pressed')==='true');
+  paving.afterFrame();
 });
 load();
 preparePaving();
 preparePortico();
 const query=new URLSearchParams(location.search);
 const preview=['portico','steps','paving'].find(key=>query.has(key));
-if(query.has('pool')){
+if(query.has('history')){
+  const look=query.get('history');
+  if(look==='print')printLook.click();
+  if(look==='late' || look==='print')$('[data-light=late]').click();
+  $('#places').value=look==='lantern'?'historicLantern':'historicView';
+  $('#places').dispatchEvent(new Event('change'));
+}else if(query.has('atmosphere')){
+  $('[data-year="2026"]').click();
+  walk.preview(query.has('shafts')?'shafts':'atmosphere');
+}else if(query.has('pool')){
   $('[data-year="2026"]').click();
   const light=query.get('pool');
   if(['day','late','night'].includes(light))$('[data-light='+light+']').click();

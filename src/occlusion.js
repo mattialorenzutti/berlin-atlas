@@ -18,7 +18,7 @@ float atlasVisibility(vec3 viewPos, vec3 faceNormal){
   // footprint for whole buildings, and avoid resampling the same pixels.
   float reach=clamp(7.*pixelM,5.,22.);
   float radius=clamp(.9*reach/pixelM,3.,85.);
-  int taps=radius<10. ? 12 : 32;
+  int taps=radius<10. ? 16 : 48;
   float blocked=0.,contact=0.;
   // A spiral concentrates samples near the joint without a temporal jitter.
   vec2 ray=vec2(.879,.477);

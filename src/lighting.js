@@ -1,3 +1,4 @@
+import {atmosphericSky,lightPass} from './atmosphere.js';
 import {poolPass} from './reflecting-pool.js';
 import {SunLight} from 'three/addons/lights/SunLight.js';
 import {bakeLampLight,lampBounds} from './lamp-shadows.js';
@@ -6,10 +7,17 @@ import {skyProbe,plazaWeight} from './plaza-light.js';
 import {ambientOcclusion} from './occlusion.js';
 import * as THREE from 'three';
 
+// Supersample standard-density screens. Bound the total MSAA, depth and
+// post-processing allocation on high-density panels and ultrawide displays.
+export function renderRatio(width,height,dpr,touch,limit){
+  const pixels=touch?3600000:3840*2160;
+  return Math.min(Math.max(1.5,dpr),Math.sqrt(pixels/(width*height)),limit/Math.max(width,height));
+}
+
 // Art-directed light, not a sun-position or insolation study.
 const presets={night,
-  day:{dir:[.68,1,.6],sun:0xfff3db,power:3.15,sky:0xd8e8ff,ground:0xd6bcaa,fill:1.74,horizon:0xe0e8ed,zenith:0x669ed0},
-  late:{dir:[-1,.43,.48],sun:0xffbd80,power:3.65,sky:0xadc5ff,ground:0xd5ac9e,fill:1.43,horizon:0xffd7aa,zenith:0x778dc5}
+  day:{dir:[.79,.91,.54],sun:0xfff1d5,power:3.45,sky:0xd8e8ff,ground:0xcdb7a4,fill:1.58,horizon:0xe0e8ed,zenith:0x669ed0},
+  late:{dir:[-1,.43,.48],sun:0xffbd80,power:3.65,sky:0xadc5ff,ground:0xd5ac9e,fill:1.29,horizon:0xffd7aa,zenith:0x778dc5}
 };
 
 export function lighting(scene,renderer,roots,compact,precincts,square){
@@ -27,6 +35,21 @@ export function lighting(scene,renderer,roots,compact,precincts,square){
       build.call(this,shader,renderer);
       applyNight(shader,nightLevel,material.userData.nightKind,pavement,lampBounds);
       shader.uniforms.plazaGrade=grade;
+      shader.uniforms.skyField=haze.material.uniforms.noiseMap;
+      shader.uniforms.sunDir=haze.material.uniforms.solar;
+      // Project a broad penumbra onto walls and paving in the same world
+      // space as the reflected view. Preserve skylight and lamp illumination.
+      shader.fragmentShader='uniform sampler2D skyField; uniform vec3 sunDir;\n'+shader.fragmentShader.replace('#include <lights_fragment_end>',`
+        #include <lights_fragment_end>
+        if(plazaGrade>0. && atlasNight<.5){
+          vec3 pos=cameraPosition-vViewPosition*mat3(viewMatrix);
+          vec2 sheet=pos.xz-sunDir.xz*pos.y/max(.2,sunDir.y);
+          float cover=textureLod(skyField,(sheet+vec2(1460.,22.))/vec2(46080.,29696.),0.).r;
+          float direct=1.-.36*plazaGrade*smoothstep(.31,.78,cover);
+          reflectedLight.directDiffuse*=direct;
+          reflectedLight.directSpecular*=direct;
+        }
+      `);
       shader.fragmentShader='uniform float plazaGrade;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
         float peak=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
         float excess=max(peak-.65,0.);
@@ -40,42 +63,18 @@ export function lighting(scene,renderer,roots,compact,precincts,square){
   const sky=new THREE.HemisphereLight();
   const original=scene.background;
   const background=new THREE.Color();
-  const haze=new THREE.Mesh(new THREE.SphereGeometry(1000,32,16),
-    new THREE.ShaderMaterial({
-      side:THREE.BackSide,depthWrite:false,
-      uniforms:{horizon:{value:background},zenith:{value:new THREE.Color()},
-        solar:{value:new THREE.Vector3()},glow:{value:new THREE.Color()},amount:{value:0}},
-      vertexShader:`
-        varying vec3 ray;
-        void main(){
-          ray=position;
-          gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-        }`,
-      fragmentShader:`
-        varying vec3 ray;
-        uniform vec3 horizon,zenith,solar,glow;
-        uniform float amount;
-        void main(){
-          vec3 v=normalize(ray);
-          float sunAngle=max(dot(v,solar),0.);
-          float altitude=mix(smoothstep(-.05,.62,v.y),1.-exp(-3.1*max(v.y,0.)),amount);
-          vec3 sky=mix(horizon,zenith,altitude);
-          float halo=.23*pow(sunAngle,9.)+.39*pow(sunAngle,175.);
-          float disc=smoothstep(.99995,.99999,sunAngle);
-          gl_FragColor=vec4(sky+amount*glow*(halo+disc),1.);
-          #include <colorspace_fragment>
-        }`
-    }));
+  const haze=new THREE.Mesh(new THREE.SphereGeometry(1000,32,16),atmosphericSky(background));
+  let post;
   haze.renderOrder=-100;
   haze.visible=false;
-  // Two blended cascades in one horizontal atlas. Keep the mobile
-  // footprint close to the old single 1024² map, including on tablets.
+  // Both cascades share one horizontal texture. Leave room for both
+  // tiles on GPUs whose texture limit is below the requested width.
   const mobile=compact || globalThis.matchMedia?.('(pointer: coarse)').matches;
-  const size=Math.min(mobile ? 768 : 1536,Math.floor((renderer.capabilities?.maxTextureSize??4096)/2));
+  const size=Math.min(mobile ? 1536 : 3072,Math.floor((renderer.capabilities?.maxTextureSize??8192)/2));
   sun.castShadow=true;
   sun.shadow.mapSize.set(size,size);
-  sun.shadow.normalBias=mobile ? .11 : .075;
-  sun.shadow.bias=mobile ? -.00012 : -.00007;
+  sun.shadow.normalBias=mobile ? .075 : .045;
+  sun.shadow.bias=mobile ? -.00007 : -.00004;
   sun.shadow.radius=1.25;
   sun.shadow.camera.near=1;
   sun.shadow.autoUpdate=false;
@@ -121,12 +120,14 @@ export function lighting(scene,renderer,roots,compact,precincts,square){
   const direction=sun.position;
   const probes=new Map();
   const hdr=renderer.extensions?.has('EXT_color_buffer_float') || renderer.extensions?.has('EXT_color_buffer_half_float');
-  function render(camera,target,setting,occlusion=false,plaza=false,breezeOnly=false,civic=false){
+  function render(camera,target,setting,occlusion=false,plaza=false,breezeOnly=false,civic=false,rays=true,print=false){
     nightLevel.value=setting==='night'?(civic?2:1):0;
     if(nightLevel.value===2 && precincts && !pavement.value)pavement.value=bakeLampLight(precincts,compact);
     const preset=presets[setting];
     reflect?.setActive(civic && preset);
     if(!preset){
+      post?.dispose();
+      post=null;
       lastKey='';
       haze.visible=sun.visible=sky.visible=renderer.shadowMap.enabled=false;
       scene.background=original;
@@ -151,14 +152,15 @@ export function lighting(scene,renderer,roots,compact,precincts,square){
     const atmosphere=haze.material.uniforms;
     atmosphere.solar.value.copy(direction);
     atmosphere.glow.value.set(preset===night?0:preset.sun);
-    atmosphere.amount.value=weight;
+    atmosphere.evening.value=Number(setting==='late');
+    atmosphere.dark.value=Number(setting==='night');
     grade.value=weight;
     sky.intensity*=.79;
     sun.intensity*=.915;
     const strength=occlusion ? 1-THREE.MathUtils.smoothstep(distance,3200,4800) : 0;
     // Stable close range, then extend coverage continuously for aerial views.
     // SunLight fits both slices to the view and snaps them to the texel grid.
-    const reach=THREE.MathUtils.clamp(distance*1.65,mobile ? 440 : 560,4800);
+    const reach=THREE.MathUtils.clamp(distance*1.65,440,4800);
     sun.shadow.camera.far=reach;
     // A cached atlas is valid only for the same camera pose and projection.
     const key=[setting,reach,...camera.position,...camera.quaternion,...camera.projectionMatrix.elements].join('/');
@@ -192,7 +194,13 @@ export function lighting(scene,renderer,roots,compact,precincts,square){
       // camera the breeze can reuse that pass and the cached shadow map.
       const captured=civic && reflect?.capture(camera,preset,setting,()=>ao.capture(renderer,scene,camera,saved,0));
       if(captured || !breezeOnly)ao.capture(renderer,scene,camera,saved,strength);
-      renderer.render(scene,camera);
+      if(renderer.isWebGLRenderer){
+        if(post?.rays!==rays){
+          post?.dispose();
+          post=lightPass(renderer,sun,mobile,rays);
+        }
+        post.render(scene,camera,setting,print);
+      }else renderer.render(scene,camera);
     }
     finally{
       for(const [obj,material,cast,receive] of saved){

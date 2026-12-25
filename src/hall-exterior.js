@@ -232,6 +232,14 @@ export function hallExterior(model,bases){
         box(stone,x+i*11,63.2,side*156,4.25,.67,3.15);
       }
     }
+    // Return the stone courses around the two massive entrance piers.
+    for(const x of [-82,82]){
+      box(walls,x,33,side*169.04,9.98,57,.08);
+      for(const sign of [-1,1])box(walls,x+sign*5.04,33,side*163, .08,57,11.98);
+      for(const y of [5.8,60.7,61.5]){
+        box(stone,x,y,side*163,10.7,.46,13.2);
+      }
+    }
     box(walls,0,73,side*157.55,314,4.8,.06);
     box(walls,side*157.55,72,0,.06,4.8,314);
     for(const x of [-140,140]){

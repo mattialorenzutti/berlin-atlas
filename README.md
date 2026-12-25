@@ -1,6 +1,6 @@
 # Berlin Atlas — v0.1 research prototype
 
-A public urban-history study of Berlin and the unbuilt Germania planning scheme as a hypothetical contemporary civilian city. The project is about spatial comparison, not political advocacy. No Nazi symbols, military objects or propaganda are included.
+A public urban-history study of Berlin and the unbuilt Germania planning scheme as a hypothetical contemporary civilian city. The project is about spatial comparison, not political advocacy. The 1942 design study includes an optional interpretation of the proposed eagle and globe on the hall lantern. The historical note explains the Nazi project and its human cost. The 2026 scenario omits the emblem.
 
 ## Run locally
 

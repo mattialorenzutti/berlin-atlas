@@ -6,7 +6,7 @@ export function firstPerson({camera,controls,canvas,settings,changed,resetLens,o
   const enter=el('walkMode'),exit=el('walkExit'),hud=el('walkHud');
   const pad=el('walkPad'),knob=el('walkKnob'),run=el('walkRun'),places=el('walkPlaces');
   const light=el('walkLight'),era=el('walkEra');
-  let saved,locations,p,blocked,germania,look,stick,previous,fast=false;
+  let saved,locations,p,blocked,germania,modern,look,stick,previous,fast=false;
   let right=0,forward=0,dirty=false;
   const held=new Set();
   function releaseStick(){
@@ -21,7 +21,7 @@ export function firstPerson({camera,controls,canvas,settings,changed,resetLens,o
   function jump(i){
     stop();
     p={...locations[i]};
-    if(p.pool)p.lensOrigin??={x:p.x,z:p.z};
+    if(p.pool || p.wideFov)p.lensOrigin??={x:p.x,z:p.z};
     onTest(p.test);
     places.value=String(i);
     dirty=true;
@@ -29,6 +29,7 @@ export function firstPerson({camera,controls,canvas,settings,changed,resetLens,o
   function configure(keep=false){
     const state=settings();
     germania=state.germania;
+    modern=state.modern;
     blocked=walkerCollision(state);
     locations=starts(germania,state.modern);
     era.hidden=!germania;
@@ -63,7 +64,7 @@ export function firstPerson({camera,controls,canvas,settings,changed,resetLens,o
   enter.onclick=enterWalk;
   function preview(test){
     enterWalk();
-    const index=locations.findIndex(location=>test==='pool'?location.pool:location.test===test);
+    const index=locations.findIndex(location=>test==='pool'?location.pool:location.test===test || location.view===test);
     if(index>=0)jump(index);
   }
   function leave(){
@@ -133,20 +134,39 @@ export function firstPerson({camera,controls,canvas,settings,changed,resetLens,o
   document.addEventListener('visibilitychange',stop);
   window.addEventListener('resize',()=>{if(saved){stop();dirty=true}});
   window.addEventListener('keydown',e=>{
-    if(!saved || e.ctrlKey || e.altKey || e.metaKey)return;
+    if(!saved || document.querySelector('dialog[open]') || e.ctrlKey || e.altKey || e.metaKey)return;
     if(e.key==='Escape')return leave();
     if(!keys.has(e.code) || e.target===places)return;
     e.preventDefault();held.add(e.code);
   });
   window.addEventListener('keyup',e=>held.delete(e.code));
   const key=(a,b)=>Number(held.has(a)||held.has(b));
+  // The trial owns only the lens pose. Never move the walker or change the
+  // pool's wide-angle lens, and restore the pose even if the run is stopped.
+  let replaying=false;
+  function aim({x,z,yaw,pitch}){
+    camera.position.set(x,floorAt(x,z,germania,modern)+eyeHeight,z);
+    camera.rotation.set(pitch,-yaw,0,'YXZ');
+    camera.getWorldDirection(controls.target).multiplyScalar(30).add(camera.position);
+  }
+  function replay(progress){
+    if(!saved || progress===undefined){
+      if(!replaying)return false;
+      replaying=false;
+      if(saved)aim(p);
+      return Boolean(saved);
+    }
+    replaying=true;
+    aim(motionPose(p,progress,blocked,germania,modern));
+    return true;
+  }
   function frame(time){
     if(!saved)return false;
     const dt=(time-(previous??time))/1000;
     previous=time;
     const dx=right+key('KeyD','ArrowRight')-key('KeyA','ArrowLeft');
     const dz=forward+key('KeyW','ArrowUp')-key('KeyS','ArrowDown');
-    if(advance(p,dx,dz,dt,fast||key('ShiftLeft','ShiftRight'),blocked,germania))dirty=true;
+    if(advance(p,dx,dz,dt,fast||key('ShiftLeft','ShiftRight'),blocked,germania,modern))dirty=true;
     if(dirty){
       const start=locations[places.value];
       if(start && Math.hypot(start.x-p.x,start.z-p.z)>2)places.value='';
@@ -156,17 +176,31 @@ export function firstPerson({camera,controls,canvas,settings,changed,resetLens,o
       if(p.lensOrigin){
         const travel=Math.hypot(p.x-p.lensOrigin.x,p.z-p.lensOrigin.z);
         const wide=Math.max(0,1-travel/7);
-        camera.fov+=(115-camera.fov)*wide*wide*(3-2*wide);
+        const lens=p.view==='historicView' && camera.aspect<1 ? 82 : p.wideFov??115;
+        camera.fov+=(lens-camera.fov)*wide*wide*(3-2*wide);
         if(!wide)delete p.lensOrigin;
       }
       camera.zoom=1;
-      camera.position.set(p.x,floorAt(p.x,p.z,germania)+eyeHeight,p.z);
-      camera.rotation.set(p.pitch,-p.yaw,0,'YXZ');
-      camera.getWorldDirection(controls.target).multiplyScalar(30).add(camera.position);
+      replaying=false;
+      aim(p);
       changed();
       dirty=false;
     }
     return true;
   }
-  return {frame,preview};
+  return {frame,preview,replay};
+}
+
+// A 3.2 m lateral pass and return, with a slow pan through the light.
+// Step from the same origin each frame so collisions and the measured
+// camera poses are independent of the frame rate.
+export function motionPose(origin,progress,blocked,germania,modern){
+  const pose={x:origin.x,z:origin.z,yaw:origin.yaw,pitch:origin.pitch};
+  if(progress<=0 || progress>=1)return pose;
+  const angle=2*Math.PI*progress;
+  const amount=.5-.5*Math.cos(angle);
+  for(let i=0;i<10;i++)advance(pose,1,0,amount*.1,false,blocked,germania,modern);
+  pose.yaw+=.24*Math.sin(angle);
+  pose.pitch=Math.min(1.43,pose.pitch+.08*amount);
+  return pose;
 }

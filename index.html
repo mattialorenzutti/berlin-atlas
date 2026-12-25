@@ -19,6 +19,10 @@
 </header>
 <main>
   <div id="viewport" tabindex="-1" aria-label="Interactive 3D city model"></div>
+  <div id="history" hidden>
+    <button id="historyNote" aria-haspopup="dialog">Unbuilt Nazi plan ⓘ</button>
+    <button id="printLook" aria-pressed="false" title="Simulate a warm photographic print">Print</button>
+  </div>
   <div class="dock">
     <select id="places" aria-label="Go to landmark">
       <option value="">Landmarks</option>
@@ -39,9 +43,12 @@
         <option value="portico">Portico test · Große Halle</option>
         <option value="steps">Steps test · Große Halle</option>
         <option value="paving">Paving test · Großer Platz</option>
+        <option value="historicView">Große Halle · 1942 perspective</option>
+        <option value="historicLantern">Lantern detail · 1939 design</option>
         <option value="historicPlan">Großer Platz · 1942</option>
         <option value="historicEntry">Hall approach · 1942</option>
         <option value="historicReich">Reichstag · 1942</option>
+        <option value="atmosphere">Atmosphere test · 2026</option>
         <option value="pool">Reflecting pool · 2026</option>
         <option value="civicEvening">Hall at night · 2026</option>
         <option value="civicReichWest">Reichstag · West façade · 2026</option>
@@ -149,6 +156,7 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 16h20M5 20h14M6 16a6 6 0 0 1 12 0M12 2v4M2 6l3 3M22 6l-3 3"/></svg>
         </button>
         <button id="measurePaving">Test FPS</button>
+        <button id="motionTest" hidden title="Replay the same camera path with rays off and on">Motion</button>
       </div>
       <output id="pavingResult"></output>
     </section>
@@ -208,5 +216,17 @@
   <small>Berlin Atlas v0.1</small>
 </dialog>
 <script type="module" src="/src/main.js"></script>
+<dialog id="historyDialog" aria-labelledby="historyTitle">
+  <form method="dialog"><button aria-label="Close">×</button></form>
+  <h2 id="historyTitle">An unbuilt Nazi plan</h2>
+  <p>This reconstruction combines proposals from several years. The 1942 view imagines the completed square. The Große Halle was never built.</p>
+  <p>The Nazi regime used monumental architecture to project power. Albert Speer’s rebuilding programme involved the forced eviction of Jewish residents and the exploitation of forced labour. The plans were bound up with deportations.</p>
+  <h3>The lantern above the dome</h3>
+  <p>In the 1939 design, an eagle stood on a globe. Its shape, size and bronze finish here are estimates. The Print setting simulates a warm photographic print of this digital model.</p>
+  <label><input id="showFinial" type="checkbox" checked> Show the proposed eagle and globe</label>
+  <h3>Sources</h3>
+  <a href="https://www.dijtokyo.org/wp-content/uploads/2016/09/DIJ-Mono_8_Krebs_Martin_OCR_Scan.pdf#page=82" target="_blank" rel="noopener">Jost Dülffer · The dome design</a>
+  <a href="https://www.berlin.de/museum/3109903-2926344-berliner-unterweltenmuseum.html" target="_blank" rel="noopener">Berliner Unterwelten · Mythos Germania</a>
+</dialog>
 </body>
 </html>

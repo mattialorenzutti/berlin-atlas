@@ -13,7 +13,7 @@ export async function loadPortico(){
   }
   const [stone,light]=maps.map(map=>map.value);
   stone.wrapS=stone.wrapT=light.wrapS=THREE.RepeatWrapping;
-  stone.anisotropy=2;
+  stone.anisotropy=16;
   stone.flipY=light.flipY=false;
   light.generateMipmaps=false;
   light.minFilter=THREE.LinearFilter;
