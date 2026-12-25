@@ -1,31 +1,25 @@
-// Only walk the open transverse path. Shorten each route before a standing
-// group, and keep adjacent walkers in their own half of a shared gap.
-export function promenadeRoute(person,people,id){
-  if(person.pose!=='walk' || Math.abs(person.z-281)>6.9 || Math.abs(Math.sin(person.angle))<.9)return;
-  let radius=4;
-  for(const other of people){
-    if(person===other || Math.abs(person.z-other.z)>.52)continue;
-    radius=Math.min(radius,(Math.abs(person.x-other.x)-.65)*.5);
-  }
-  if(radius<1.2)return;
-  return {radius,phase:id*2.713,speed:.89+.22*(id%7)/6};
-}
-
-export function walkingPose(route,seconds){
-  const {radius,speed,phase}=route;
-  const travel=2*radius/speed,turn=.84,half=travel+turn;
-  const elapsed=seconds+phase,leg=Math.floor(elapsed/half);
-  const t=elapsed-leg*half,progress=Math.min(t/travel,1);
-  const u=Math.max(0,(t-travel)/turn),ease=u*u*(3-2*u);
-  const angle=Math.PI*((leg%2)+ease);
-  const cycle=2*Math.PI*progress*Math.round(radius/.57);
-  const weight=Math.min(1,t*4,Math.max(0,travel-t)*4);
+// Advance the gait by distance covered, not by the rendering frame rate.
+// Ease to planted feet and a slight breathing motion at each stop.
+export function walkingPose(actor,time){
+  const weight=Math.min(1,actor.speed/.92);
+  const cycle=actor.phase;
+  const rest=Math.sin(time*1.85+actor.id);
+  const partner=actor.group.members.find(p=>p!==actor);
+  const look=Math.sin(time*.83+actor.id)*.1;
+  const glance=partner?Math.max(0,Math.sin(.73*time+actor.id)-.56)*.95:0;
+  const gaze=look+(partner===actor.group.members[0]?-glance:glance);
+  // A linear stance segment keeps the planted foot on the same paving
+  // stone. Round off the swing near toe-off and heel strike.
+  const stance=actor.stride*Math.asin(Math.sin(cycle))/(2*Math.PI);
+  const step=stance*.84+.16*.26*Math.sin(cycle);
   return {
-    offset:(2*progress-1)*radius*(leg%2?-1:1),
-    cosine:Math.cos(angle),sine:Math.sin(angle),
-    step:.27*Math.sin(cycle)*weight,
+    x:actor.x,z:actor.z,base:Math.abs(actor.z-281)<9.5 ? .54 : .52,
+    cosine:Math.cos(actor.angle),sine:Math.sin(actor.angle),
+    step:step*weight+.033*(1-weight),
+    gazeSin:Math.sin(gaze),gazeCos:Math.cos(gaze),
+    sway:.018*Math.cos(cycle)*weight+.009*rest*(1-weight),
     lift:Math.cos(cycle)*weight,
-    bob:.028*Math.sin(cycle)**2*weight
+    bob:.028*Math.sin(cycle)**2*weight+.004*rest*(1-weight)
   };
 }
 
@@ -50,9 +44,7 @@ export function gaitVertices(person,positions,limbs,height,stride){
 
 export function moveFigure(buffer,packed,part,person,pose){
   const {local,limbs,height}=part.gait;
-  const direction=Math.sign(person.angle);
-  const sin=pose.cosine*direction,cos=-pose.sine*direction;
-  const cx=person.x+direction*pose.offset;
+  const {sine:sin,cosine:cos}=pose;
   const a=Math.cos(person.angle),b=Math.sin(person.angle);
   const turnCos=cos*a+sin*b,turnSin=sin*a-cos*b;
   for(let i=0,j=part.offset;i<local.length;i+=3,j+=3){
@@ -60,11 +52,19 @@ export function moveFigure(buffer,packed,part,person,pose){
     const weight=leg?Math.min(1,Math.max(0,(.94-h)/.81)):0;
     const arm=Math.abs(limb)===2?Math.min(.82,Math.max(0,(1.38-h)*1.8)):0;
     const lift=Math.max(0,limb*pose.lift)*weight;
-    const u=local[i],v=local[i+2]+limb*(weight-arm*.5)*pose.step+.07*lift*(1-weight);
+    let u=local[i],v=local[i+2]+limb*(weight-arm*.5)*pose.step+.07*lift*(1-weight);
+    if(h>1.46){
+      const blend=Math.min(1,(h-1.46)*12);
+      const forward=v-.046;
+      const side=u*pose.gazeCos+forward*pose.gazeSin;
+      v+=blend*(forward*(pose.gazeCos-1)-u*pose.gazeSin);
+      u+=blend*(side-u);
+    }
+    u+=pose.sway*Math.min(1,h);
     packed[j]=Math.round(part.normals[i]*turnCos+part.normals[i+2]*turnSin);
     packed[j+2]=Math.round(part.normals[i+2]*turnCos-part.normals[i]*turnSin);
-    buffer[j]=cx+u*cos+v*sin;
-    buffer[j+1]=person.base+(h+pose.bob*(1-weight)+.095*lift)*height;
-    buffer[j+2]=person.z+v*cos-u*sin;
+    buffer[j]=pose.x+u*cos+v*sin;
+    buffer[j+1]=pose.base+(h+pose.bob*Math.min(1,h)*(1-weight)+.095*lift)*height;
+    buffer[j+2]=pose.z+v*cos-u*sin;
   }
 }

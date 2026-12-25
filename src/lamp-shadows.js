@@ -30,13 +30,13 @@ function triangle(mask,size,a,b,c){
   }
 }
 
-function casters(root){
+function casters(root,animated){
   const list=[];
   root.traverse(mesh=>{
     if(!mesh.userData.lampCaster)return;
     const g=mesh.geometry;
     if(Array.isArray(mesh.userData.lampCaster)){
-      for(const part of mesh.userData.lampCaster)list.push({...part,g,index:mesh.userData.lampIndex,matrix:mesh.matrix});
+      for(const part of mesh.userData.lampCaster)if(!animated || !part.walker)list.push({...part,g,index:mesh.userData.lampIndex,matrix:mesh.matrix});
       return;
     }
     if(!g.boundingBox)g.computeBoundingBox();
@@ -72,9 +72,9 @@ function project(mask,size,scale,light,items){
   }
 }
 
-export function bakeLampLight(root,compact,lights=sources){
+export function bakeLampLight(root,compact,lights=sources,animated=false){
   const scale=compact?4:6,w=width*scale,h=height*scale;
-  const data=new Uint8Array(w*h),items=casters(root);
+  const data=new Uint8Array(w*h),items=casters(root,animated);
   const size=32*scale,mask=new Uint8Array(size*size);
   for(const light of lights){
     mask.fill(0);

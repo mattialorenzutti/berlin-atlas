@@ -650,12 +650,13 @@ renderer.setAnimationLoop(time=>{
     dirty=true;
   }
   // Throttle ambient motion independently from the navigation loop.
-  // Let still views sleep after the initial breeze unless the pool is visible.
+  // Keep visible pedestrians moving while the viewer stands still.
   const animate=gpu && !reduceMotion.matches && !document.hidden && lightSetting!=='flat' && !currentTest;
-  const walkers=animate && civic.group.visible && lightSetting!=='night';
-  if(animate && !moving && time-lastActivity<15000){
-    const people=walkers && civic.group.userData.walkers;
-    const interval=time-lastActivity<320?32:people?(compact?64:48):nearGrove?90:180;
+  const walkers=animate && project.visible && civic.group.visible;
+  const people=walkers && civic.group.userData.walkers;
+  if(animate && !moving && (people || (walkers && civic.group.userData.flowInView) || time-lastActivity<15000)){
+    const range=civic.group.userData.closestWalker;
+    const interval=people?(range<35?15:range<75?32:85):time-lastActivity<320?32:nearGrove?90:180;
     if(time-lastWind>=interval){
       lastWind=time;
       dirty=true;
@@ -731,7 +732,7 @@ renderer.setAnimationLoop(time=>{
     }
   }
   civic.setLighting(lightSetting);
-  nearGrove=project.visible && civic.updateTrees(camera,walkers?sceneSeconds:undefined);
+  nearGrove=project.visible && civic.updateTrees(camera,walkers?sceneSeconds:undefined,lightSetting==='night');
   if(project.visible && southPark.update(camera,north.trees.visible,civic.wind.value))nearGrove=true;
   applyPaving?.(paving.mode,camera.position.y);
   applyPortico?.(paving.porticoMode,lightSetting);

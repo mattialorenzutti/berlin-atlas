@@ -224,7 +224,7 @@ export function lighting(scene,renderer,water,mobile,precincts,reflectors=[]){
     if(source.sunlit?.userData.granite){
       const materials=litNight.value?nightCache:cache;
       if(!materials.has(source.sunlit)){
-        if(litNight.value && precincts)lamps??=bakeLampLight(precincts,mobile);
+        if(litNight.value && precincts)lamps??=bakeLampLight(precincts,mobile,undefined,true);
         materials.set(source.sunlit,shaded(granite(source.sunlit,mobile,litNight.value?lamps:null)));
       }
       return materials.get(source.sunlit);
@@ -255,13 +255,19 @@ export function lighting(scene,renderer,water,mobile,precincts,reflectors=[]){
   const shadowCentre=new GPU.Vector3(Infinity,Infinity,Infinity);
   const parliamentCentre=new GPU.Vector3(places.reichstag.x,0,places.reichstag.z);
   const crowd=reflectors.find(obj=>obj?.userData.visitors);
-  let lastReach=0,lastCrowd=-1,lastShadowTime=-Infinity;
+  let lastReach=0,lastCrowd=-1,lastShadowTime=-Infinity,lastReflection=-Infinity,reflectedVersion;
   return (camera,target,setting,occlusion=true,plaza=false,breeze=false,civic=false,rays=true,printing=false,moving=false,motionScale=mobile ? .75 : 1,quality=1,time=0)=>{
     cameraPosition.copy(camera.position);
     clock.value=time;
     modern.value=Number(civic);
     pool.waveTime.value=water.userData.waveTime.value;
-    pool.reuseReflection=breeze;
+    // Refresh moving silhouettes in the water at a lower cadence than the ripples.
+    pool.reuseReflection=breeze && (time-lastReflection<.16 ||
+      crowd?.geometry.attributes.position.version===reflectedVersion);
+    if(!pool.reuseReflection){
+      reflectedVersion=crowd?.geometry.attributes.position.version;
+      lastReflection=time;
+    }
     late.value=Number(setting==='late');
     dark.value=Number(setting==='night');
     litNight.value=Number(civic && setting==='night');

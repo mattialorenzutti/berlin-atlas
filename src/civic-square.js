@@ -159,7 +159,10 @@ export function civicSquare(compact=false){
     if(i%3)visitor(x+1,z+.57,talking?-2.17:facing+.14,talking?'stand':'walk');
   }
   for(let i=0;i<26;i++){
-    visitor(37+i*2.28,298+.95*Math.cos(i*3),i%3===0?1.56:i%2?0:Math.PI,i%3===0?'walk':'stand');
+    // Customers wait beside the stalls, leaving a central passing lane.
+    const browsing=i%3!==0;
+    const offset=browsing?(i%2?1.12:-1.12):.7*Math.cos(i*3);
+    visitor(37+i*2.28,298+offset,browsing?(i%2?0:Math.PI):1.56,browsing?'stand':'walk');
     const angle=i*2.4;
     const dx=Math.sin(angle),dz=Math.cos(angle);
     const radius=1/Math.max(Math.abs(dx)/12.5,Math.abs(dz)/18.5);
@@ -222,10 +225,21 @@ export function civicSquare(compact=false){
   const borders=plantBorders(trees,lawns,groves);
   const grove=plantGrove(plants,groves);
   const local=new THREE.Vector3();
-  function updateTrees(camera,time){
+  const frustum=new THREE.Frustum(),projection=new THREE.Matrix4();
+  const crossingBounds=new THREE.Box3(new THREE.Vector3(-202,0,191),new THREE.Vector3(186,2.5,306));
+  const crowd=group.getObjectByName('Großer Platz · visitors');
+  function updateTrees(camera,time,night=false){
     if(!group.visible)return false;
     group.worldToLocal(local.copy(camera.position));
-    group.userData.walkers=updateVisitors(local,time);
+    if(time!==undefined){
+      camera.updateMatrixWorld();
+      projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(group.matrixWorld);
+      frustum.setFromProjectionMatrix(projection);
+    }
+    group.userData.walkers=updateVisitors(local,time,night,frustum);
+    group.userData.closestWalker=crowd.userData.closestWalker;
+    group.userData.flowInView=time!==undefined && crossingBounds.distanceToPoint(local)<100 &&
+      frustum.intersectsBox(crossingBounds);
     signs.update(local);
     blades.update(local);
     if(!trees.visible)return false;
@@ -240,6 +254,6 @@ export function civicSquare(compact=false){
     grove.setMaterials(enabled);
     slats.material=enabled ? timber : plain;
   }
-  const reflectors=[fixtures,slats,group.getObjectByName('Großer Platz · visitors'),...plants.children];
+  const reflectors=[fixtures,slats,crowd,...plants.children];
   return {group,trees,setLighting,updateTrees,wind:grove.wind,setMaterials,crossingMaterial:dressed,water,reflectors};
 }

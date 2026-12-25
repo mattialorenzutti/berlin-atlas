@@ -1,4 +1,5 @@
-import {promenadeRoute,walkingPose,gaitVertices,moveFigure} from './pedestrian-motion.js';
+import {plazaFlow} from './plaza-flow.js';
+import {walkingPose,gaitVertices,moveFigure} from './pedestrian-motion.js';
 import * as THREE from 'three';
 
 // Local +Z is forward. Heights are relative to the pavement, in metres.
@@ -245,10 +246,11 @@ function figure(person,id,close,route){
 // crosses a detail threshold. Shadow baking always uses the simpler silhouette.
 export function visitors(parent,people,compact){
   // Pack each figure as we go to avoid growing multi-million-element JS arrays.
+  const flow=plazaFlow(people);
   const parts=[],ranges=[],casters=[];
   let vertices=0,count=0;
   for(const [id,person] of people.entries()){
-    const bounds=new THREE.Box3(),route=promenadeRoute(person,people,id);
+    const bounds=new THREE.Box3(),route=flow.byPerson.get(person);
     function append(close){
       const {pos,colors:rgb,indices,limbs,height,stride}=figure(person,id,close,route);
       const start=count;
@@ -266,7 +268,7 @@ export function visitors(parent,people,compact){
       return range;
     }
     const far=append(false);
-    casters.push({start:far.start,end:far.end,bounds});
+    casters.push({start:far.start,end:far.end,bounds,walker:!!route});
     ranges.push({person,route,far,near:append(true),level:-1});
   }
   const geometry=new THREE.BufferGeometry();
@@ -284,7 +286,7 @@ export function visitors(parent,people,compact){
   const packed=new Int8Array(normals.array.length);
   for(let i=0;i<packed.length;i++)packed[i]=Math.round(normals.array[i]*127);
   geometry.setAttribute('normal',new THREE.BufferAttribute(packed,3,true));
-  // Preserve the original normals for the half-turn at each end.
+  // Preserve bind-pose normals for turns along the route.
   for(const item of ranges)if(item.route){
     for(const part of [item.near,item.far]){
       part.normals=packed.slice(part.offset,part.offset+part.rest.length);
@@ -292,13 +294,13 @@ export function visitors(parent,people,compact){
   }
   const all=geometry.index;
   const near=compact?23:38,far=compact?290:500;
-  // Any two detailed figures are at most two near radii apart. Bound the
-  // upload buffer by the densest neighbourhood, including all far silhouettes.
+  // A crowd can gather anywhere. Reserve room for the busiest fixed
+  // neighbourhood plus every moving figure, independent of initial poses.
   let extra=0;
   for(const {person} of ranges){
     let nearby=0;
     for(const r of ranges){
-      if((person.x-r.person.x)**2+(person.z-r.person.z)**2<=4*near*near)
+      if(r.route || (person.x-r.person.x)**2+(person.z-r.person.z)**2<=4*near*near)
         nearby+=r.near.end-r.near.start-(r.far.end-r.far.start);
     }
     extra=Math.max(extra,nearby);
@@ -317,18 +319,28 @@ export function visitors(parent,people,compact){
     attribute.addUpdateRange(part.offset,part.rest.length);
     geometry.attributes.normal.addUpdateRange(part.offset,part.rest.length);
   }
-  function update(camera,time){
+  const sphere=new THREE.Sphere(new THREE.Vector3(),1.25);
+  function update(camera,time,night=false,frustum){
+    if(time!==undefined)flow.advance(time,night,camera);
+    let closest=Infinity;
     let changed=false,animated=false,wrote=false;
     for(const item of ranges){
-      const {x,z,base}=item.person;
+      const {x,z}=time!==undefined && item.route?item.route:item.person;
+      const base=item.person.base;
       const d2=(x-camera.x)**2+(z-camera.z)**2+(base+1-camera.y)**2;
       const level=d2>far*far?0:d2<near*near?2:1;
       if(item.level!==level){item.level=level;changed=true}
       if(!item.route)continue;
       const part=level===2?item.near:item.far;
-      const active=time!==undefined && d2<(compact?65:95)**2;
-      const tick=active?Math.floor(time*(level===2?30:12)):-1;
-      if(active)animated=true;
+      sphere.center.set(x,base+1,z);
+      const visible=!frustum || frustum.intersectsSphere(sphere);
+      const active=time!==undefined && level!==0;
+      const rate=!visible?4:level===2?60:d2<65**2?24:10;
+      const tick=active?Math.floor(time*rate):-1;
+      if(active && visible){
+        closest=Math.min(closest,d2);
+        animated=true;
+      }
       if(item.tick===tick && item.part===part)continue;
       if(item.part && (item.part!==part || !active)){
         positions.set(item.part.rest,item.part.offset);
@@ -348,6 +360,7 @@ export function visitors(parent,people,compact){
       attribute.needsUpdate=true;
       geometry.attributes.normal.needsUpdate=true;
     }
+    mesh.userData.closestWalker=Math.sqrt(closest);
     if(!changed)return animated;
     let count=0;
     for(const {level,near,far} of ranges){

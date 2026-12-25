@@ -62,13 +62,14 @@ on physical devices when assessing performance.
 
 ## WebGPU field checks
 
-- Open `?view=plaza-walk` to check the transverse path. Walkers use short
-  routes with turns and two animation rates. Distant figures and people
-  near the stalls stay still. Night keeps the poses used for baked lighting.
+- Open `?view=plaza-walk` and stand still for at least 30 seconds. The
+  2026 crowd should keep moving. Watch for pairs waiting for each other,
+  visitors stopping at the water or stalls, and detours around the camera.
+  Repeat at night. Moving visitors are excluded from baked lamp shadows.
 - Compare `?pool=late`, `?pool=night` and `?history=late`. Check the
   roof patina, masonry joints, grass, lamp halos and reflection. Reduced
-  motion freezes ambient animation. Away from visible water the idle loop
-  sleeps after 15 seconds.
+  motion freezes ambient animation. After 15 seconds the idle render rate
+  depends on visible water and the distance to walkers in view.
 - Try `?view=reichstag&aa=taa` for experimental temporal reprojection.
   Compare edges and trails on poles, walkers and the dome against the
   default FXAA. The extra velocity and history buffers cost memory.
