@@ -118,6 +118,7 @@ export function berlinColumns(parent){
       }`
   }),centres.length);
   centres.forEach(([x,y,z],i)=>halos.setMatrixAt(i,new THREE.Matrix4().makeTranslation(x,y,z)));
+  halos.userData.lampHalo=true;
   halos.visible=false;
   group.add(halos);
   return setting=>{

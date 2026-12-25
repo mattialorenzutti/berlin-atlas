@@ -1,3 +1,7 @@
+import {places} from './landmarks.js';
+import {skyProbe} from './plaza-light.js';
+import {cloudShade,facadeStone,weathered,lawn,leaves,lampHalo,blades} from './webgpu-finishes.js';
+import {surface as stoneTexture} from './street.js';
 import {parliament,fosterGlass} from './webgpu-reichstag.js';
 import {granite} from './webgpu-stone.js';
 import {bakeLampLight} from './lamp-shadows.js';
@@ -7,7 +11,10 @@ import {uniform, sin, fwidth, length, mix, clamp, positionWorldDirection, dot, v
 import {cloudNoise} from './atmosphere.js';
 import {presets} from './lighting.js';
 
-// Let the atlas select its own WebGL pipeline when no native adapter is available.
+export function timer(renderer){
+  return renderer.hasFeature('timestamp-query')?new GPU.GPUTimer(renderer):null;
+}
+
 export async function create(){
   const renderer=new GPU.WebGPURenderer({antialias:false,powerPreference:'high-performance'});
   await renderer.init();
@@ -19,17 +26,16 @@ export async function create(){
 }
 
 // Reuse the same deterministic field as the WebGL sky, sampled in world space.
-function atmosphere(horizon,zenith,direction,glow,late,dark){
+function atmosphere(horizon,zenith,direction,glow,late,dark,noise,clock){
   const ray=positionWorldDirection;
   const h=clamp(ray.y,0,1);
   const mu=clamp(dot(ray,direction),0,1);
-  const noise=cloudNoise();
   const top=zenith.mul(mix(vec3(.48,.68,.91),vec3(.22,.32,.62),late));
   const phase=mu.mul(-1.6).add(1.64).pow(-1.25).mul(.028);
   const sky=mix(horizon,top,h.mul(-3.9).exp().oneMinus())
     .add(late.mul(vec3(.23,.053,.028)).mul(h.sub(.17).pow2().mul(-22).exp()))
     .add(glow.mul(phase.add(mu.pow(256).mul(.15))));
-  let p=ray.xz.div(h.add(.085)).mul(vec2(2.4,5.9)).add(vec2(31,48));
+  let p=ray.xz.div(h.add(.085)).mul(vec2(2.4,5.9)).add(vec2(31,48)).add(clock.mul(vec2(.012,.003)));
   let field=texture(noise,p.div(256)).r.mul(.48);
   for(let i=1;i<5;i++){
     p=vec2(p.x.mul(1.72).sub(p.y.mul(1.13)),p.x.mul(1.13).add(p.y.mul(1.72))).add(19.2);
@@ -75,7 +81,7 @@ function reflectingWater(water,mobile,dark){
 
 // Elevation batches encode material IDs in the red channel of instanceColor.
 // Move those IDs to a dedicated attribute before Three multiplies the albedo.
-function elevation(mesh,litNight){
+function elevation(mesh,litNight,modern){
   if(mesh.instanceColor){
     const ids=Float32Array.from({length:mesh.count},(_,i)=>mesh.instanceColor.getX(i));
     mesh.geometry.setAttribute('finishId',new GPU.InstancedBufferAttribute(ids,1));
@@ -83,7 +89,7 @@ function elevation(mesh,litNight){
   }
   const id=attribute('finishId','float');
   const node=new GPU.MeshStandardNodeMaterial();
-  const stone=vec3(.73,.64,.5);
+  const stone=facadeStone(mesh.material.uniforms.grain?.value??stoneTexture('stone'),modern);
   const glass=vec3(.085,.115,.125);
   const metal=vec3(.14,.095,.055);
   node.colorNode=id.lessThan(.5).select(stone,id.lessThan(1.5).select(glass,
@@ -92,7 +98,8 @@ function elevation(mesh,litNight){
   const warmth=cell.mul(12.9898).sin().mul(43758.54).fract();
   node.emissiveNode=vec3(.83,.55,.31).mul(smoothstep(.54,.89,warmth).mul(.55).add(.05))
     .mul(id.equal(1).select(litNight,0));
-  node.roughnessNode=id.equal(1).select(.2,.78);
+  node.roughnessNode=id.equal(1).select(.17,id.equal(2).select(.38,.83));
+  node.metalnessNode=id.equal(2).select(.63,0);
   return node;
 }
 
@@ -150,7 +157,13 @@ export function lighting(scene,renderer,water,mobile,precincts,reflectors=[]){
   const horizon=uniform(new GPU.Color()),zenith=uniform(new GPU.Color());
   const direction=uniform(new GPU.Vector3()),glow=uniform(new GPU.Color());
   const late=uniform(0),dark=uniform(0),daylight=uniform(new GPU.Color());
-  const gradient=atmosphere(horizon,zenith,direction,glow,late,dark);
+  const noise=cloudNoise(),clock=uniform(0),modern=uniform(0),probes=new Map();
+  const gradient=atmosphere(horizon,zenith,direction,glow,late,dark,noise,clock);
+  const shade=cloudShade(noise,direction,clock,dark);
+  function shaded(node){
+    node.colorNode=node.colorNode.mul(shade);
+    return node;
+  }
   const pool=reflectingWater(water,mobile,dark);
   scene.add(sky,sun,sun.target);
   // Layer 29 mirrors only the square, as on the WebGL path. Never draw
@@ -180,8 +193,17 @@ export function lighting(scene,renderer,water,mobile,precincts,reflectors=[]){
     return node;
   }
   function surface(source,mesh){
+    if(mesh.userData.turfEye && source.sunlit){
+      if(!cache.has(source))cache.set(source,blades(source,mesh.userData.turfEye.value,clock));
+      return cache.get(source);
+    }
+    if(mesh.userData.lampHalo || source.userData.foliage || source.userData.lawn){
+      if(!cache.has(source))cache.set(source,mesh.userData.lampHalo?lampHalo():
+        source.userData.foliage?leaves(source,clock,direction,daylight):shaded(lawn(source)));
+      return cache.get(source);
+    }
     if(source.sunlit?.userData.nightKind==='parliament'){
-      if(!cache.has(source.sunlit))cache.set(source.sunlit,parliament(dark,source.sunlit));
+      if(!cache.has(source.sunlit))cache.set(source.sunlit,shaded(parliament(dark,source.sunlit)));
       return cache.get(source.sunlit);
     }
     if(mesh.name==='Foster · glazing'){
@@ -190,11 +212,11 @@ export function lighting(scene,renderer,water,mobile,precincts,reflectors=[]){
     }
     if(mesh===water && cameraPosition.distanceTo(mesh.getWorldPosition(poolCentre))<220)return pool;
     if(source.isShaderMaterial && source.sunlit){
-      if(!cache.has(mesh))cache.set(mesh,elevation(mesh,litNight));
+      if(!cache.has(mesh))cache.set(mesh,shaded(elevation(mesh,litNight,modern)));
       return cache.get(mesh);
     }
     if(source.sunlit?.portico){
-      if(!cache.has(source.sunlit))cache.set(source.sunlit,illuminate(travertine(source.sunlit,late,daylight),mesh));
+      if(!cache.has(source.sunlit))cache.set(source.sunlit,illuminate(shaded(travertine(source.sunlit,late,daylight)),mesh));
       const node=cache.get(source.sunlit);
       node.color.copy(source.sunlit.color);
       return node;
@@ -203,13 +225,13 @@ export function lighting(scene,renderer,water,mobile,precincts,reflectors=[]){
       const materials=litNight.value?nightCache:cache;
       if(!materials.has(source.sunlit)){
         if(litNight.value && precincts)lamps??=bakeLampLight(precincts,mobile);
-        materials.set(source.sunlit,granite(source.sunlit,mobile,litNight.value?lamps:null));
+        materials.set(source.sunlit,shaded(granite(source.sunlit,mobile,litNight.value?lamps:null)));
       }
       return materials.get(source.sunlit);
     }
     if(source.sunlit?.isMeshStandardMaterial && mesh.parent?.name==='Große Halle · exterior'){
       const lit=source.sunlit;
-      if(!cache.has(lit))cache.set(lit,illuminate(new GPU.MeshStandardNodeMaterial().copy(lit),mesh));
+      if(!cache.has(lit))cache.set(lit,illuminate(shaded(weathered(lit,mesh.name,modern)),mesh));
       const node=cache.get(lit);
       node.color.copy(lit.color);
       node.metalness=lit.metalness;
@@ -231,9 +253,13 @@ export function lighting(scene,renderer,water,mobile,precincts,reflectors=[]){
   const cameraPosition=new GPU.Vector3(),poolCentre=new GPU.Vector3();
   let post,lastSetting,lastCivic;
   const shadowCentre=new GPU.Vector3(Infinity,Infinity,Infinity);
-  let lastReach=0;
-  return (camera,target,setting,occlusion=true,plaza=false,breeze=false,civic=false,rays=true,printing=false,moving=false,motionScale=mobile ? .75 : 1)=>{
+  const parliamentCentre=new GPU.Vector3(places.reichstag.x,0,places.reichstag.z);
+  const crowd=reflectors.find(obj=>obj?.userData.visitors);
+  let lastReach=0,lastCrowd=-1,lastShadowTime=-Infinity;
+  return (camera,target,setting,occlusion=true,plaza=false,breeze=false,civic=false,rays=true,printing=false,moving=false,motionScale=mobile ? .75 : 1,quality=1,time=0)=>{
     cameraPosition.copy(camera.position);
+    clock.value=time;
+    modern.value=Number(civic);
     pool.waveTime.value=water.userData.waveTime.value;
     pool.reuseReflection=breeze;
     late.value=Number(setting==='late');
@@ -242,6 +268,9 @@ export function lighting(scene,renderer,water,mobile,precincts,reflectors=[]){
     const fast=moving && (mobile || motionScale<1);
     if(civic && presets[setting])pool.mirror.getVirtualCamera(camera).layers.set(29);
     const preset=presets[setting];
+    if(preset && !probes.has(setting))probes.set(setting,skyProbe(preset,mobile));
+    scene.environment=preset?probes.get(setting):null;
+    scene.environmentIntensity=setting==='day' ? .33 : setting==='late' ? .27 : .15;
     sun.visible=sky.visible=!!preset;
     scene.backgroundNode=preset?gradient:null;
     scene.background=preset?null:original;
@@ -261,20 +290,28 @@ export function lighting(scene,renderer,water,mobile,precincts,reflectors=[]){
       // At plaza level a 1024-wide map spanning 400 m can miss an
       // 18 cm pole. Match desktop texel density here, retaining depth
       // for tall blockers and easing back to city coverage outside.
+      const proximity=cameraPosition.distanceTo(water.getWorldPosition(poolCentre));
       const minimum=mobile && civic
-        ? 100+100*GPU.MathUtils.smoothstep(cameraPosition.distanceTo(water.getWorldPosition(poolCentre)),215,320)
+        ? 100+100*GPU.MathUtils.smoothstep(proximity,215,320)
         : 200;
-      const reach=GPU.MathUtils.clamp(camera.position.distanceTo(target)*.85,minimum,2200);
+      // Maintain fine shadows near the west facade too, on either date.
+      const west=cameraPosition.distanceTo(parliamentCentre);
+      const close=100+100*GPU.MathUtils.smoothstep(west,125,215);
+      const reach=GPU.MathUtils.clamp(camera.position.distanceTo(target)*.85,Math.min(close,minimum),2200);
       // The orthographic map is in world space. Small camera movements
       // can use the same map until the centre leaves its safe margin.
+      const version=crowd?.geometry.attributes.position.version??0;
+      const footsteps=civic && version!==lastCrowd && time-lastShadowTime>(mobile ? .10 : .066);
       sun.shadow.autoUpdate=!moving && !breeze;
-      if((!moving && !breeze) || lastSetting!==setting || lastCivic!==civic ||
+      if(footsteps || (!moving && !breeze) || lastSetting!==setting || lastCivic!==civic ||
          shadowCentre.distanceToSquared(target)>36 || Math.abs(lastReach-reach)>5){
         sun.shadow.needsUpdate=true;
         shadowCentre.copy(target);
         lastSetting=setting;
         lastCivic=civic;
         lastReach=reach;
+        lastCrowd=version;
+        lastShadowTime=time;
         sun.target.position.copy(target);
         const depth=Math.max(200,reach);
         sun.position.copy(target).addScaledVector(direction.value,depth*2);
@@ -282,13 +319,13 @@ export function lighting(scene,renderer,water,mobile,precincts,reflectors=[]){
         Object.assign(c,{left:-reach,right:reach,bottom:-reach,top:reach,near:1,far:depth*4});
         c.updateProjectionMatrix();
       }
-    }else scene.fog.color.copy(original);
+    }else if(original?.isColor)scene.fog.color.copy(original);
     const saved=[];
     try{
       scene.traverseVisible(obj=>{
         if(!obj.isMesh)return;
         const source=obj.material;
-        if(source.isShaderMaterial && !source.sunlit){
+        if(source.isShaderMaterial && !source.sunlit && !obj.userData.lampHalo){
           saved.push([obj,source,obj.castShadow,obj.receiveShadow]);
           obj.visible=false;
           return;
@@ -302,7 +339,7 @@ export function lighting(scene,renderer,water,mobile,precincts,reflectors=[]){
       });
       if(renderer.isWebGPURenderer && preset){
         post??=effects(renderer,scene,camera,sun,mobile);
-        post(setting,occlusion,rays,printing,camera.position.distanceTo(target),fast,motionScale);
+        post(setting,occlusion,rays,printing,camera.position.distanceTo(target),fast,motionScale,quality,time>0);
       }else renderer.render(scene,camera);
     }finally{
       for(const [obj,source,cast,receive] of saved){

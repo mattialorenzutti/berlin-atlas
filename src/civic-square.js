@@ -222,10 +222,10 @@ export function civicSquare(compact=false){
   const borders=plantBorders(trees,lawns,groves);
   const grove=plantGrove(plants,groves);
   const local=new THREE.Vector3();
-  function updateTrees(camera){
+  function updateTrees(camera,time){
     if(!group.visible)return false;
     group.worldToLocal(local.copy(camera.position));
-    updateVisitors(local);
+    group.userData.walkers=updateVisitors(local,time);
     signs.update(local);
     blades.update(local);
     if(!trees.visible)return false;

@@ -1,3 +1,4 @@
+import {promenadeRoute,walkingPose,gaitVertices,moveFigure} from './pedestrian-motion.js';
 import * as THREE from 'three';
 
 // Local +Z is forward. Heights are relative to the pavement, in metres.
@@ -57,7 +58,9 @@ function portrait(loft,oval,shade,skin,hair,accent,style){
   }
 }
 
-function figure(person,id,close){
+function figure(person,id,close,route){
+  const limbs=route?[]:null;
+  let limb=0;
   let seed=Math.imul(id+71,2654435761)>>>0;
   const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
   const pick=a=>a[Math.floor(random()*a.length)];
@@ -100,6 +103,7 @@ function figure(person,id,close){
         // Settle the hip over the supporting foot, then counterbalance the shoulders.
         u+=shift*Math.min(1,Math.max(0,(v-.14)/.75),1-(v-hip)*.7);
         u*=broad;
+        if(limbs)limbs.push(limb);
         pos.push(person.x+u*cos+q*sin,person.base+v*height,person.z+q*cos-u*sin);
         const k=light*(.89+.11*Math.cos(t-.65));
         colors.push(Math.round(255*k*tint.r),Math.round(255*k*tint.g),Math.round(255*k*tint.b));
@@ -123,6 +127,7 @@ function figure(person,id,close){
     loft(color,[[x,y-h,z,w*.42,d*.42],[x,y,z,w,d],[x,y+h,z,w*.47,d*.47]],n,head);
   }
   for(const sign of [-1,1]){
+    limb=sign;
     const step=sign*stride,x=sign*(walking?.083:seated?.101:.118);
     const foot=seated?.55+sign*(id%2?.06:-.045):step;
     const knee=seated?.416:walking?step*.55+.046:step*.54+.012;
@@ -144,6 +149,7 @@ function figure(person,id,close){
       for(let i=0;i<3;i++)oval('#a69d90',x,.087+.009*i,foot+.122-.017*i,.034,.004,.006);
     }else loft(shoes,[[x,0,foot+.052,.064,.133],[x,.073,foot+.047,.061,.124],[x,.128,foot,.049,.06]],4);
   }
+  limb=0;
   const hem=seated?-.046:id%4===0?-.197:-.06;
   // Shared contour for the cloth and its zipper, with compression near the waist.
   const jacket=close?[
@@ -158,6 +164,7 @@ function figure(person,id,close){
   loft(coat,jacket,close?16:6);
   loft(shade(skin,.73),[[0,hip+.48,lean,.068,.065],[0,hip+.645,lean+.026,.055,.06]],N);
   for(const sign of [-1,1]){
+    limb=2*sign;
     const bent=phone&&sign===1;
     const gesture=person.pose==='talk'&&sign===-1;
     const rest=seated && id%2===0;
@@ -189,6 +196,7 @@ function figure(person,id,close){
     if(close&&bent)loft('#20262b',[[hx,wrist-.02,hand+.066,.049,.016],[hx,wrist+.124,hand+.112,.048,.015]],4);
     if(close&&bag)loft('#393435',[[sign*.145,hip+.15,lean+.075,.022,.018],[sign*.138,hip+.41,lean+.105,.026,.026],[sign*.124,hip+.512,lean,.033,.125]],5);
   }
+  limb=0;
   if(bag){
     loft('#795039',[[0,hip+.042,-.184,.146,.078],[0,hip+.31,-.179,.16,.096],[0,hip+.45,-.144,.112,.066]],N);
     if(close){
@@ -219,7 +227,7 @@ function figure(person,id,close){
     }
     if(scarf)loft(accent,[[-.058,hip+.245,lean+.122,.041,.02],[-.052,hip+.49,lean+.118,.05,.025]],8);
     portrait(loft,oval,shade,skin,hair,accent,style);
-    return {pos,colors,indices};
+    return {pos,colors,indices,limbs,height,stride};
   }
   // Chin, cheeks, temples, crown and a separately turned hairline.
   loft(skin,[[0,-.103,.031,.047,.056],[0,-.042,.008,.082,.095],[0,.052,0,.089,.104],[0,.112,0,.055,.07]],N,true);
@@ -230,7 +238,7 @@ function figure(person,id,close){
     oval(accent,0,.105,0,.109,.076,.127,true,N);
     if(style===3)oval(accent,0,.068,.092,.099,.013,.104,true);
   }
-  return {pos,colors,indices};
+  return {pos,colors,indices,limbs,height,stride};
 }
 
 // A shared draw and a compact index list. Only swap indices when someone
@@ -240,20 +248,26 @@ export function visitors(parent,people,compact){
   const parts=[],ranges=[],casters=[];
   let vertices=0,count=0;
   for(const [id,person] of people.entries()){
-    const bounds=new THREE.Box3();
+    const bounds=new THREE.Box3(),route=promenadeRoute(person,people,id);
     function append(close){
-      const {pos,colors:rgb,indices}=figure(person,id,close);
+      const {pos,colors:rgb,indices,limbs,height,stride}=figure(person,id,close,route);
       const start=count;
       for(let i=0;i<indices.length;i++)indices[i]+=vertices;
       parts.push({offset:vertices*3,start,pos:new Float32Array(pos),rgb:new Uint8Array(rgb),indices:new Uint32Array(indices)});
       vertices+=pos.length/3;
       count+=indices.length;
       if(!close)bounds.setFromArray(pos);
-      return {start,end:count};
+      const range={start,end:count};
+      if(route){
+        range.offset=parts.at(-1).offset;
+        range.rest=parts.at(-1).pos;
+        range.gait=gaitVertices(person,pos,new Int8Array(limbs),height,stride);
+      }
+      return range;
     }
     const far=append(false);
-    casters.push({...far,bounds});
-    ranges.push({person,far,near:append(true),level:-1});
+    casters.push({start:far.start,end:far.end,bounds});
+    ranges.push({person,route,far,near:append(true),level:-1});
   }
   const geometry=new THREE.BufferGeometry();
   const positions=new Float32Array(vertices*3),colors=new Uint8Array(vertices*3),triangles=new Uint32Array(count);
@@ -270,6 +284,12 @@ export function visitors(parent,people,compact){
   const packed=new Int8Array(normals.array.length);
   for(let i=0;i<packed.length;i++)packed[i]=Math.round(normals.array[i]*127);
   geometry.setAttribute('normal',new THREE.BufferAttribute(packed,3,true));
+  // Preserve the original normals for the half-turn at each end.
+  for(const item of ranges)if(item.route){
+    for(const part of [item.near,item.far]){
+      part.normals=packed.slice(part.offset,part.offset+part.rest.length);
+    }
+  }
   const all=geometry.index;
   const near=compact?23:38,far=compact?290:500;
   // Any two detailed figures are at most two near radii apart. Bound the
@@ -292,15 +312,43 @@ export function visitors(parent,people,compact){
   mesh.userData.lampCaster=casters;
   mesh.userData.lampIndex=all;
   parent.add(mesh);
-  function update(camera){
-    let changed=false;
+  const attribute=geometry.attributes.position;
+  function upload(part){
+    attribute.addUpdateRange(part.offset,part.rest.length);
+    geometry.attributes.normal.addUpdateRange(part.offset,part.rest.length);
+  }
+  function update(camera,time){
+    let changed=false,animated=false,wrote=false;
     for(const item of ranges){
       const {x,z,base}=item.person;
       const d2=(x-camera.x)**2+(z-camera.z)**2+(base+1-camera.y)**2;
       const level=d2>far*far?0:d2<near*near?2:1;
       if(item.level!==level){item.level=level;changed=true}
+      if(!item.route)continue;
+      const part=level===2?item.near:item.far;
+      const active=time!==undefined && d2<(compact?65:95)**2;
+      const tick=active?Math.floor(time*(level===2?30:12)):-1;
+      if(active)animated=true;
+      if(item.tick===tick && item.part===part)continue;
+      if(item.part && (item.part!==part || !active)){
+        positions.set(item.part.rest,item.part.offset);
+        packed.set(item.part.normals,item.part.offset);
+        upload(item.part);
+        wrote=true;
+      }
+      item.tick=tick;
+      item.part=active?part:null;
+      if(active){
+        moveFigure(positions,packed,part,item.person,walkingPose(item.route,time));
+        upload(part);
+        wrote=true;
+      }
     }
-    if(!changed)return;
+    if(wrote){
+      attribute.needsUpdate=true;
+      geometry.attributes.normal.needsUpdate=true;
+    }
+    if(!changed)return animated;
     let count=0;
     for(const {level,near,far} of ranges){
       if(!level)continue;
@@ -313,6 +361,7 @@ export function visitors(parent,people,compact){
     if(count)active.addUpdateRange(0,count);
     active.needsUpdate=true;
     mesh.visible=count>0;
+    return animated;
   }
   update({x:0,y:1,z:281});
   return update;

@@ -144,3 +144,37 @@ test('scanned Reichstag masonry adds a normal node while procedural finish remai
   assert.ok(stone.normalNode.isNode && stone.roughnessNode.isNode);
   assert.equal(parliament(uniform(0)).normalNode,null);
 });
+
+test('sky radiance is shared across frames, switches by light and clears for flat views',()=>{
+  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(),water=reflectingPool();
+  scene.fog=new THREE.Fog(0,100,2000);
+  scene.add(water);
+  const draw=lighting(scene,{shadowMap:{},render(){}},water,true);
+  const render=setting=>draw(camera,new THREE.Vector3(),setting);
+  render('day');
+  const day=scene.environment;
+  assert.equal(day.type,THREE.HalfFloatType);
+  assert.equal(day.mapping,THREE.EquirectangularReflectionMapping);
+  render('late');
+  assert.notEqual(scene.environment,day);
+  render('flat');
+  assert.equal(scene.environment,null);
+  render('day');
+  assert.equal(scene.environment,day);
+});
+
+test('WebGPU keeps halo billboards visible and restores their source shaders',()=>{
+  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(),water=reflectingPool();
+  scene.fog=new THREE.Fog(0,100,2000);
+  const source=new THREE.ShaderMaterial(),halo=new THREE.Mesh(new THREE.PlaneGeometry(),source);
+  halo.userData.lampHalo=true;
+  scene.add(halo,water);
+  const draw=lighting(scene,{shadowMap:{},render(){
+    assert.equal(halo.visible,true);
+    assert.equal(halo.material.blending,THREE.AdditiveBlending);
+    assert.ok(halo.material.positionNode.isNode);
+    assert.equal(halo.castShadow,false);
+  }},water,true);
+  draw(camera,new THREE.Vector3(),'night',true,true,false,true);
+  assert.equal(halo.material,source);
+});

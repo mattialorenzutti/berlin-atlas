@@ -37,6 +37,7 @@ export function starts(germania,modern){
     ...(modern?[{...axis('Reflecting pool',0,pool.z+pool.d/2+.57,0,.01),pool:true},
       {...axis('Atmosphere test',0,pool.z+pool.d/2+.57,0,.01),pool:true,test:'atmosphere'},
       {...axis('Rays · grove',-74,238,-2.12,.21),test:'atmosphere',view:'shafts'},
+      {...axis('Plaza walk',128,284,-1.6,.03),view:'plaza-walk'},
       axis('Wochenmarkt',34,298,pi/2,.025),
       axis('Potsdamer Platz',93,1455,.90,.08),
       {label:'Sony Center · Forum',view:'sony',x:-1382,z:1017,yaw:-.41,pitch:1.22,wideFov:96},

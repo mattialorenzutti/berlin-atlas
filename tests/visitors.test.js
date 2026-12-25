@@ -70,3 +70,22 @@ test('close visitors carry smooth normals and keep their shoes on the paving in 
     assert.ok(Math.abs(floor-person.base)<.002);
   }
 });
+
+test('promenade animation updates the visible LOD only and restores the original pose',()=>{
+  const group=new THREE.Group(),camera=new THREE.Vector3(0,1.6,281);
+  const update=visitors(group,[{pose:'walk',angle:Math.PI/2,x:0,z:281,base:.54}],true);
+  const g=group.children[0].geometry,p=g.attributes.position;
+  const rest=p.array.slice(),indices=g.index.version;
+  assert.ok(update(camera,1));
+  assert.notDeepEqual(p.array,rest);
+  const moved=p.array.slice(),version=p.version;
+  update(camera,1.001);
+  assert.equal(p.version,version);
+  update(camera,1.6);
+  assert.notDeepEqual(p.array,moved);
+  assert.equal(g.index.version,indices);
+  assert.ok(p.array.every(Number.isFinite));
+  assert.ok(update(new THREE.Vector3(0,2,320),2));
+  assert.equal(update(camera),false);
+  assert.deepEqual(p.array,rest);
+});

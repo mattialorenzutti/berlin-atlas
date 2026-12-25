@@ -17,21 +17,26 @@ label at the bottom of the viewport before recording results.
 - Allow downloads to settle. Walk the same route for at least 10 seconds.
   The label shows an approximate frame rate during motion, measured
   between animation callbacks that submit draws. It retains the last sample
-  at rest. It does not measure GPU execution time.
+  at rest. Where timestamp queries are available, the GPU value in ms
+  samples every twelfth moving frame asynchronously. It excludes CPU time.
+  The percentage refers to the capped scene resolution along each axis.
 - Record the browser version, device, orientation and results after warm-up
   and again after several minutes. Keep display settings identical.
 
 ## Renderer coverage
 
 WebGPU currently covers the shared scene, single-map sun shadows, sky,
-granite PBR, travertine and baked portico lighting, simplified facade
-finishes and a planar reflection. It loads on demand. Failed initialization
+granite PBR, travertine and baked portico lighting, weathered stone and copper,
+a cached HDR environment per light setting and rippled planar reflections. It loads on demand. Failed initialization
 uses WebGL. Device loss or a synchronous draw failure reloads in WebGL.
 
 WebGPU adds bloom, depth-based GTAO, shadow-based volumetric light,
 an optional warm print for 1942 and local parallax on granite. The height
-search fades from 6 to 12 metres. Mobile motion skips bloom, GTAO and rays
-while retaining Print if selected. The 2026 night pass lights the dome,
+search fades from 6 to 12 metres. Mobile motion uses a quarter-size
+highlight texture, four depth samples for contact shading and bounded
+sharpening. Sustained slow frames reduce resolution. The motion effects
+fade down under pressure, and the full bloom, GTAO and rays return after
+movement stops. Print remains available during motion. The 2026 night pass lights the dome,
 portico, selected windows and paving. Other districts and street lights
 still differ from the WebGL night shader. The two renderers use different
 shadow maps, reflection budgets and post-processing methods.
@@ -53,3 +58,19 @@ on physical devices when assessing performance.
   remains reflected when walking along the pool.
 - Touch devices use a shorter street-level fog and clip distance. Check
   the return to the city overview, including outer roads and parks.
+
+
+## WebGPU field checks
+
+- Open `?view=plaza-walk` to check the transverse path. Walkers use short
+  routes with turns and two animation rates. Distant figures and people
+  near the stalls stay still. Night keeps the poses used for baked lighting.
+- Compare `?pool=late`, `?pool=night` and `?history=late`. Check the
+  roof patina, masonry joints, grass, lamp halos and reflection. Reduced
+  motion freezes ambient animation. Away from visible water the idle loop
+  sleeps after 15 seconds.
+- Try `?view=reichstag&aa=taa` for experimental temporal reprojection.
+  Compare edges and trails on poles, walkers and the dome against the
+  default FXAA. The extra velocity and history buffers cost memory.
+- Repeat on physical phones after sustained use. A stable desktop
+  simulation cannot establish mobile thermal or battery performance.

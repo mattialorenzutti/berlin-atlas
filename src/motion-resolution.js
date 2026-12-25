@@ -9,7 +9,7 @@ export function motionResolution(compact){
     last=undefined;
     frames=late=stable=0;
   }
-  function sample(time,moving){
+  function sample(time,moving,gpuMs){
     if(!moving){
       reset();
       return 1;
@@ -22,13 +22,13 @@ export function motionResolution(compact){
     }
     // Tolerate vsync jitter and isolated shader/GC stalls. Downshift
     // quickly on sustained misses, probe upward only after stable pacing.
-    if(elapsed>budget+1.5)late++;
+    if(elapsed>budget+1.5 || gpuMs>budget+1)late++;
     if(++frames===12){
       if(late>=3 && level>0){
         level--;
         required=120;
         stable=0;
-      }else if(late<=1){
+      }else if(late<=1 && !(gpuMs>15)){
         stable+=frames;
         if(stable>=required && level<levels.length-1){
           level++;

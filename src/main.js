@@ -1,3 +1,4 @@
+import {frameBudget} from './frame-budget.js';
 import {preferredEngine} from './renderer-choice.js';
 import {poolMotion} from './reflecting-pool.js';
 import {motionResolution} from './motion-resolution.js';
@@ -45,6 +46,7 @@ if(requestedGPU && navigator.gpu && window.isSecureContext){
 }
 const renderer=gpuRenderer ?? (trial ? trial.createRenderer(()=>{dirty=true}) : new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'}));
 document.body.dataset.engine=gpu?'webgpu':trial?'babylon':'webgl';
+const budget=frameBudget(gpu?.timer(renderer));
 let meter;
 if(!trial){
   const badge=document.createElement('a');
@@ -57,7 +59,7 @@ if(!trial){
   badge.append(reading);
   // Count completed draw submissions during motion only. Ignore idle gaps.
   let first,last,frames=0;
-  meter=(time,moving,scale)=>{
+  meter=(time,moving,scale,ms)=>{
     if(!moving || last===undefined || time-last>300){
       first=last=time;
       frames=0;
@@ -66,7 +68,8 @@ if(!trial){
     last=time;
     frames++;
     if(time-first>=750){
-      reading.textContent=' · '+Math.round(frames*1000/(time-first))+' FPS · '+Math.round(scale*100)+'%';
+      reading.textContent=' · '+Math.round(frames*1000/(time-first))+' FPS · '+Math.round(scale*100)+'%'+
+        (ms===undefined?'':' · GPU '+ms.toFixed(1)+' ms');
       first=time;
       frames=0;
     }
@@ -628,7 +631,7 @@ const animatePool=poolMotion(civic.water);
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');
 reduceMotion.addEventListener('change',refreshView);
 const still=matchMedia('(prefers-reduced-motion: reduce), (max-width: 700px)');
-let nearGrove=false,lastWind=0,lastActivity=0;
+let nearGrove=false,lastWind=0,lastActivity=0,sceneSeconds=0,lastSceneTime;
 const moveWithKeys=keyboardPan(controls);
 renderer.setAnimationLoop(time=>{
   const walking=walk.frame(time);
@@ -641,18 +644,33 @@ renderer.setAnimationLoop(time=>{
     !reduceMotion.matches && !currentTest;
   if(animatePool(camera,time,waterActive,dirty,compact))dirty=true;
   // Let the GPU sleep after a short breeze when the camera settles.
-  if(time-lastActivity<12000 && nearGrove && !moving && !still.matches && lightSetting!=='flat' && !document.hidden && time-lastWind>85){
+  if(!gpu && time-lastActivity<12000 && nearGrove && !moving && !still.matches && lightSetting!=='flat' && !document.hidden && time-lastWind>85){
     civic.wind.value=time*.0013;
     lastWind=time;
     dirty=true;
+  }
+  // Throttle ambient motion independently from the navigation loop.
+  // Let still views sleep after the initial breeze unless the pool is visible.
+  const animate=gpu && !reduceMotion.matches && !document.hidden && lightSetting!=='flat' && !currentTest;
+  const walkers=animate && civic.group.visible && lightSetting!=='night';
+  if(animate && !moving && time-lastActivity<15000){
+    const people=walkers && civic.group.userData.walkers;
+    const interval=time-lastActivity<320?32:people?(compact?64:48):nearGrove?90:180;
+    if(time-lastWind>=interval){
+      lastWind=time;
+      dirty=true;
+    }
   }
   if(!dirty){
     resolution.reset();
     return;
   }
   dirty=false;
+  if(animate)sceneSeconds+=Math.min(.2,Math.max(0,time-(lastSceneTime??time))*.001);
+  lastSceneTime=time;
   const adaptive=!trial && lightSetting!=='flat' && !currentTest && !document.hidden;
-  const measured=resolution.sample(time,adaptive && moving);
+  const {gpu:gpuMs,quality,pressure}=budget.sample(time,adaptive && moving,resolution.scale());
+  const measured=resolution.sample(time,adaptive && moving,pressure);
   const scale=currentTest && compact && moving ? .75 : measured;
   if(trial){
     const interval=time-lastRender;
@@ -713,26 +731,26 @@ renderer.setAnimationLoop(time=>{
     }
   }
   civic.setLighting(lightSetting);
-  nearGrove=project.visible && civic.updateTrees(camera);
+  nearGrove=project.visible && civic.updateTrees(camera,walkers?sceneSeconds:undefined);
   if(project.visible && southPark.update(camera,north.trees.visible,civic.wind.value))nearGrove=true;
   applyPaving?.(paving.mode,camera.position.y);
   applyPortico?.(paving.porticoMode,lightSetting);
   try{
     const draw=(motion,ratio)=>renderLight(camera,controls.target,lightSetting,occlusion,mode==='germania',breezeOnly,civic.group.visible,paving.rays,
-      historic.group.visible && printLook.getAttribute('aria-pressed')==='true',motion,ratio);
+      historic.group.visible && printLook.getAttribute('aria-pressed')==='true',motion,ratio,quality,animate?sceneSeconds:0);
     // Compile the reduced resolution pipeline behind the loader. The last
     // draw must still use the actual camera state and full idle effects.
     if(firstFramePending && adaptive && (!compact || !moving)){
       draw(true,compact ? resolution.scale() : .9);
     }
-    draw(moving,scale);
+    budget.render(()=>draw(moving,scale),time,adaptive && moving);
   }catch(error){
     if(!gpu)throw error;
     console.error(error);
     location.replace($('#engineBadge').href);
     return;
   }
-  meter?.(time,moving,scale);
+  meter?.(time,moving,scale,gpuMs);
   paving.afterFrame();
   if(firstFramePending){
     firstFramePending=false;
@@ -749,6 +767,10 @@ if(['reichstag','reichstag-1942'].includes(query.get('view'))){
   if(query.get('view')==='reichstag')$('[data-year="2026"]').click();
   $('[data-light=late]').click();
   walk.preview('reichstag');
+}else if(!trial && query.get('view')==='plaza-walk'){
+  $('[data-year="2026"]').click();
+  $('[data-light=late]').click();
+  walk.preview('plaza-walk');
 }else if(!trial && query.has('history')){
   const look=query.get('history');
   if(look==='print')printLook.click();
