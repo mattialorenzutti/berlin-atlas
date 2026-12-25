@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 // A fixed, repeating field keeps the clouds registered to world directions
 // in both the camera and its mirror, even when switching comparison modes.
-export function atmosphericSky(background){
+export function cloudNoise(){
   const data=new Uint8Array(256*256);
   let seed=1357;
   for(let i=0;i<data.length;i++){
@@ -15,6 +15,11 @@ export function atmosphericSky(background){
   noise.minFilter=THREE.LinearMipmapLinearFilter;
   noise.magFilter=THREE.LinearFilter;
   noise.needsUpdate=true;
+  return noise;
+}
+
+export function atmosphericSky(background){
+  const noise=cloudNoise();
   return new THREE.ShaderMaterial({
     side:THREE.BackSide,depthWrite:false,
     vertexShader:`varying vec3 ray;

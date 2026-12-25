@@ -243,3 +243,4 @@ body.walking {grid-template-rows:1fr;overscroll-behavior:none;user-select:none;-
   body:not(.walking) #history:not([hidden]) {right:50%;transform:translateX(50%);bottom:116px;white-space:nowrap}
 }
 .walking #status:not(.ready) {display:block!important;z-index:3}
+#engineBadge {position:fixed;bottom:0;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--signal);font-size:11px;padding:5px 10px;white-space:nowrap;margin:0;z-index:4}

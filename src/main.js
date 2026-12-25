@@ -27,9 +27,49 @@ const $=s=>document.querySelector(s), viewport=$('#viewport');
 setupMapControls();
 const scene=new THREE.Scene();scene.background=new THREE.Color('#121214');scene.fog=new THREE.Fog('#121214',18000,200000);
 const camera=new THREE.PerspectiveCamera(45,1,5,220000);
-const trial=new URLSearchParams(location.search).get('engine')==='babylon'
+const engine=new URLSearchParams(location.search).get('engine');
+const trial=engine==='babylon'
   ? await import('./babylon.js') : null;
-const renderer=trial ? trial.createRenderer(()=>{dirty=true}) : new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+const requestedGPU=engine==='webgpu';
+let gpu,gpuRenderer;
+if(requestedGPU && navigator.gpu && window.isSecureContext){
+  try{
+    const module=await import('./webgpu.js');
+    gpuRenderer=await module.create();
+    gpu=module;
+  }catch(error){console.warn('WebGPU unavailable',error)}
+}
+const renderer=gpuRenderer ?? (trial ? trial.createRenderer(()=>{dirty=true}) : new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'}));
+document.body.dataset.engine=gpu?'webgpu':trial?'babylon':'webgl';
+let meter;
+if(requestedGPU || engine==='webgl'){
+  const badge=document.createElement('a');
+  badge.id='engineBadge';
+  const url=new URL(location.href);
+  url.searchParams.set('engine',gpu?'webgl':'webgpu');
+  badge.href=url.href;
+  badge.textContent=gpu?'WebGPU preview · Back to WebGL':requestedGPU?'WebGL · WebGPU unavailable · Retry':'WebGL · Try WebGPU';
+  const reading=document.createElement('span');
+  badge.append(reading);
+  // Count completed draw submissions during motion only. Ignore idle gaps.
+  let first,last,frames=0;
+  meter=(time,moving)=>{
+    if(!moving || last===undefined || time-last>300){
+      first=last=time;
+      frames=0;
+      return;
+    }
+    last=time;
+    frames++;
+    if(time-first>=750){
+      reading.textContent=' · '+Math.round(frames*1000/(time-first))+' FPS';
+      first=time;
+      frames=0;
+    }
+  };
+  document.body.append(badge);
+  if(gpu)renderer.onDeviceLost=()=>location.replace(url.href);
+}
 if(trial)renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));
 viewport.appendChild(renderer.domElement);
 let dirty=true;
@@ -105,9 +145,15 @@ cityApron.position.set(middle.x,-.18,middle.z);
 cityApron.renderOrder=-5.9;
 cityApron.userData.noSunCast=true;
 land.add(cityApron);
-const renderLight=trial ? renderer.draw.bind(null,scene) : lighting(scene,renderer,[project,base,affected,details,land,ground],compact,precincts,civic);
+const renderLight=gpu ? gpu.lighting(scene,renderer,civic.water,compact || matchMedia('(pointer: coarse)').matches) :
+  trial ? renderer.draw.bind(null,scene) : lighting(scene,renderer,[project,base,affected,details,land,ground],compact,precincts,civic);
 let lightSetting='day',occlusion=true;
 const aoButton=$('#ao');
+if(gpu){
+  aoButton.hidden=true;
+  $('#printLook').hidden=true;
+  for(const id of ['steps','portico','atmosphere','paving'])$('#places option[value='+id+']')?.remove();
+}
 aoButton.onclick=()=>{
   if(lightSetting==='flat'){
     occlusion=true;
@@ -260,7 +306,10 @@ function resize(){
   adjustLens();
   camera.updateProjectionMatrix();
   if(trial)renderer.setSize(w,h,false);
-  else renderer.setDrawingBufferSize(w,h,renderRatio(w,h,devicePixelRatio,touch.matches,renderer.capabilities.maxTextureSize));
+  else if(gpu){
+    renderer.setPixelRatio(renderRatio(w,h,devicePixelRatio,touch.matches,renderer.backend.device.limits.maxTextureDimension2D));
+    renderer.setSize(w,h,false);
+  }else renderer.setDrawingBufferSize(w,h,renderRatio(w,h,devicePixelRatio,touch.matches,renderer.capabilities.maxTextureSize));
 }
 new ResizeObserver(resize).observe(viewport);
 resize();
@@ -491,7 +540,7 @@ function markMoving(){
   },160);
 }
 controls.addEventListener('change',cameraChanged);
-const paving=pavingTest(()=>{dirty=true},()=>renderer.getContext());
+const paving=pavingTest(()=>{dirty=true},()=>gpu?null:renderer.getContext());
 if(trial)for(const id of ['steps','portico','atmosphere'])$('#places option[value='+id+']').remove();
 let applyPaving,loadingPaving=false,applyPortico,loadingPortico=false;
 let currentTest;
@@ -557,7 +606,7 @@ const walk=firstPerson({
     }
   },
   settings:()=>({
-    babylon:Boolean(trial),
+    babylon:Boolean(trial),webgpu:Boolean(gpu),
     cityBlocked:(x,z,germania)=>city?.blocked(x,z,germania),
     rows:southPark.rows,
     trees:treeSwitch.getAttribute('aria-pressed')==='true',
@@ -626,8 +675,16 @@ renderer.setAnimationLoop(time=>{
   if(project.visible && southPark.update(camera,north.trees.visible,civic.wind.value))nearGrove=true;
   applyPaving?.(paving.mode,camera.position.y);
   applyPortico?.(paving.porticoMode,lightSetting);
-  renderLight(camera,controls.target,lightSetting,occlusion,mode==='germania',breezeOnly,civic.group.visible,paving.rays,
-    historic.group.visible && printLook.getAttribute('aria-pressed')==='true',moving);
+  try{
+    renderLight(camera,controls.target,lightSetting,occlusion,mode==='germania',breezeOnly,civic.group.visible,paving.rays,
+      historic.group.visible && printLook.getAttribute('aria-pressed')==='true',moving);
+  }catch(error){
+    if(!gpu)throw error;
+    console.error(error);
+    location.replace($('#engineBadge').href);
+    return;
+  }
+  meter?.(time,moving);
   paving.afterFrame();
   if(firstFramePending){
     firstFramePending=false;
@@ -643,11 +700,11 @@ const query=new URLSearchParams(location.search);
 const preview=(trial?['paving']:['portico','steps','paving']).find(key=>query.has(key));
 if(!trial && query.has('history')){
   const look=query.get('history');
-  if(look==='print')printLook.click();
+  if(!gpu && look==='print')printLook.click();
   if(look==='late' || look==='print')$('[data-light=late]').click();
   $('#places').value=look==='lantern'?'historicLantern':'historicView';
   $('#places').dispatchEvent(new Event('change'));
-}else if(!trial && query.has('atmosphere')){
+}else if(!trial && !gpu && query.has('atmosphere')){
   $('[data-year="2026"]').click();
   walk.preview(query.has('shafts')?'shafts':'atmosphere');
 }else if(query.has('pool')){
@@ -655,4 +712,4 @@ if(!trial && query.has('history')){
   const light=query.get('pool');
   if(['day','late','night'].includes(light))$('[data-light='+light+']').click();
   walk.preview('pool');
-}else if(preview)walk.preview(preview);
+}else if(!gpu && preview)walk.preview(preview);

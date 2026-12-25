@@ -16,7 +16,7 @@ export function renderRatio(width,height,dpr,touch,limit){
 }
 
 // Art-directed light, not a sun-position or insolation study.
-const presets={night,
+export const presets={night,
   day:{dir:[.79,.91,.54],sun:0xfff1d5,power:3.45,sky:0xd8e8ff,ground:0xcdb7a4,fill:1.58,horizon:0xe0e8ed,zenith:0x669ed0},
   late:{dir:[-1,.43,.48],sun:0xffbd80,power:3.65,sky:0xadc5ff,ground:0xd5ac9e,fill:1.29,horizon:0xffd7aa,zenith:0x778dc5}
 };

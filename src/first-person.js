@@ -32,6 +32,7 @@ export function firstPerson({camera,controls,canvas,settings,changed,resetLens,o
     modern=state.modern;
     blocked=walkerCollision(state);
     locations=starts(germania,state.modern);
+    if(state.webgpu)locations=locations.filter(p=>!p.test);
     if(state.babylon)locations=locations.filter(p=>!['steps','portico','atmosphere'].includes(p.test));
     era.hidden=!germania;
     era.textContent=state.modern?'2026':'1942';

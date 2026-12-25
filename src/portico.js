@@ -54,6 +54,7 @@ function variant(kind,original,maps,sun,late,bounce){
   // Retain the stair normals at block joints and the rear shaft finish.
   if(kind==='PLINTH')material.normalMap=maps.stone;
   if(kind==='STEPS')material.roughnessMap=null;
+  if(bounce)material.portico={kind,maps};
   material.defines={...material.defines,[kind]:1};
   material.customProgramCacheKey=()=>`portico-${kind}-${bounce}`;
   material.onBeforeCompile=shader=>{
