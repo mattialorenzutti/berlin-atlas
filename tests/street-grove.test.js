@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import {streetGrove} from '../src/grove.js';
+
+test('street detail follows the closest visible trees and restores the original tile',()=>{
+  const scene=new THREE.Group();
+  const update=streetGrove(scene,1);
+  const mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(),new THREE.MeshBasicMaterial(),2);
+  mesh.setMatrixAt(0,new THREE.Matrix4().makeScale(5,12,5).setPosition(20,0,0));
+  mesh.setMatrixAt(1,new THREE.Matrix4().makeScale(7,15,7).setPosition(60,0,0));
+  const original=mesh.instanceMatrix.array.slice();
+  const open=new Map([[{x:0,z:0},{mesh}]]);
+  const crowns=()=>scene.children.filter(o=>o.visible && o.name.endsWith('crown'));
+  update(open,new THREE.Vector3(58,2,0));
+  assert.equal(crowns().length,1);
+  assert.equal(crowns()[0].instanceMatrix.array[12],60);
+  assert.equal(mesh.instanceMatrix.array[16],0);
+  const version=mesh.instanceMatrix.version;
+  update(open,new THREE.Vector3(59,2,0));
+  assert.equal(mesh.instanceMatrix.version,version);
+  mesh.count=1;
+  update(open,new THREE.Vector3(59,2,0));
+  assert.equal(crowns()[0].instanceMatrix.array[12],20);
+  assert.equal(mesh.instanceMatrix.array[16],7);
+  update(open,new THREE.Vector3(20,120,0));
+  assert.equal(crowns().length,0);
+  assert.deepEqual(mesh.instanceMatrix.array,original);
+  update(open,new THREE.Vector3(20,2,0));
+  open.clear();
+  update(open,new THREE.Vector3(20,2,0));
+  assert.deepEqual(mesh.instanceMatrix.array,original);
+  assert.equal(crowns().length,0);
+});

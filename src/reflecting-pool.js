@@ -75,7 +75,7 @@ export function poolPass(renderer,scene,mesh,objects,compact){
   // Preserve fine mouldings and low-light gradients in the reflected hall.
   const target=new THREE.WebGLRenderTarget(1,1,{
     colorSpace:THREE.SRGBColorSpace,resolveDepthBuffer:false,
-    samples:Math.min(renderer.capabilities?.maxSamples??0,compact?2:4)
+    samples:Math.min(renderer.capabilities?.maxSamples??0,compact?0:4)
   });
   const size=new THREE.Vector2(1,1),matrix=new THREE.Matrix4(),frustum=new THREE.Frustum();
   const centre=new THREE.Vector3();
@@ -103,7 +103,7 @@ export function poolPass(renderer,scene,mesh,objects,compact){
     mesh.material=active ? water : plain;
     if(!active)last='';
   }
-  function capture(camera,preset,setting,beforeRender){
+  function capture(camera,preset,setting,beforeRender,scale=1){
     if(mesh.material===plain || !mesh.parent.visible)return false;
     mesh.updateWorldMatrix(true,false);
     camera.updateMatrixWorld();
@@ -115,12 +115,12 @@ export function poolPass(renderer,scene,mesh,objects,compact){
     uniforms.skyTint.value.set(preset.horizon);
     uniforms.strength.value=1-THREE.MathUtils.smoothstep(distance,115,220);
     if(!uniforms.strength.value)return false;
-    renderer.getDrawingBufferSize(size);
+    renderer.getDrawingBufferSize(size).multiplyScalar(scale).ceil();
     // Asynchronous stone maps and the materials toggle also change the reflected scene.
     const key=[setting,size.x,size.y,...camera.matrixWorld.elements,...camera.projectionMatrix.elements,
       ...objects.map(obj=>obj.visible?obj.material?.id+":"+obj.geometry?.id:-1)].join('/');
     if(key===last)return false;
-    const ratio=Math.min(1,(compact?1600:2560)/Math.max(size.x,size.y));
+    const ratio=Math.min(1,(compact?768:2560)/Math.max(size.x,size.y));
     target.setSize(Math.max(1,Math.round(size.x*ratio)),Math.max(1,Math.round(size.y*ratio)));
     mirroredView(camera,mirror);
     const previous=renderer.getRenderTarget(),shadows=renderer.shadowMap.enabled;

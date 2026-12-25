@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {elevations} from './elevations.js';
+import {runderBlocks,corner2026} from './runder-plan.js';
 import {wings} from './precincts.js';
 import {HALL,AXIS_LENGTH,AXIS_ANGLE} from './scenario.js';
 
@@ -107,12 +108,13 @@ export function addGermaniaFacades(project,material,north=null){
   group.rotation.y=north?.origin.angle ?? AXIS_ANGLE;
   project.add(group);
   const study=north ? null : elevations(group);
+  let phase=0,activeYear=1942;
   const batches=new Map(),geometries=new Map();
   function instance(type,x,y,z,angle,sx,sy,sz,create,floors,arcade){
     if(!geometries.has(type))geometries.set(type,create());
     if(!geometries.has(floors))geometries.set(floors,distantBay(floors));
-    const key=[type,Math.floor(x/240),Math.floor(z/240)].join('/');
-    if(!batches.has(key))batches.set(key,{arcade,geometry:geometries.get(type),far:geometries.get(floors),matrices:[]});
+    const key=[phase,type,Math.floor(x/240),Math.floor(z/240)].join('/');
+    if(!batches.has(key))batches.set(key,{phase,arcade,geometry:geometries.get(type),far:geometries.get(floors),matrices:[]});
     const matrix=new THREE.Matrix4().makeRotationY(angle);
     matrix.scale(new THREE.Vector3(sx,sy,sz)).setPosition(x,y,z);
     batches.get(key).matrices.push(matrix);
@@ -145,18 +147,28 @@ export function addGermaniaFacades(project,material,north=null){
       front(x+s*w/2,z,s*Math.PI/2,d,h);
     }
   }
+  if(!north)for(const {outer,holes,h,year} of [...runderBlocks,corner2026]){
+    phase=year||0;
+    for(const ring of [outer,...holes])for(let i=0;i<ring.length;i++){
+      const [x,z]=ring[i],[u,v]=ring[(i+1)%ring.length];
+      const length=Math.hypot(u-x,v-z);
+      if(length<6)continue;
+      front((x+u)/2,(z+v)/2,Math.atan2(v-z,x-u),length-1,h,0,ring===outer);
+    }
+  }
+  phase=0;
   if(!north)for(const s of [-1,1]){
     front(0,AXIS_LENGTH+s*90,s===1?0:Math.PI,800,36);
     front(s*400,AXIS_LENGTH,s*Math.PI/2,180,36);
   }
   const levels=[];
-  for(const {geometry,far,matrices,arcade} of batches.values()){
+  for(const {geometry,far,matrices,arcade,phase} of batches.values()){
     const mesh=new THREE.InstancedMesh(geometry,material,matrices.length);
     matrices.forEach((m,i)=>mesh.setMatrixAt(i,m));
     mesh.userData.bays=true;
     mesh.computeBoundingSphere();
     group.add(mesh);
-    levels.push({mesh,geometry,far,arcade});
+    levels.push({mesh,geometry,far,arcade,phase});
   }
   const local=new THREE.Vector3();
   group.updateMatrixWorld();
@@ -165,15 +177,16 @@ export function addGermaniaFacades(project,material,north=null){
   const update=camera=>{
     local.copy(camera.position).applyMatrix4(inverse);
     study?.update(local,textured);
-    for(const {mesh,geometry,far,arcade} of levels){
+    for(const {mesh,geometry,far,arcade,phase} of levels){
       const distance=mesh.boundingSphere.distanceToPoint(local);
-      mesh.visible=distance<1800;
+      mesh.visible=distance<1800 && (!phase || phase===activeYear);
       mesh.geometry=distance<245?geometry:far;
       if(arcade)mesh.material=textured && mesh.geometry===geometry ? study.arcade : material;
     }
   };
   update.group=group;
   if(study)update.setFinishes=(year,enabled)=>{
+    activeYear=year;
     textured=enabled;
     study.setYear(year);
   };

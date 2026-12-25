@@ -15,30 +15,56 @@ function random(seed){
   return ()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
 }
 
-// A cutout spray with overlapping leaves. Keep neighbouring texels green
-// even outside the mask so the mip levels have no dark outline.
+// Forked twigs meet at the centre of each spray. Keep the outer texels
+// coloured under zero alpha so distant mip levels retain their leaf colour.
 function leafSpray(){
-  const n=128,pixels=new Uint8Array(n*n*4),rnd=random(1066);
-  for(let i=0;i<pixels.length;i+=4)pixels.fill(178,i,i+3);
-  for(let j=0;j<264;j++){
-    const a=rnd()*tau,r=Math.sqrt(rnd())*55;
-    const cx=64+Math.cos(a)*r,cy=64+Math.sin(a)*r;
-    const t=a+rnd()*2,s=Math.sin(t),c=Math.cos(t);
-    const len=3.2+3.7*rnd(),tone=143+Math.floor(111*rnd());
-    for(let y=Math.floor(cy)-8;y<=cy+8;y++)for(let x=Math.floor(cx)-8;x<=cx+8;x++){
-      const u=((x-cx)*c+(y-cy)*s)/len,v=((y-cy)*c-(x-cx)*s)/(len*.56);
-      if(Math.abs(u)**1.6+v*v>1)continue;
-      const k=4*(y*n+x);
-      pixels.fill(Math.min(255,tone+(v>0?12:-12)),k,k+3);
-      pixels[k+3]=255;
+  const n=256,pixels=new Uint8ClampedArray(n*n*4),rnd=random(1066);
+  for(let i=0;i<pixels.length;i+=4)pixels.fill(186,i,i+3);
+  function mark(x,y,tone){
+    if(x<0 || y<0 || x>=n || y>=n)return;
+    const k=4*(y*n+x);
+    pixels[k]=tone;pixels[k+1]=tone;pixels[k+2]=tone*.93;pixels[k+3]=255;
+  }
+  function leaf(x,y,a){
+    const dx=Math.cos(a),dy=Math.sin(a),r=6+7*rnd(),width=.38+.28*rnd();
+    const tone=153+91*rnd(),cx=x+dx*r,cy=y+dy*r;
+    for(let j=Math.floor(cy-r);j<=cy+r;j++)for(let i=Math.floor(cx-r);i<=cx+r;i++){
+      const u=((i-cx)*dx+(j-cy)*dy)/r,v=((j-cy)*dx-(i-cx)*dy)/(width*r);
+      if(Math.abs(u)**1.45+v*v>1)continue;
+      mark(i,j,tone+(Math.abs(v)<.09?22:v>0?7:-10)-12*Math.abs(v));
     }
   }
-  const map=new THREE.DataTexture(pixels,n,n);
+  for(let i=0;i<12;i++){
+    const a=i*2.4+.35*rnd(),len=59+42*rnd(),bend=rnd()-.5;
+    let x=128,y=128;
+    for(let j=0;j<len;j++){
+      const angle=a+bend*j/len;
+      x+=Math.cos(angle);y+=Math.sin(angle);
+      mark(Math.floor(x),Math.floor(y),87);
+      if(j>11 && j%6===0)leaf(x,y,angle+(j%12?1:-1)*(.58+.83*rnd()));
+    }
+    leaf(x,y,a+bend);
+  }
+  const map=new THREE.DataTexture(new Uint8Array(pixels.buffer),n,n);
   map.colorSpace=THREE.SRGBColorSpace;
   map.generateMipmaps=true;
   map.minFilter=THREE.LinearMipmapLinearFilter;
   map.magFilter=THREE.LinearFilter;
   map.needsUpdate=true;
+  return map;
+}
+
+// Vertical fissures with a continuous seam around the trunk.
+function barkTexture(){
+  const map=surface('wood'),{data,width}=map.image;
+  const rnd=random(83);
+  for(let y=0;y<width;y++)for(let x=0;x<width;x++){
+    const u=tau*x/width,v=tau*y/width;
+    const ridge=u*10+.68*Math.sin(2*v+3*u)+.42*Math.sin(4*v-u);
+    const crack=Math.pow(.5+.5*Math.cos(ridge),7);
+    const value=197-81*crack+12*Math.sin(3*ridge+v)+33*(rnd()-.5);
+    data.fill(Math.round(value),4*(y*width+x),4*(y*width+x)+3);
+  }
   return map;
 }
 
@@ -53,17 +79,44 @@ function limb(a,b,base,tip,sides){
   return geometry.translate(mid.x,mid.y,mid.z);
 }
 
+// A continuous buttressed base avoids visible seams where the roots
+// meet the trunk. The upper rings converge on the same fork at every LOD.
+function bole(type,fork){
+  const rings=[0,.085,.21,.43,.82,1.3,1.85,2.3,fork.y],sides=30;
+  const g=new THREE.CylinderGeometry(1,1,1,sides,rings.length-1,true);
+  const {position,uv}=g.attributes;
+  for(let i=0;i<position.count;i++){
+    const u=uv.getX(i),angle=u*tau;
+    const y=rings[Math.round(uv.getY(i)*(rings.length-1))],t=y/fork.y;
+    const root=Math.pow(.5+.5*Math.sin(angle*5+type+.65*Math.sin(3*angle)),3);
+    const radius=.204+.051*(1-t)+.023*Math.sin(3*angle+type+y)
+      +(.09+.23*root)*Math.exp(-4.3*y)+.009*Math.sin(angle*11+y);
+    const bend=.064*Math.sin(t*Math.PI*1.85)*Math.sin(t*Math.PI);
+    position.setXYZ(i,fork.x*t+bend+radius*Math.sin(angle),y,
+      fork.z*t+.041*Math.sin(t*Math.PI)+radius*Math.cos(angle));
+    uv.setXY(i,u*3,y*.58);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
 function prototypeTree(type,level){
   const {height:h,width:w,taper}=species[type];
   const branches=[],leaves=[],rnd=random(199+type),jitter=random(2026+type);
   const point=(a,r,y)=>new THREE.Vector3(Math.cos(a)*r,y,Math.sin(a)*r);
   const base=point(0,0,0),fork=point(.3,.11+type*.036,2.75);
-  branches.push(limb(base,fork,.27,.19,level===0?10:6),
-    limb(fork,point(1,.22,h*.91),.2,.035,6));
-  if(level===0)for(let j=0;j<6;j++)
-    branches.push(limb(point(j*1.05,.48,0),point(j*1.05,.13,.82),.115,.08,5));
+  branches.push(level===0?bole(type,fork):limb(base,fork,.27,.19,6),
+    limb(fork,point(1,.22,h*.91),.21,.035,8));
   function spray(p,r,azimuth){
-    const g=new THREE.PlaneGeometry(r,r);
+    const divisions=level===0?2:1;
+    const g=new THREE.PlaneGeometry(r,r,divisions,divisions);
+    if(level===0){
+      const pos=g.attributes.position;
+      for(let j=0;j<pos.count;j++){
+        pos.setZ(j,-.26*(pos.getX(j)**2+pos.getY(j)**2)/r);
+      }
+      g.computeVertexNormals();
+    }
     const normal=g.attributes.normal;
     const shade=new Float32Array(normal.count*3);
     g.rotateX((jitter()-.5)*2.4).rotateY(azimuth);
@@ -71,9 +124,12 @@ function prototypeTree(type,level){
     const outward=p.clone().sub(new THREE.Vector3(0,h*.65,0)).normalize();
     for(let i=0;i<normal.count;i++){
       const v=new THREE.Vector3().fromBufferAttribute(normal,i);
-      v.lerp(outward,.58).normalize();
+      const pos=g.attributes.position;
+      v.multiplyScalar(.24).addScaledVector(outward,.68)
+        .addScaledVector(new THREE.Vector3().fromBufferAttribute(pos,i),.52/r).normalize();
       normal.setXYZ(i,v.x,v.y,v.z);
-      shade.fill(.49+.57*p.y/h+.21*jitter(),i*3,i*3+3);
+      const light=.30+.61*p.y/h+.22*jitter()+.13*Math.min(1,Math.hypot(p.x,p.z)/w);
+      shade.set([light*(.87+.27*jitter()),light,light*(.72+.4*jitter())],3*i);
     }
     g.setAttribute('color',new THREE.BufferAttribute(shade,3));
     leaves.push(g.translate(p.x,p.y,p.z));
@@ -81,12 +137,18 @@ function prototypeTree(type,level){
   for(let i=0;i<17;i++){
     const t=i/16,a=i*2.4+rnd()*.87;
     const radius=w*(.67+.35*rnd())*(1-t*t*t*.75)*(1-t*taper);
-    const y=4.12+(h-5.48)*t;
+    const y=3.88+(h-5.18)*t+.64*(rnd()-.5);
     const root=fork.clone().lerp(point(1,.22,h*.91),t*.84);
-    const joint=point(a-.26,radius*.49,y-.62);
+    const joint=point(a-.31+.39*rnd(),radius*.49,y-.62);
     const tip=point(a,radius*.84,y+.38*rnd());
     if(level<2){
-      branches.push(limb(root,joint,.104-.052*t,.059,5),limb(joint,tip,.061,.024,5));
+      if(level===0){
+        const elbow=root.clone().lerp(joint,.44);
+        elbow.y+=.22*(1-t);
+        elbow.x+=.12*Math.sin(a);
+        branches.push(limb(root,elbow,.122-.052*t,.087,7),limb(elbow,joint,.091,.059,6));
+      }else branches.push(limb(root,joint,.104-.052*t,.059,5));
+      branches.push(limb(joint,tip,.061,.024,5));
     }
     if(level===2){
       if(i%2===0){
@@ -98,13 +160,17 @@ function prototypeTree(type,level){
       continue;
     }
     for(let k=-1;k<=1;k++){
-      const end=point(a+k*.44,radius*(.52+rnd()*.58),y+.8*rnd());
-      if(level===0)branches.push(limb(k===0?tip:joint,end,.042,.012,4));
-      const count=level===0 ? 7 : 3;
+      const start=k===0?tip:joint;
+      const end=point(a+k*.48,radius*(.78+rnd()*.43),y+.56+.95*rnd());
+      if(level===0)branches.push(limb(start,end,.043,.018,5));
+      const count=level===0 ? 9 : 3;
       for(let j=0;j<count;j++){
-        const angle=jitter()*tau;
-        const offset=point(angle,jitter()*1.18,(jitter()-.5)*1.85);
-        spray(end.clone().add(offset),level===0 ? 1.31+.77*jitter() : 2.75,angle+j*2.4);
+        const angle=j*2.4+a+jitter()*.7;
+        const pivot=start.clone().lerp(end,.45+.55*jitter());
+        const offset=point(angle,.34+jitter()*.99,jitter()*1.57-.49);
+        const shoot=pivot.clone().add(offset);
+        if(level===0)branches.push(limb(pivot,shoot,.016,.004,3));
+        spray(shoot,level===0 ? 1.13+.63*jitter() : 2.64,angle);
       }
     }
   }
@@ -115,12 +181,20 @@ export function groveLevel(distance){
   return distance<80 ? 0 : distance<300 ? 1 : 2;
 }
 
-export function plantGrove(group,positions){
-  const bark=surface('wood'),spray=leafSpray(),wind={value:0};
+const prototypes=new Map();
+function geometryFor(type,level){
+  const key=type*3+level;
+  if(!prototypes.has(key))prototypes.set(key,prototypeTree(type,level));
+  return prototypes.get(key);
+}
+
+function groveMaterials(){
+  const bark=barkTexture(),spray=leafSpray(),wind={value:0};
   const wood=new THREE.MeshBasicMaterial({color:'#78614c',map:bark});
   wood.sunlit=new THREE.MeshStandardMaterial({color:wood.color,map:bark,roughness:.95,...relief(bark,.032)});
   const foliage=new THREE.MeshBasicMaterial({map:spray,alphaTest:.425,side:THREE.DoubleSide,vertexColors:true});
   foliage.sunlit=new THREE.MeshStandardMaterial({map:spray,alphaTest:.425,side:THREE.DoubleSide,vertexColors:true,roughness:.89});
+  foliage.userData.foliage=wind;
   foliage.sunlit.onBeforeCompile=shader=>{
     shader.uniforms.breeze=wind;
     shader.vertexShader='uniform float breeze;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
@@ -138,6 +212,11 @@ export function plantGrove(group,positions){
   };
   const distant=new THREE.MeshBasicMaterial({vertexColors:true});
   distant.sunlit=new THREE.MeshLambertMaterial({vertexColors:true});
+  return {wood,foliage,distant,wind};
+}
+
+export function plantGrove(group,positions){
+  const {wood,foliage,distant,wind}=groveMaterials();
   const rnd=random(73);
   const trees=positions.map(([x,z],i)=>{
     const type=(i+Math.floor(i/9))%4;
@@ -148,7 +227,7 @@ export function plantGrove(group,positions){
   });
   const batches=species.map(({name},type)=>[0,1,2].map(level=>{
     const capacity=trees.filter(t=>t.type===type).length;
-    return prototypeTree(type,level).map((g,j)=>{
+    return geometryFor(type,level).map((g,j)=>{
       const mesh=new THREE.InstancedMesh(g,j===0?wood:level===2?distant:foliage,capacity);
       mesh.name=name+' '+(j?'crown':'trunk')+' '+level;
       mesh.visible=false;
@@ -157,9 +236,13 @@ export function plantGrove(group,positions){
       return mesh;
     });
   }));
-  function update(local){
+  function update(local,include=null){
     let changed=false,near=false;
-    for(const tree of trees){
+    for(const [i,tree] of trees.entries()){
+      if(include && !include(i)){
+        if(tree.level!==-2){tree.level=-2;changed=true}
+        continue;
+      }
       const distance=Math.hypot(local.x-tree.x,local.z-tree.z,local.y-6);
       const level=groveLevel(distance);
       if(level!==tree.level){changed=true;tree.level=level}
@@ -168,6 +251,7 @@ export function plantGrove(group,positions){
     if(!changed)return near;
     for(const mesh of group.children)mesh.count=0;
     for(const tree of trees){
+      if(tree.level<0)continue;
       const [trunk,crown]=batches[tree.type][tree.level];
       trunk.setMatrixAt(trunk.count++,tree.matrix);
       crown.setMatrixAt(crown.count,tree.matrix);
@@ -187,4 +271,66 @@ export function plantGrove(group,positions){
     for(const levels of batches)for(const [trunk] of levels)trunk.material=enabled ? wood : plainWood;
   }
   return {update,wind,setMaterials};
+}
+
+// Replace only the nearest municipal instances. Tile matrices are axis-aligned
+// scales (diameter, height, diameter) and must retain their scenario ordering.
+export function streetGrove(parent,limit=64){
+  const {wood,foliage}=groveMaterials();
+  const batches=species.map(({name},type)=>geometryFor(type,0).map((g,j)=>{
+    const mesh=new THREE.InstancedMesh(g,j?foliage:wood,limit);
+    mesh.name='Street '+name+(j?' crown':' trunk');
+    mesh.visible=false;
+    mesh.count=0;
+    parent.add(mesh);
+    return mesh;
+  }));
+  const matrix=new THREE.Matrix4(),scale=new THREE.Vector3(),tint=new THREE.Color();
+  let previous=[];
+  return (open,eye)=>{
+    const nearby=[];
+    if(eye.y<85)for(const [tile,{mesh}] of open){
+      if(Math.abs(tile.x*250+125-eye.x)>210 || Math.abs(tile.z*250+125-eye.z)>210)continue;
+      const a=mesh.instanceMatrix.array;
+      for(let k=0;k<mesh.count*16;k+=16){
+        const x=a[k+12],z=a[k+14],distance=(x-eye.x)**2+(z-eye.z)**2+eye.y**2;
+        if(distance<80**2)nearby.push({mesh,k,x,z,distance});
+      }
+    }
+    nearby.sort((a,b)=>a.distance-b.distance);
+    nearby.length=Math.min(nearby.length,limit);
+    nearby.sort((a,b)=>a.mesh.id-b.mesh.id||a.k-b.k);
+    if(nearby.length===previous.length && nearby.every(({mesh,k},i)=>
+      previous[i].mesh===mesh && previous[i].k===k))return;
+
+    for(const {mesh,k,height,width} of previous){
+      const a=mesh.instanceMatrix.array;
+      a[k]=a[k+10]=width;
+      a[k+5]=height;
+      mesh.instanceMatrix.needsUpdate=true;
+    }
+    for(const pair of batches)for(const mesh of pair)mesh.count=0;
+    for(const item of nearby){
+      const {mesh,k,x,z}=item,a=mesh.instanceMatrix.array;
+      const width=item.width=a[k],height=item.height=a[k+5];
+      const seed=Math.abs(Math.round(x*137+z*53));
+      const type=seed%species.length,kind=species[type];
+      const [trunk,crown]=batches[type];
+      const radius=width/(kind.width*2);
+      matrix.makeRotationY(seed*.73).scale(scale.set(radius,height/kind.height,radius)).setPosition(x,0,z);
+      trunk.setMatrixAt(trunk.count++,matrix);
+      crown.setMatrixAt(crown.count,matrix);
+      crown.setColorAt(crown.count++,tint.set(kind.tint).multiplyScalar(.82+(seed%29)*.013));
+      a[k]=a[k+5]=a[k+10]=0;
+      mesh.instanceMatrix.needsUpdate=true;
+    }
+    previous=nearby;
+    for(const pair of batches)for(const mesh of pair){
+      mesh.visible=mesh.count>0;
+      if(!mesh.visible)continue;
+      mesh.instanceMatrix.needsUpdate=true;
+      if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+      mesh.computeBoundingSphere();
+    }
+  };
 }

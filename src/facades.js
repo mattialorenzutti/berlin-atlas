@@ -12,8 +12,8 @@ const profiles=[
 
 // Group vertical triangles by their two plan endpoints. Only panel continuous
 // walls, keeping the common height range where the base or parapet steps.
-export function facadeWalls(points,east,north,cx,cz){
-  const profile=profiles.find(([x,z])=>Math.abs(cx-x)<.05 && Math.abs(cz-z)<.05);
+export function facadeWalls(points,east,north,cx,cz,spacing=null){
+  const profile=spacing??profiles.find(([x,z])=>Math.abs(cx-x)<.05 && Math.abs(cz-z)<.05);
   if(!profile)return [];
   const [,,floor,bay,glass]=profile;
   const groups=new Map();
@@ -43,7 +43,7 @@ export function facadeWalls(points,east,north,cx,cz){
     const lowA=Math.min(...a.ys),lowB=Math.min(...b.ys);
     const highA=Math.max(...a.ys),highB=Math.max(...b.ys);
     const bottom=Math.max(lowA,lowB),top=Math.min(highA,highB);
-    if(width<7 || top-bottom<7 || Math.abs(height-(highA+highB-lowA-lowB)/2)>.01)continue;
+    if(width<(spacing?3.8:7) || top-bottom<7 || Math.abs(height-(highA+highB-lowA-lowB)/2)>.01)continue;
     walls.push({a,b,width,bottom,top,floor,bay,glass,cx,cz});
   }
   const entry=walls.filter(w=>w.bottom<.2).sort((a,b)=>b.width-a.width)[0];
@@ -55,8 +55,8 @@ export function facadeWalls(points,east,north,cx,cz){
 // One draw call for the whole group, including raised sills and entry canopies.
 export function facadeMesh(walls,material){
   const panels=[];
-  for(const {a,b,width,bottom,top,floor,bay,glass,entry} of walls){
-    const rows=Math.round((top-bottom)/floor),cols=Math.floor((width-.6)/bay);
+  for(const {a,b,width,bottom,top,floor,bay,glass,entry,shop} of walls){
+    const rows=Math.round((top-bottom)/floor),cols=Math.max(1,Math.floor((width-.6)/bay));
     const h=(top-bottom)/rows,w=(width-.6)/cols;
     const dx=(b.x-a.x)/width,dz=(b.z-a.z)/width;
     function panel(u,y,length,height,depth,color){
@@ -65,7 +65,7 @@ export function facadeMesh(walls,material){
       matrix.setPosition(a.x+dx*u,y,a.z+dz*u);
       panels.push([matrix,new THREE.Color(color)]);
     }
-    for(let r=0;r<rows;r++){
+    for(let r=shop?1:0;r<rows;r++){
       const y=bottom+r*h;
       panel(width/2,y+h-.18,width-.2,.16,.42,'#91918c');
       for(let c=0;c<cols;c++){

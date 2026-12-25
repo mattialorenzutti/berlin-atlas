@@ -1,4 +1,6 @@
+import {runderBlocks} from './runder-plan.js';
 import {square,governmentSites} from './square.js';
+import {boulevardStart} from './tiergarten-plan.js';
 import {gardenWings} from './palace.js';
 import {ARCH_DISTANCE,AXIS_LENGTH,stationAt} from './alignment.js';
 // Approximate extents traced on the supplied 736 × 462 plan, north to the right.
@@ -26,13 +28,17 @@ const plots=[
   [503,244,517,269,'court'],[509,298,546,311,'double'],[536,243,553,284,'double'],
   [557,244,569,270,'bar'],[574,244,590,270,'court'],[595,243,617,252,'bar'],
   [258,330,272,352,'bar'],[258,358,272,381,'bar'],[285,330,334,353,'double'],
-  [286,358,309,378,'u'],[312,358,328,369,'bar'],
-  [661,155,721,167,'comb'],[661,171,721,185,'double'],[661,189,721,200,'comb'],
-  [690,203,728,223,'u'],[690,238,728,252,'comb']
+  [286,358,309,378,'u'],[312,358,328,369,'bar']
 ];
 
 export const wings=[],courts=[];
-export const precinctCount=plots.length+4+governmentSites.length;
+// Main blocks south of Tiergarten. Rounded from the Ullstein sheet.
+// Bounds [west, east, north, south, courts along Z, height].
+const parkBlocks=[
+  [-530,-445,1198,1610,4,26],[-296,-211,1198,1610,4,26],
+  [-191,-105,1150,1402,0,36]
+];
+export const precinctCount=plots.length+parkBlocks.length+runderBlocks.length+4+governmentSites.length;
 function wing(x,z,w,d,h,round=false){
   wings.push({x,z,w,d,h,round});
 }
@@ -52,6 +58,17 @@ for(const [left,top,right,bottom,type] of plots){
   if(type==='bar'||type==='round')wing(x,z,w,d,type==='round'?45:h,type==='round');
   else court(x,z,w,d,h,type);
 }
+for(const [l,r,n,s,bays,h] of parkBlocks){
+  const w=r-l,d=s-n,x=(l+r)/2,z=(s+n)/2;
+  if(!bays){wing(x,z,w,d,h);continue}
+  courts.push({x,z,w,d});
+  const t=Math.min(20,w*.23);
+  for(const side of [-1,1])wing(x+side*(w-t)/2,z,t,d,h);
+  for(let i=0;i<=bays;i++)wing(x,n+t/2+i*(d-t)/bays,w-2*t,t,h);
+}
+// End wings of the garden court on the west side of the avenue.
+wing(-370.5,1600,149,20,26);
+wing(-370.5,1580,46,20,29);
 // Four corners framing the octagonal plaza, clear of its radial streets.
 export const circle={x:-287,z:stationAt(340),r:94};
 for(const sign of [-1,1])for(const end of [-1,1]){
@@ -63,7 +80,21 @@ for(const sign of [-1,1])for(const end of [-1,1]){
 // The square-facing west wall and the entrance towers have custom façades.
 wings.push(...gardenWings);
 court(-223,441,274,72,33,'double');
-court(197,441,222,72,33,'double');
+// The park face steps back at the east end. Retain the square-facing
+// arcade and the two courts of the 1942 model.
+function eastWing(left,right,start,end){
+  wing((left+right)/2,(start+end)/2,right-left,end-start,33);
+}
+eastWing(86,308,405,422);
+eastWing(86,232,460,477);
+eastWing(232,308,442,459);
+for(const x of [86,188])eastWing(x,x+17,422,460);
+eastWing(291,308,422,442);
+eastWing(215,232,442,460);
+// Continue the western garden range to the stepped Chancellery return.
+wing(-497,424,274,38,31);
+wing(-372,452,24,18,31);
+wing(-501,451,32,16,31);
 court(260,54,164,252,32,'double');
 wing(260,382,96,46,29);
 courts.push(square,...governmentSites,{x:0,z:ARCH_DISTANCE+119/2+800/2,w:316,d:800});
@@ -74,4 +105,4 @@ for(const direction of [-1,1]){
 }
 
 // Keep both pedestrian approaches clear in the replacement scenario.
-export const sidewalks=[-1,1].map(side=>({x:76*side,z:(1100+ARCH_DISTANCE)/2,w:32,d:ARCH_DISTANCE-1100}));
+export const sidewalks=[-1,1].map(side=>({x:76*side,z:(boulevardStart+ARCH_DISTANCE)/2,w:32,d:ARCH_DISTANCE-boulevardStart}));

@@ -75,8 +75,16 @@ function tuft(){
 
 // Reuse one instanced patch, anchored on a metre grid in the hall frame.
 // The camera moves inside a padded disk so new tufts start at zero height.
-export function grassTufts(parent,lawns,trees,compact){
-  const range=compact?7:11,pad=range+2,grid=compact?5:6,count=grid*grid;
+export function grassTufts(parent,lawns,trees,compact,grass){
+  const range=compact?17:29,pad=range+2,grid=compact?5:6,count=grid*grid;
+  // Each cell spreads its blades over a range of cutoffs. The cubic
+  // distribution retains a few tall blades well beyond the dense patch.
+  const reach=j=>range*(.24+.76*((j+.5)/count)**3);
+  const capacity=Array.from({length:count},(_,j)=>Math.ceil(Math.PI*(reach(j)+3)**2))
+    .reduce((a,b)=>a+b);
+  const limits=new THREE.InstancedBufferAttribute(new Float32Array(capacity),1);
+  const geometry=tuft();
+  geometry.setAttribute('bladeRange',limits);
   const material=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide});
   material.sunlit=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
   const centre={value:new THREE.Vector3()};
@@ -91,18 +99,20 @@ export function grassTufts(parent,lawns,trees,compact){
           normal*=faceDirection;
           nonPerturbedNormal=normal;
         `);
-      shader.vertexShader='uniform vec3 turfEye;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      shader.vertexShader='attribute float bladeRange; uniform vec3 turfEye;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
         float d=distance(turfEye,instanceMatrix[3].xyz);
-        transformed*=1.-smoothstep(${range*.58},${range}.0,d);
+        transformed.y*=1.-smoothstep(.42*bladeRange,bladeRange,d);
       `);
     };
     m.customProgramCacheKey=()=>'grass-'+range;
   }
-  const mesh=new THREE.InstancedMesh(tuft(),material,(2*pad+1)**2*count);
+  const mesh=new THREE.InstancedMesh(geometry,material,capacity);
   mesh.name='Civic lawn blades';
   mesh.visible=false;
   mesh.userData.receiveOnly=true;
+  mesh.userData.turfEye=centre;
+  mesh.userData.sod=grass;
   parent.add(mesh);
   const matrix=new THREE.Matrix4(),scale=new THREE.Vector3();
   let lastX,lastZ;
@@ -120,19 +130,25 @@ export function grassTufts(parent,lawns,trees,compact){
           for(let z=Math.max(top,cz-pad);z<Math.min(bottom,cz+pad);z++){
             if((x-cx)**2+(z-cz)**2>pad*pad)continue;
             const random=generator(Math.imul(x,73856093)^Math.imul(z,19349663));
+            const phase=Math.floor(random()*count);
             const trunks=trees.filter(([a,b])=>Math.abs(a-x)<=2 && Math.abs(b-z)<=2);
             for(let j=0;j<count;j++){
               const u=x+(j%grid+.23+.54*random())/grid;
               const v=z+(Math.floor(j/grid)+.23+.54*random())/grid;
               const rotation=random()*Math.PI*2,h=.6+.56*random();
+              const cutoff=reach((j+phase)%count);
+              // Keep all tufts that can enter view anywhere in this metre cell.
+              if((u-cx-.5)**2+(v-cz-.5)**2>(cutoff+.71)**2)continue;
               if(Math.min(u-left,right-u,v-top,bottom-v)<.57)continue;
               if(trunks.some(([a,b])=>Math.max(Math.abs(a-u),Math.abs(b-v))<1.04))continue;
               matrix.makeRotationY(rotation).scale(scale.set(1,h,1)).setPosition(u,.549,v);
+              limits.setX(mesh.count,cutoff);
               mesh.setMatrixAt(mesh.count++,matrix);
             }
           }
         }
       }
+      limits.needsUpdate=true;
       mesh.instanceMatrix.needsUpdate=true;
       mesh.computeBoundingSphere();
     }

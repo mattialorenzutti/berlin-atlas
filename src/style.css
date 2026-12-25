@@ -235,3 +235,11 @@ body.walking {grid-template-rows:1fr;overscroll-behavior:none;user-select:none;-
 @media(max-height:500px){
   .walking #history:not([hidden]) {bottom:12px}
 }
+
+#insignia.active {color:var(--signal)}
+#inspectCrown {width:100%;padding:12px;background:var(--signal);color:var(--ink);font-size:13px;font-weight:750}
+@media(max-width:480px){
+  #history button {padding-inline:7px;font-size:10px}
+  body:not(.walking) #history:not([hidden]) {right:50%;transform:translateX(50%);bottom:116px;white-space:nowrap}
+}
+.walking #status:not(.ready) {display:block!important;z-index:3}

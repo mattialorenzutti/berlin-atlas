@@ -6,6 +6,57 @@ const pants=['#233046','#4e606d','#39373a','#a19278','#36404c','#373e34'];
 const complexions=['#dfac86','#a66a4a','#764537','#c78a63','#f0c39e','#965838'];
 const haircuts=['#302624','#50362a','#ad7445','#292425','#d3b17c','#797472','#452d23'];
 
+// All face details use the head's local axes so they follow its turn.
+function portrait(loft,oval,shade,skin,hair,accent,style){
+  const feature=(color,x,y,z,w,h,d,n=8)=>oval(color,x,y,z,w,h,d,true,n);
+  const brow=shade(hair,.46),lip=new THREE.Color(skin).lerp(new THREE.Color('#853e38'),.52);
+  loft(skin,[
+    [0,-.114,.054,.023,.027,0,.63],[0,-.104,.039,.044,.057],
+    [0,-.083,.02,.062,.074],[0,-.055,.008,.073,.089],
+    [0,-.024,.001,.082,.099],[0,-.009,0,.084,.099],
+    [0,.008,0,.082,.095,0,.73],[0,.023,0,.084,.102],
+    [0,.061,0,.085,.101],[0,.094,0,.077,.09],[0,.12,0,.052,.064]
+  ],20,true);
+  for(const side of [-1,1]){
+    feature(skin,side*.082,-.012,-.003,.014,.032,.02);
+    feature(shade(skin,.61),side*.092,-.009,0,.006,.018,.01);
+    feature(brow,side*.035,.021,.092,.022,.004,.007);
+    feature('#d1bba5',side*.033,.004,.087,.014,.005,.006);
+    feature('#382824',side*.032,.004,.092,.005,.005,.003);
+    feature(brow,side*.034,.009,.089,.015,.002,.005);
+    if(style===4)feature('#262933',side*.04,.003,.098,.039,.024,.013);
+  }
+  loft(skin,[[0,-.039,.099,.014,.01,0,.55],[0,-.03,.111,.016,.014],
+    [0,-.019,.107,.012,.015],[0,.022,.093,.008,.01]],10,true);
+  feature(lip,0,-.065,.094,.022,.006,.006);
+  feature(shade(lip,.47),0,-.064,.1,.021,.0018,.002);
+  if(style===4)feature('#262933',0,.007,.105,.024,.005,.005);
+  if(style===0)loft(hair,[[0,-.121,.047,.035,.043],[0,-.104,.039,.052,.063],
+    [0,-.079,.013,.071,.087],[0,-.043,-.012,.079,.083]],14,true);
+  // The hairline recedes above the temples and wraps behind the ears.
+  loft(hair,[[0,-.071,-.061,.054,.046],[0,-.018,-.045,.081,.069],
+    [0,.031,-.024,.092,.093],[0,.073,-.004,.095,.109],
+    [-.006,.115,0,.078,.091],[-.011,.137,0,.048,.062],[-.01,.145,0,.018,.02]],16,true);
+  if(style===1||style===5){
+    const drop=style===1?.226:.122;
+    loft(hair,[[0,-drop,-.071,.082,.057],[0,-drop*.78,-.065,.103,.068],
+      [0,-.025,-.054,.101,.081],[0,.066,-.036,.094,.082]],14,true);
+  }
+  if(style===2)feature(hair,0,.103,-.102,.067,.063,.069,12);
+  if(style===3||style===6){
+    feature(accent,0,.094,0,.105,.082,.122,16);
+    loft(shade(accent,.76),[[0,.042,0,.106,.12],[0,.07,0,.108,.123]],16,true);
+    if(style===3)feature(accent,0,.052,.105,.098,.009,.095,16);
+  }else if(style===1||style===5){
+    for(const side of [-1,1])
+      loft(hair,[[side*.081,-.118,0,.013,.018],[side*.086,-.026,.012,.017,.038],
+        [side*.076,.056,.038,.022,.042],[side*.048,.106,.047,.029,.039]],8,true);
+  }else if(style!==0){
+    loft(hair,[[-.032,.057,.081,.037,.023],[-.015,.082,.074,.076,.038],
+      [0,.108,.06,.074,.044],[.014,.136,.036,.049,.035]],12,true);
+  }
+}
+
 function figure(person,id,close){
   let seed=Math.imul(id+71,2654435761)>>>0;
   const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
@@ -17,29 +68,40 @@ function figure(person,id,close){
   const shoes=pick(['#282527','#ded6c9','#533b2f']),accent=pick(coats);
   const style=id%7,bag=!seated && id%4===1,scarf=id%5===2;
   const stride=walking?(random()>.5?1:-1)*(.14+random()*.14):.035;
-  const hip=seated?.58:.94,lean=seated?.085:walking?.032:0;
+  const hip=seated?.58:.94,lean=seated?(id%2?.138:.07):walking?.046:phone?.058:.019;
+  const shift=walking||seated?0:(id%2?-.043:.047);
+  const nod=phone?.42:seated?(id%2?.18:.06):walking?.085:.028;
+  const pitchCos=Math.cos(nod),pitchSin=Math.sin(nod);
   const yaw=seated?(id%2?.34:-.32):(random()-.5)*.51,side=Math.sin(yaw),front=Math.cos(yaw);
   const pos=[],colors=[],indices=[],tint=new THREE.Color();
   const cos=Math.cos(person.angle),sin=Math.sin(person.angle);
-  const N=close?8:4;
+  const N=close?12:4;
+  const shade=(color,k)=>new THREE.Color(color).multiplyScalar(k);
+  const trim=shade(coat,.56),seam=shade(coat,.32);
+  const waist=slim?.155:.179;
   // Elliptic sections follow the limb axis. Duplicate neither the seam nor the caps.
   function loft(color,rows,n=N,head=false){
     tint.set(color);
     const start=pos.length/3;
-    for(const [x,y,z,w,d,tilt=0] of rows){
+    for(const [x,y,z,w,d,tilt=0,light=1] of rows){
       const ct=Math.cos(tilt),st=Math.sin(tilt);
       for(let i=0;i<n;i++){
         const t=i*2*Math.PI/n,r=d*Math.cos(t);
         let u=x+w*Math.sin(t),v=y-r*st,q=z+r*ct;
         if(head){
+          const forward=q*pitchCos+(v+.09)*pitchSin;
+          v=(v+.09)*pitchCos-q*pitchSin-.09;
+          q=forward;
           const a=u*front+q*side;
           q=lean+.022+q*front-u*side;
           u=a;
           v+=hip+.685;
         }
+        // Settle the hip over the supporting foot, then counterbalance the shoulders.
+        u+=shift*Math.min(1,Math.max(0,(v-.14)/.75),1-(v-hip)*.7);
         u*=broad;
         pos.push(person.x+u*cos+q*sin,person.base+v*height,person.z+q*cos-u*sin);
-        const k=.85+.15*Math.cos(t-.65);
+        const k=light*(.89+.11*Math.cos(t-.65));
         colors.push(Math.round(255*k*tint.r),Math.round(255*k*tint.g),Math.round(255*k*tint.b));
       }
     }
@@ -51,40 +113,75 @@ function figure(person,id,close){
     for(let i=1;i<n-1;i++)indices.push(start,start+i+1,start+i,last,last+i,last+i+1);
   }
   function oval(color,x,y,z,w,h,d,head=false,n=6){
+    if(close){
+      const rows=[-1,-.74,0,.74,1].map(f=>{
+        const r=Math.sqrt(1-.96*f*f);
+        return [x,y+h*f,z,w*r,d*r];
+      });
+      return loft(color,rows,n,head);
+    }
     loft(color,[[x,y-h,z,w*.42,d*.42],[x,y,z,w,d],[x,y+h,z,w*.47,d*.47]],n,head);
   }
   for(const sign of [-1,1]){
-    const step=sign*stride,x=.092*sign;
+    const step=sign*stride,x=sign*(walking?.083:seated?.101:.118);
     const foot=seated?.55+sign*(id%2?.06:-.045):step;
-    const knee=seated?.416:step*.55+.046;
-    const leg=[[x,.085,foot,.052,.063],[x,.45,knee,.069,.075,seated?-.59:0],[sign*.078,hip+.025,0,.087,.091,seated?-1.36:0]];
-    if(close){
-      leg.splice(1,0,[x,.286,foot*.47+knee*.53,.064,.068]);
-      leg.splice(3,0,[x,seated?.548:.66,seated?.34:knee*.65,.084,.085,seated?-1.37:0]);
-      leg.splice(1,0,[x,.127,foot,.06,.069]);
-    }
+    const knee=seated?.416:walking?step*.55+.046:step*.54+.012;
+    const calf=foot*.47+knee*.53;
+    const leg=close?[
+      [x,.105,foot,.059,.068,0,.62],[x,.132,foot,.062,.07],
+      [x,.153,foot,.056,.061,.12,.75],[x,.18,foot*.8+knee*.2,.059,.067,-.08],
+      [x,.32,calf,.066,.073],[x,.417,knee,.064,.075,seated?-.45:.1,.78],
+      [x,.465,knee,.07,.08,seated?-.76:0],
+      [x,seated?.539:.56,seated?.36:knee*.86,.076,.082,seated?-1.27:0],
+      [x,seated?.58:.745,seated?.23:knee*.5,.088,.095,seated?-1.5:0],
+      [sign*.084,hip,0,.098,.112,seated?-1.57:0,.65]
+    ]:[[x,.085,foot,.052,.063],[x,.45,knee,.069,.075,seated?-.59:0],[sign*.078,hip+.025,0,.087,.091,seated?-1.36:0]];
     loft(trousers,leg);
-    if(close)loft('#beb9ae',[[x,.001,foot+.052,.062,.131],[x,.025,foot+.052,.065,.134]]);
-    loft(shoes,[[x,close?.025:0,foot+.052,.064,.133],[x,.073,foot+.047,.061,.124],[x,.128,foot,.049,.06]],close?8:4);
+    if(close){
+      loft(shoes,[[x,.024,foot+.052,.06,.133],[x,.059,foot+.05,.06,.132],
+        [x,.076,foot+.043,.056,.12],[x,.104,foot+.015,.055,.083],[x,.136,foot,.052,.065]]);
+      loft(shoes==='#ded6c9'?'#f4eee1':'#292627',[[x,.001,foot+.052,.058,.132],[x,.012,foot+.052,.063,.136],[x,.03,foot+.052,.062,.135]]);
+      for(let i=0;i<3;i++)oval('#a69d90',x,.087+.009*i,foot+.122-.017*i,.034,.004,.006);
+    }else loft(shoes,[[x,0,foot+.052,.064,.133],[x,.073,foot+.047,.061,.124],[x,.128,foot,.049,.06]],4);
   }
-  const hem=seated?-.046:id%4===0?-.197:-.083;
-  loft(coat,[[0,hip+hem,0,.214,.15],[0,hip+.032,0,.198,.14],[0,hip+.18,lean*.25,slim?.148:.18,.114],
-    [0,hip+.415,lean,.197,.133],[0,hip+.49,lean,.185,.104],[0,hip+.527,lean,.076,.083]],close?10:6);
-  loft(skin,[[0,hip+.48,lean,.068,.065],[0,hip+.645,lean+.026,.055,.06]],6);
+  const hem=seated?-.046:id%4===0?-.197:-.06;
+  // Shared contour for the cloth and its zipper, with compression near the waist.
+  const jacket=close?[
+    [0,hip+hem,0,.197,.14,0,.62],[0,hip+hem+.015,0,.202,.145],
+    [0,hip+.048,0,.185,.133],[0,hip+.079,lean*.1,.181,.126,.05,.82],
+    [0,hip+.098,lean*.18,.188,.133,-.04],[0,hip+.128,lean*.2,waist+.009,.115,0,.82],
+    [0,hip+.185,lean*.32,waist,.116],[0,hip+.33,lean*.83,.194,.14],
+    [0,hip+.404,lean,.202,.129],[0,hip+.455,lean,.201,.11],
+    [0,hip+.486,lean,.162,.094],[0,hip+.51,lean,.087,.078,0,.65]
+  ]:[[0,hip+hem,0,.203,.14],[0,hip+.18,lean*.25,waist,.114],
+    [0,hip+.415,lean,.197,.133],[0,hip+.49,lean,.185,.104],[0,hip+.527,lean,.076,.083]];
+  loft(coat,jacket,close?16:6);
+  loft(shade(skin,.73),[[0,hip+.48,lean,.068,.065],[0,hip+.645,lean+.026,.055,.06]],N);
   for(const sign of [-1,1]){
     const bent=phone&&sign===1;
     const gesture=person.pose==='talk'&&sign===-1;
     const rest=seated && id%2===0;
-    const elbow=seated?.126:gesture?.042:-sign*stride*.35;
-    const hand=seated?.332:bent?.323:gesture?.286:-sign*stride*.82+.066;
-    const wrist=hip+(seated?.09:bent?.356:gesture?.24:-.07);
-    const hx=sign*(rest?.051:seated?.122:bent?.136:gesture?.189:.222);
-    loft(coat,[[hx,wrist,hand,.048,.049,bent?-1.94:gesture?-1.78:seated?-1.08:0],
+    const elbow=seated?(id%2?.201:.132):gesture?.042:-sign*stride*.35-.022;
+    const hand=seated?(id%2?.326:.298):bent?.323:gesture?.286:-sign*stride*.82+.066;
+    const wrist=hip+(seated?(rest?.074:.04):bent?.356:gesture?.24:-.041);
+    const hx=sign*(rest?.041:seated?.108:bent?.136:gesture?.189:.222);
+    const cuff=bent?-2.03:gesture?-1.79:seated?-1.22:0;
+    const ex=sign*.222;
+    if(close){
+      const forearm=(f,r,light=1)=>[hx+(ex-hx)*f,wrist+(hip+.18-wrist)*f,hand+(elbow-hand)*f,r,r*1.1,cuff,light];
+      loft(trim,[forearm(0,.045),forearm(.106,.046)]);
+      loft(coat,[forearm(.1,.05,.76),forearm(.18,.055),forearm(.27,.051,.83),
+        forearm(.63,.061),forearm(.86,.062,.78),
+        [ex,hip+.18,elbow,.065,.07,cuff*.52],[sign*.218,hip+.228,elbow*.84,.061,.069,-.09,.8],
+        [sign*.211,hip+.26,elbow*.75,.069,.074],
+        [sign*.198,hip+.39,lean,.076,.086],[sign*.189,hip+.438,lean,.073,.08],
+        [sign*.179,hip+.467,lean,.057,.062],[sign*.167,hip+.484,lean,.026,.033]],10);
+    }else loft(coat,[[hx,wrist,hand,.048,.049,cuff],
       [sign*.228,hip+.18,elbow,.062,.067,bent||gesture?-.86:seated?-.5:0],
-      [sign*.18,hip+.435,lean,.077,.084],[sign*.168,hip+.474,lean,.052,.058]],close?7:4);
+      [sign*.18,hip+.435,lean,.077,.084],[sign*.168,hip+.474,lean,.052,.058]],4);
     if(close){
       const raised=bent||seated||gesture;
-      const tilt=raised?-1.55:0,dy=raised?0:-.061,dz=raised?.06:0;
+      const tilt=seated?-1.21:raised?-1.55:0,dy=seated?(rest?-.014:-.03):raised?0:-.061,dz=raised?.06:0;
       loft(skin,[[hx,wrist+dy*2,hand+dz*2,.029,.019,tilt],
         [hx,wrist+dy,hand+dz,.044,.031,tilt],[hx,wrist,hand,.032,.028,tilt]],6);
       oval(skin,hx-sign*.035,wrist+dy*.74,hand+dz+.012,.014,.025,.021);
@@ -94,12 +191,35 @@ function figure(person,id,close){
   }
   if(bag){
     loft('#795039',[[0,hip+.042,-.184,.146,.078],[0,hip+.31,-.179,.16,.096],[0,hip+.45,-.144,.112,.066]],N);
-    if(close)loft('#52382a',[[0,hip+.083,-.248,.111,.027],[0,hip+.21,-.25,.119,.037]],6);
+    if(close){
+      loft('#52382a',[[0,hip+.083,-.248,.111,.027],[0,hip+.21,-.25,.119,.037]]);
+      loft('#362c26',[[0,hip+.197,-.251,.116,.038],[0,hip+.208,-.251,.116,.038]]);
+      oval('#af9062',0,hip+.286,-.276,.035,.021,.006);
+    }
   }
   if(scarf)oval(accent,0,hip+.522,lean,.122,.055,.129);
   if(close){
-    loft('#373534',[[0,hip+hem,.15,.006,.005],[0,hip+.032,.14,.006,.005],[0,hip+.18,lean*.25+.115,.006,.005],[0,hip+.415,lean+.133,.006,.005],[0,hip+.489,lean+.105,.006,.005]],4);
-    if(scarf)loft(accent,[[-.058,hip+.245,lean+.122,.041,.02],[-.052,hip+.49,lean+.118,.05,.025]],5);
+    loft(seam,jacket.map(([x,y,z,w,d,t=0])=>[x,y-d*Math.sin(t),z+d*Math.cos(t),.006,.004]),6);
+    if(id%2){
+      // Folded hood and two cords.
+      loft(trim,[[0,hip+.304,lean-.122,.052,.041],[0,hip+.433,lean-.131,.154,.083],
+        [0,hip+.514,lean-.044,.151,.143],[0,hip+.55,lean-.04,.125,.112]]);
+      for(const side of [-1,1]){
+        const x=side*.046;
+        loft('#d6c9aa',[[x,hip+.31+side*.022,lean+.133,.004,.004],
+          [x,hip+.41,lean+.132,.004,.004],[x,hip+.505,lean+.086,.005,.005]],5);
+      }
+    }else loft(trim,[[0,hip+.484,lean,.106,.099],[0,hip+.535,lean,.096,.089],[0,hip+.55,lean,.087,.082]]);
+    for(const side of [-1,1]){
+      loft(trim,[[side*.14,hip+.021,.094,.009,.01],[side*.092,hip+.142,lean*.25+.099,.009,.009]],6);
+      if(id%4===0)for(const i of [2,6,7,8]){
+        const [,y,z,,d]=jacket[i];
+        oval('#57473e',side*.044,y,z+d-.001,.011,.011,.007);
+      }
+    }
+    if(scarf)loft(accent,[[-.058,hip+.245,lean+.122,.041,.02],[-.052,hip+.49,lean+.118,.05,.025]],8);
+    portrait(loft,oval,shade,skin,hair,accent,style);
+    return {pos,colors,indices};
   }
   // Chin, cheeks, temples, crown and a separately turned hairline.
   loft(skin,[[0,-.103,.031,.047,.056],[0,-.042,.008,.082,.095],[0,.052,0,.089,.104],[0,.112,0,.055,.07]],N,true);
@@ -110,48 +230,46 @@ function figure(person,id,close){
     oval(accent,0,.105,0,.109,.076,.127,true,N);
     if(style===3)oval(accent,0,.068,.092,.099,.013,.104,true);
   }
-  if(close){
-    for(const sign of [-1,1]){
-      oval(skin,sign*.085,-.013,-.008,.016,.034,.024,true);
-      oval(hair,sign*.036,.028,.089,.024,.005,.009,true);
-      oval('#342727',sign*.035,.006,.094,.012,.006,.005,true);
-      if(style===4)oval('#262933',sign*.04,.003,.098,.041,.025,.015,true);
-    }
-    oval(skin,0,-.018,.101,.015,.033,.024,true);
-    oval('#794540',0,-.06,.094,.022,.004,.004,true);
-    if(style===0)oval(hair,0,-.08,.036,.073,.037,.061,true);
-    if(style===4)oval('#262933',0,.007,.105,.024,.005,.005,true);
-  }
   return {pos,colors,indices};
 }
 
 // A shared draw and a compact index list. Only swap indices when someone
 // crosses a detail threshold. Shadow baking always uses the simpler silhouette.
 export function visitors(parent,people,compact){
-  const positions=[],colors=[],triangles=[],ranges=[],casters=[];
+  // Pack each figure as we go to avoid growing multi-million-element JS arrays.
+  const parts=[],ranges=[],casters=[];
+  let vertices=0,count=0;
   for(const [id,person] of people.entries()){
     const bounds=new THREE.Box3();
     function append(close){
       const {pos,colors:rgb,indices}=figure(person,id,close);
-      const start=triangles.length,base=positions.length/3;
-      positions.push(...pos);
-      colors.push(...rgb);
-      for(const i of indices)triangles.push(base+i);
+      const start=count;
+      for(let i=0;i<indices.length;i++)indices[i]+=vertices;
+      parts.push({offset:vertices*3,start,pos:new Float32Array(pos),rgb:new Uint8Array(rgb),indices:new Uint32Array(indices)});
+      vertices+=pos.length/3;
+      count+=indices.length;
       if(!close)bounds.setFromArray(pos);
-      return {start,end:triangles.length};
+      return {start,end:count};
     }
     const far=append(false);
     casters.push({...far,bounds});
     ranges.push({person,far,near:append(true),level:-1});
   }
   const geometry=new THREE.BufferGeometry();
-  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
-  geometry.setAttribute('color',new THREE.Uint8BufferAttribute(colors,3,true));
-  geometry.setIndex(triangles);
+  const positions=new Float32Array(vertices*3),colors=new Uint8Array(vertices*3),triangles=new Uint32Array(count);
+  for(const part of parts){
+    positions.set(part.pos,part.offset);
+    colors.set(part.rgb,part.offset);
+    triangles.set(part.indices,part.start);
+  }
+  geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));
+  geometry.setAttribute('color',new THREE.BufferAttribute(colors,3,true));
+  geometry.setIndex(new THREE.BufferAttribute(triangles,1));
   geometry.computeVertexNormals();
   const normals=geometry.attributes.normal;
-  geometry.setAttribute('normal',new THREE.Int8BufferAttribute(
-    Int8Array.from(normals.array,v=>Math.round(127*v)),3,true));
+  const packed=new Int8Array(normals.array.length);
+  for(let i=0;i<packed.length;i++)packed[i]=Math.round(normals.array[i]*127);
+  geometry.setAttribute('normal',new THREE.BufferAttribute(packed,3,true));
   const all=geometry.index;
   const near=compact?23:38,far=compact?290:500;
   // Any two detailed figures are at most two near radii apart. Bound the
@@ -170,6 +288,7 @@ export function visitors(parent,people,compact){
   geometry.setIndex(active);
   const mesh=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({vertexColors:true}));
   mesh.name='Großer Platz · visitors';
+  mesh.userData.visitors=true;
   mesh.userData.lampCaster=casters;
   mesh.userData.lampIndex=all;
   parent.add(mesh);

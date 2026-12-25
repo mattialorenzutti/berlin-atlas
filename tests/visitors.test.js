@@ -50,3 +50,23 @@ test('mobile crowds avoid the fountain and fit the shared index buffer across th
     assert.ok(mesh.geometry.drawRange.count<=mesh.geometry.index.count);
   }
 });
+
+test('close visitors carry smooth normals and keep their shoes on the paving in every pose',()=>{
+  for(const person of poses){
+    const group=new THREE.Group();
+    const update=visitors(group,[person],false);
+    update(new THREE.Vector3(person.x,2,person.z));
+    const mesh=group.children[0],g=mesh.geometry;
+    assert.equal(mesh.userData.visitors,true);
+    const {position,normal}=g.attributes;
+    assert.equal(normal.count,position.count);
+    assert.ok(normal.normalized);
+    const vector=new THREE.Vector3();
+    let floor=Infinity;
+    for(const i of new Set(g.index.array.subarray(0,g.drawRange.count))){
+      floor=Math.min(floor,position.getY(i));
+      assert.ok(Math.abs(vector.fromBufferAttribute(normal,i).length()-1)<.01);
+    }
+    assert.ok(Math.abs(floor-person.base)<.002);
+  }
+});

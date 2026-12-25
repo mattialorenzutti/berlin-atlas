@@ -1,0 +1,25 @@
+Sony Center · Berlin Atlas 2026
+
+Geometry
+Land Berlin, 3D-Gebäudemodelle im Level of Detail 2, dl-de/zero-2-0.
+https://daten.berlin.de/datensaetze/3d-gebaudemodelle-im-level-of-detail-2-lod-2-3c7c49af
+Tiles 389_5818 and 389_5819, EPSG:25833. The GLB stores the IDs of the
+eight building and core records and the 24 roof records. The model removes
+local ground offsets and trims overlapping roof peaks under the ring.
+The shared outer joints of the 24 municipal sectors locate the ring.
+The 48 fabric panels, glazing, cable net, bearings, mast, facade trim and
+paving are illustrative reconstructions. Heights are approximate.
+https://www.birdair.com/birdair-portfolio/the-sony-center/
+https://www.tensinet.com/index.php/projects-database/projects?id=4056&view=project
+
+Photographs (CC0 1.0)
+Perituss, Sony Berlin Cupola 2015, Wikimedia Commons.
+https://commons.wikimedia.org/wiki/File:Sony_Berlin_Cupola_2015.jpg
+Rectified samples of inner facade bays and membrane with adjusted exposure.
+
+Greg Zaal, Potsdamer Platz, Poly Haven, captured 5 November 2016.
+https://polyhaven.com/a/potsdamer_platz
+Glass and entrance samples from the BahnTower repeated on outside walls,
+cores and some courtyard elevations. Reflection treatment and baked
+colours match potsdamer-towers.glb. No full photogrammetric survey.
+https://creativecommons.org/publicdomain/zero/1.0/

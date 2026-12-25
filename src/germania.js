@@ -1,87 +1,15 @@
+import {parcels,runderContext} from './runder-plan.js';
 import {hallExterior} from './hall-exterior.js';
 import {promenade} from './promenade.js';
-import {square,squareBuildings,entrance} from './square.js';
+import {avenuePlans,boulevardStart} from './tiergarten-plan.js';
+import {square,squareBuildings} from './square.js';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {wings,courts,circle,sidewalks} from './precincts.js';
-import {AXIS_ANGLE,HALL,ARCH_DISTANCE,AXIS_LENGTH,RUNDER_PLATZ,crossingAt} from './scenario.js';
+import {AXIS_ANGLE,HALL,ARCH_DISTANCE,AXIS_LENGTH} from './scenario.js';
 
-export function buildPrecincts(project,material){
-  const parts=[],panels=[];
-  function shaded(geometry,x,y,z,brightness=1){
-    const geo=geometry.index?geometry.toNonIndexed():geometry;
-    const normal=geo.attributes.normal;
-    const colors=new Float32Array(normal.count*3);
-    for(let i=0;i<normal.count;i++){
-      const shade=.53+.42*normal.getY(i)-.25*normal.getX(i)+.12*normal.getZ(i);
-      colors.fill(brightness*shade,i*3,i*3+3);
-    }
-    geo.setAttribute('color',new THREE.BufferAttribute(colors,3));
-    return geo.translate(x,y,z);
-  }
-  const add=(...args)=>parts.push(shaded(...args));
-  const box=(x,y,z,w,h,d,t)=>add(new THREE.BoxGeometry(w,h,d),x,y,z,t);
-  const drum=(x,y,z,r,h,t,n=64)=>add(new THREE.CylinderGeometry(r,r,h,n),x,y,z,t);
-  for(const {x,z,w,d,h,round} of wings){
-    if(round){
-      add(new THREE.CylinderGeometry(1,1,h,32).scale(w/2,1,d/2),x,h/2,z);
-      for(let i=0;i<48;i++){
-        const a=i*Math.PI/24;
-        drum(x+w*.5*Math.sin(a),h/2,z+d*.5*Math.cos(a),1.6,h-6,1.25,6);
-      }
-      add(new THREE.CylinderGeometry(1,1,3,48).scale(w/2+3,1,d/2+3),x,h,z,1.12);
-      add(new THREE.SphereGeometry(1,32,10,0,Math.PI*2,0,Math.PI/2).scale(w/2,19,d/2),x,h,z);
-    }else{
-      box(x,h/2,z,w,h,d);
-      box(x,h+.8,z,w+1.4,1.6,d+1.4,1.08);
-      box(x,h+2.6,z,w-3,2,d-3,.76);
-      box(x,h-1.3,z,w+.2,.66,d+.2,.77);
-      box(x,1.1,z,w+.2,2.2,d+.2,.82);
-    }
-  }
-  // Compare uses a single massing slab. Germania supplies its own paving.
-  for(const court of courts){
-    if(court===square)continue;
-    const {x,z,w,d}=court;
-    box(x,.25,z,w,.5,d,.59);
-  }
-  for(const {x,z,w,d} of sidewalks){
-    box(x,.23,z,w,.46,d,.55);
-    box(Math.sign(x)*61,.28,z,2,.56,d,.96);
-  }
-  // Station cornices and the framing of the main entrance.
-  for(const side of [-1,1]){
-    box(0,37,AXIS_LENGTH+side*89,806,2,8,1.1);
-    box(0,40,AXIS_LENGTH+side*86,166,5,19);
-    for(const x of [-84,84])box(x,20,AXIS_LENGTH+side*90,7,40,10);
-  }
-  const archZ=ARCH_DISTANCE;
-  for(const face of [-1,1]){
-    const z=archZ+face*60;
-    for(const side of [-1,1]){
-      const x=side*56;
-      box(x,6,z,58,11,6,.82);
-      box(x,52,z,44,75,1.4,.51);
-      for(const offset of [-22,-9,9,22]){
-        const px=x+offset;
-        box(px,14,z,7,6,9);
-        drum(px,54,z+face*2,2.65,74,1.18,16);
-        box(px,91,z+face*2,7,4,7,1.16);
-      }
-    }
-    for(const y of [94,99,115])box(0,y,z,174,3,9,1.12);
-    box(0,106,z,152,9,2,.68);
-    for(let i=0;i<25;i++){
-      const angle=(i+.5)*Math.PI/25;
-      add(new THREE.BoxGeometry(3.5,5,3).rotateZ(angle-Math.PI/2),
-        29.6*Math.cos(angle),60+29.6*Math.sin(angle),z,i===12?1.25:1);
-    }
-  }
-  drum(0,.34,RUNDER_PLATZ.z,RUNDER_PLATZ.r,.68,.72);
-  drum(0,.4,RUNDER_PLATZ.z,72,.8,.56);
-  drum(circle.x,.32,circle.z,circle.r,.64,.68);
-  drum(circle.x,1,circle.z,52,2,.94);
-  drum(circle.x,2,circle.z,37,2,.36);
+// Shared with the standalone Unreal export, in local metres.
+export function buildHallAndSquare({box,drum,add,panels,plinth=add}){
   function fluted(x,y,z,r,h){
     const shaft=new THREE.CylinderGeometry(r,r,h,32,1,true);
     const p=shaft.attributes.position;
@@ -126,19 +54,6 @@ export function buildPrecincts(project,material){
     g.setAttribute('color',new THREE.BufferAttribute(rgb,3));
     panels.push(g);
   }});
-  const bases=[];
-  function plinth(geometry,...args){
-    // Use the cylinder's unwrapped UVs and keep its seam closed.
-    const drum=geometry.type==='CylinderGeometry';
-    const g=shaded(geometry,...args);
-    const {normal,position,uv}=g.attributes;
-    for(let i=0;i<uv.count;i++){
-      const x=position.getX(i),y=position.getY(i),z=position.getZ(i);
-      if(drum && Math.abs(normal.getY(i))<.5)uv.setXY(i,uv.getX(i)*9,y/2);
-      else uv.setXY(i,(Math.abs(normal.getX(i))>.7?z:x)/2,(Math.abs(normal.getY(i))>.7?z:y)/2);
-    }
-    bases.push(g);
-  }
   // Great Hall, interpreted from the supplied scale model.
   box(0,40,0,310,80,310);
   for(const y of [4,72,81])box(0,y,0,315,5,315,1.13);
@@ -149,7 +64,6 @@ export function buildPrecincts(project,material){
       const base=side===1 ? plinth : add;
       base(new THREE.BoxGeometry(6,2,6),x,7,z,1.15);
       base(new THREE.CylinderGeometry(2.94,2.94,2,16),x,9,z,1.1);
-
       drum(x,56.8,z,2.8,1.8,1.12,16);
       box(x,58.5,z,6.2,1.6,6.2,1.17);
     }
@@ -195,11 +109,132 @@ export function buildPrecincts(project,material){
   drum(0,275,0,15,21,.55);
   for(let i=0;i<24;i++)drum(16*Math.sin(i*Math.PI/12),275,16*Math.cos(i*Math.PI/12),1,21,1.2,8);
   drum(0,286.5,0,19,3);
+}
+
+export function buildPrecincts(project,material){
+  const parts=[],panels=[];
+  function shaded(geometry,x,y,z,brightness=1){
+    const geo=geometry.index?geometry.toNonIndexed():geometry;
+    const normal=geo.attributes.normal;
+    const colors=new Float32Array(normal.count*3);
+    for(let i=0;i<normal.count;i++){
+      const shade=.53+.42*normal.getY(i)-.25*normal.getX(i)+.12*normal.getZ(i);
+      colors.fill(brightness*shade,i*3,i*3+3);
+    }
+    geo.setAttribute('color',new THREE.BufferAttribute(colors,3));
+    return geo.translate(x,y,z);
+  }
+  const add=(...args)=>parts.push(shaded(...args));
+  const box=(x,y,z,w,h,d,t)=>add(new THREE.BoxGeometry(w,h,d),x,y,z,t);
+  const drum=(x,y,z,r,h,t,n=64)=>add(new THREE.CylinderGeometry(r,r,h,n),x,y,z,t);
+  for(const {x,z,w,d,h,round} of wings){
+    if(round){
+      add(new THREE.CylinderGeometry(1,1,h,32).scale(w/2,1,d/2),x,h/2,z);
+      for(let i=0;i<48;i++){
+        const a=i*Math.PI/24;
+        drum(x+w*.5*Math.sin(a),h/2,z+d*.5*Math.cos(a),1.6,h-6,1.25,6);
+      }
+      add(new THREE.CylinderGeometry(1,1,3,48).scale(w/2+3,1,d/2+3),x,h,z,1.12);
+      add(new THREE.SphereGeometry(1,32,10,0,Math.PI*2,0,Math.PI/2).scale(w/2,19,d/2),x,h,z);
+    }else{
+      box(x,h/2,z,w,h,d);
+      box(x,h+.8,z,w+1.4,1.6,d+1.4,1.08);
+      box(x,h+2.6,z,w-3,2,d-3,.76);
+      box(x,h-1.3,z,w+.2,.66,d+.2,.77);
+      box(x,1.1,z,w+.2,2.2,d+.2,.82);
+    }
+  }
+  // Extrude the actual outlines, keeping the yards open through the roof.
+  const path=ring=>ring.map(([x,z])=>new THREE.Vector2(x,-z));
+  const context=[],oldContext=[],oldRange=[],newCorner=[];
+  for(const block of parcels){
+    const {outer,holes,h}=block;
+    const shape=new THREE.Shape(path(outer));
+    for(const ring of holes)shape.holes.push(new THREE.Path(path(ring)));
+    const solid=new THREE.ExtrudeGeometry(shape,{depth:h,bevelEnabled:false});
+    solid.rotateX(-Math.PI/2);
+    if(runderContext.includes(block)){
+      (block.year?oldContext:context).push(shaded(solid,0,0,0));
+      continue;
+    }
+    const target=block.year===1942?oldRange:block.year===2026?newCorner:parts;
+    target.push(shaded(solid,0,0,0));
+    for(const ring of [outer,...holes])for(let i=0;i<ring.length;i++){
+      const [x,z]=ring[i],[u,v]=ring[(i+1)%ring.length];
+      const cornice=new THREE.BoxGeometry(Math.hypot(u-x,v-z)+.5,1.6,1.5);
+      target.push(shaded(cornice.rotateY(Math.atan2(z-v,u-x)),(x+u)/2,h+.6,(z+v)/2,1.1));
+    }
+  }
+  // Compare uses a single massing slab. Germania supplies its own paving.
+  for(const court of courts){
+    if(court===square)continue;
+    const {x,z,w,d}=court;
+    box(x,.25,z,w,.5,d,.59);
+  }
+  for(const {x,z,w,d} of sidewalks){
+    box(x,.23,z,w,.46,d,.55);
+    box(Math.sign(x)*61,.28,z,2,.56,d,.96);
+  }
+  // Station cornices and the framing of the main entrance.
+  for(const side of [-1,1]){
+    box(0,37,AXIS_LENGTH+side*89,806,2,8,1.1);
+    box(0,40,AXIS_LENGTH+side*86,166,5,19);
+    for(const x of [-84,84])box(x,20,AXIS_LENGTH+side*90,7,40,10);
+  }
+  const archZ=ARCH_DISTANCE;
+  for(const face of [-1,1]){
+    const z=archZ+face*60;
+    for(const side of [-1,1]){
+      const x=side*56;
+      box(x,6,z,58,11,6,.82);
+      box(x,52,z,44,75,1.4,.51);
+      for(const offset of [-22,-9,9,22]){
+        const px=x+offset;
+        box(px,14,z,7,6,9);
+        drum(px,54,z+face*2,2.65,74,1.18,16);
+        box(px,91,z+face*2,7,4,7,1.16);
+      }
+    }
+    for(const y of [94,99,115])box(0,y,z,174,3,9,1.12);
+    box(0,106,z,152,9,2,.68);
+    for(let i=0;i<25;i++){
+      const angle=(i+.5)*Math.PI/25;
+      add(new THREE.BoxGeometry(3.5,5,3).rotateZ(angle-Math.PI/2),
+        29.6*Math.cos(angle),60+29.6*Math.sin(angle),z,i===12?1.25:1);
+    }
+  }
+
+  drum(circle.x,.32,circle.z,circle.r,.64,.68);
+  drum(circle.x,1,circle.z,52,2,.94);
+  drum(circle.x,2,circle.z,37,2,.36);
+  const bases=[];
+  buildHallAndSquare({box,drum,add,panels,plinth:(geometry,...args)=>{
+    // Use the cylinder's unwrapped UVs and keep its seam closed.
+    const drum=geometry.type==='CylinderGeometry';
+    const g=shaded(geometry,...args);
+    const {normal,position,uv}=g.attributes;
+    for(let i=0;i<uv.count;i++){
+      const x=position.getX(i),y=position.getY(i),z=position.getZ(i);
+      if(drum && Math.abs(normal.getY(i))<.5)uv.setXY(i,uv.getX(i)*9,y/2);
+      else uv.setXY(i,(Math.abs(normal.getX(i))>.7?z:x)/2,(Math.abs(normal.getY(i))>.7?z:y)/2);
+    }
+    bases.push(g);
+  }});
   const root=new THREE.Group();
   const setWalk=promenade(root,material,{box,drum,add});
   const mesh=new THREE.Mesh(mergeGeometries(parts),material);
   const hall=hallExterior(material,mergeGeometries(bases));
-  mesh.add(root,hall.group);
+  mesh.context=new THREE.Mesh(mergeGeometries(context),new THREE.MeshBasicMaterial({vertexColors:true,color:0xb3aba0}));
+  const historic=new THREE.Mesh(mergeGeometries(oldRange),material);
+  const corner=new THREE.Mesh(mergeGeometries(newCorner),material);
+  const historicContext=new THREE.Mesh(mergeGeometries(oldContext),mesh.context.material);
+  mesh.context.add(historicContext);
+  mesh.add(root,hall.group,mesh.context,historic,corner);
+  mesh.setPotsdamer=modern=>{
+    historic.visible=historicContext.visible=!modern;
+    corner.visible=modern;
+  };
+  mesh.setPotsdamer(false);
   const slab=new THREE.BoxGeometry(square.w,.5,square.d);
   mesh.squareBase=new THREE.Mesh(shaded(slab,square.x,.25,square.z,.59),material);
   mesh.add(mesh.squareBase);
@@ -216,18 +251,23 @@ export function buildPrecincts(project,material){
 // Leave a gap perpendicular to Straße des 17. Juni so both original
 // carriageways and the gate approach stay visible on either ground layer.
 export function addAvenue(project,roadMaterial){
-  let approach;
-  for(const side of [-1,1]){
-    const end=side<0?405:AXIS_LENGTH-90;
-    const points=side<0?
-      [[-entrance,end],[entrance,end],[entrance,477],[60,crossingAt(60)-23],[-60,crossingAt(-60)-23],[-entrance,477]]:
-      [[-60,end],[60,end],[60,crossingAt(60)+23],[-60,crossingAt(-60)+23]];
+  const approach=[];
+  for(const points of avenuePlans){
     const shape=new THREE.Shape(points.map(([x,z])=>new THREE.Vector2(x,-z)));
     const road=new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(-Math.PI/2),roadMaterial);
     road.position.set(HALL.x,.4,HALL.z);
     road.rotation.y=AXIS_ANGLE;
     project.add(road);
-    if(side<0)approach=road;
+    approach.push(road);
   }
+  const length=AXIS_LENGTH-90-boulevardStart;
+  const onward=new THREE.Mesh(new THREE.PlaneGeometry(120,length).rotateX(-Math.PI/2),roadMaterial);
+  onward.position.set(HALL.x,.4,HALL.z);
+  onward.rotation.y=AXIS_ANGLE;
+  onward.translateZ(boulevardStart+length/2);
+  const {uv,position}=onward.geometry.attributes;
+  for(let i=0;i<uv.count;i++)uv.setXY(i,position.getX(i),-position.getZ(i)-boulevardStart-length/2);
+  project.add(onward);
+  approach.push(onward);
   return approach;
 }

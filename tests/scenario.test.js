@@ -8,7 +8,7 @@ import {buildPrecincts} from '../src/germania.js';
 import * as THREE from 'three';
 
 test('proposed wings, internal courts and plaza are covered by the scenario mask',()=>{
-  assert.equal(precinctCount,80);
+  assert.equal(precinctCount,88);
   for(const {x,z} of [...wings,...courts,circle]){
     const p=pointOnAxis(z,x);
     assert.ok(conflicts(p.x,p.z,1,1));
@@ -189,5 +189,45 @@ test('palace walk stays clear at eye level and joins both adjacent surfaces',()=
     const origin=mesh.localToWorld(new THREE.Vector3(x,2.3,z));
     const dir=new THREE.Vector3(dx,0,dz).transformDirection(mesh.matrixWorld);
     assert.equal(new THREE.Raycaster(origin,dir,0,len).intersectObject(project).length,0);
+  }
+});
+
+test('both south walks have level returns and matching ramp landings',async()=>{
+  const {walk,lamps}=await import('../src/promenade.js');
+  const {floorAt,walkerCollision}=await import('../src/walking.js');
+  const mesh=buildPrecincts(new THREE.Group(),new THREE.MeshBasicMaterial());
+  mesh.updateMatrixWorld();
+  for(const s of [-1,1]){
+    for(const [x,z,h] of [[37.5,395.5,.65],[37.5,440.5,.65],[37.5,472.5,.65],[37.5,475,.525],[42.5,475,.525]]){
+      const p=pointOnAxis(z,s*x);
+      const ray=new THREE.Raycaster(new THREE.Vector3(p.x,2,p.z),new THREE.Vector3(0,-1,0));
+      assert.ok(Math.abs(ray.intersectObject(mesh)[0].point.y-h)<.001);
+      assert.ok(Math.abs(floorAt(p.x,p.z,true)-h)<.001);
+    }
+    for(const modern of [true,false]){
+      const blocked=walkerCollision({germania:true,modern});
+      for(let z=391;z<=486;z++){
+        const p=pointOnAxis(z,s*37.5);
+        assert.ok(!blocked(p.x,p.z));
+      }
+    }
+    assert.equal(lamps.filter(([x,z])=>x===s*34 && z>405).length,3);
+    assert.ok(walk.some(([l,r,t,b])=>l<s*155 && s*155<r && t<395 && b>395));
+  }
+});
+
+test('the park paths and tree lines stop clear of the oblique crossing',async()=>{
+  const {southApproach,parkTrees}=await import('../src/south-approach.js');
+  const group=new THREE.Group();
+  const park=southApproach(group);
+  park.update(new THREE.PerspectiveCamera(),true,0);
+  group.updateMatrixWorld();
+  for(const [x,z] of parkTrees)assert.ok(Math.abs(z-crossingAt(x))>30);
+  for(let x=-110;x<=265;x+=5){
+    const ray=new THREE.Raycaster(new THREE.Vector3(x,25,0),new THREE.Vector3(0,-1,0));
+    for(const offset of [-20,-16,0,16,20]){
+      ray.ray.origin.z=crossingAt(x)+offset;
+      assert.equal(ray.intersectObject(group).length>0,Math.abs(offset)===20);
+    }
   }
 });

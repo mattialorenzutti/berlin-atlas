@@ -1,11 +1,33 @@
+import {runderConflict} from './runder-plan.js';
+import {surfaces} from './tiergarten-plan.js';
 import {eastLinks} from './square.js';
 import {northConflict} from './north-plan.js';
 import {wings,courts,circle,sidewalks} from './precincts.js';
-import {HALL,AXIS_ANGLE,AXIS_LENGTH,ARCH_DISTANCE,RUNDER_PLATZ} from './alignment.js';
+import {HALL,AXIS_ANGLE,AXIS_LENGTH,ARCH_DISTANCE,RUNDER_PLATZ,crossingAt} from './alignment.js';
 export * from './alignment.js';
 const sin=Math.sin(AXIS_ANGLE),cos=Math.cos(AXIS_ANGLE);
 const strips=new Map();
-for(const footprint of [...wings,...courts,...sidewalks,...eastLinks,
+// Small segments bound the oblique lanes and paths without removing trees
+// from the entire rectangle between their endpoints.
+const links=[
+  {x:-370.5,z:1384,w:149,d:372}, // garden court
+  {x:-497,z:460,w:274,d:34}, // west return
+  {x:240,z:1035,w:180,d:110} // southeast park margin
+];
+for(const {kind,points} of surfaces){
+  if(kind!=='street' && kind!=='path')continue;
+  for(let i=0;i<points.length/2-1;i++){
+    const a=points[i],b=points[i+1],c=points.at(-1-i),d=points.at(-2-i);
+    const n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/10);
+    for(let j=0;j<n;j++){
+      const mid=(j+.5)/n;
+      const centre=k=>((a[k]+c[k])*(1-mid)+(b[k]+d[k])*mid)/2;
+      const extent=k=>Math.max(Math.abs(a[k]-c[k]),Math.abs(b[k]-d[k]))+Math.abs(b[k]-a[k])/n+3;
+      links.push({x:centre(0),z:centre(1),w:extent(0),d:extent(1)});
+    }
+  }
+}
+for(const footprint of [...links,...wings,...courts,...sidewalks,...eastLinks,
   {x:0,z:0,w:315,d:315},{x:0,z:ARCH_DISTANCE,w:170,d:119},
   {x:0,z:AXIS_LENGTH,w:800,d:180}]){
   const {z,d}=footprint;
@@ -14,6 +36,14 @@ for(const footprint of [...wings,...courts,...sidewalks,...eastLinks,
     strips.get(i).push(footprint);
   }
 }
+// Only applied to LoD2 records that would be removed in the 1942 plan.
+// Use the same projected centre for the streaming and overview batches.
+export function potsdamerRecord(x,z){
+  const dx=x-HALL.x,dz=z-HALL.z;
+  const u=dx*cos-dz*sin,v=dx*sin+dz*cos;
+  return u<345 && ((v>980 && v<1290 && u>43) || (v>=1290 && v<1465 && u>105));
+}
+
 export function conflicts(x,z,w,d){
   if(northConflict(x,z,w,d))return true;
   const dx=x-HALL.x,dz=z-HALL.z;
@@ -21,6 +51,13 @@ export function conflicts(x,z,w,d){
   const a=(Math.abs(sin)*w+cos*d)/2,b=(cos*w+Math.abs(sin)*d)/2;
   if(along+a < -158 || along-a>AXIS_LENGTH+90 || Math.abs(across)>1250+b)return false;
   if(along+a>=0 && Math.abs(across)<=60+b)return true;
+  if(runderConflict(across,along,b,a))return true;
+  if(along+a>=477 && along-a<=490 && across+b>=-360 && across-b<=308)return true;
+  if(along+a>=493 && along-a<=640 && across+b>=-360 && across-b<=304){
+    const offset=Math.abs(along-crossingAt(across));
+    if(Math.abs(offset-20)<=4+a+.13*b)return true;
+  }
+  if(along+a>=490 && along-a<=524 && Math.abs(across)<=252+b)return true;
   if(Math.hypot(Math.max(0,Math.abs(across)-b),Math.max(0,Math.abs(along-RUNDER_PLATZ.z)-a))<=RUNDER_PLATZ.r)return true;
   if(Math.hypot(Math.max(0,Math.abs(across-circle.x)-b),Math.max(0,Math.abs(along-circle.z)-a))<=circle.r)return true;
   for(let i=Math.floor((along-a)/100);i<=Math.floor((along+a)/100);i++){

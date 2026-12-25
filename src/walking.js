@@ -1,4 +1,6 @@
 import {pool} from './reflecting-pool.js';
+import {runderConflict} from './runder-plan.js';
+import {parkTrees,trees2026,seats,lights,surfaceHeight,boulevardStart,approachEnd} from './tiergarten-plan.js';
 import {AXIS_ANGLE,HALL,ARCH_DISTANCE,AXIS_LENGTH,pointOnAxis} from './alignment.js';
 import {basin,northWings,northPoint} from './north-plan.js';
 import {wings} from './precincts.js';
@@ -29,11 +31,20 @@ export function starts(germania,modern){
     {...axis('Portico test',3.9,170.6,1.06,.34),test:'portico'},
     {...axis('Steps test',2.7,178.7,-.95,.09),test:'steps'},
     reich,
+    axis('Tiergarten',0,526,0,.17),
+    axis('OKW',37,465,0,.07),
     axis('Palace walk',-37,459,0,.08),
     ...(modern?[{...axis('Reflecting pool',0,pool.z+pool.d/2+.57,0,.01),pool:true},
       {...axis('Atmosphere test',0,pool.z+pool.d/2+.57,0,.01),pool:true,test:'atmosphere'},
       {...axis('Rays · grove',-74,238,-2.12,.21),test:'atmosphere',view:'shafts'},
-      axis('Wochenmarkt',34,298,pi/2,.025)]:[]),
+      axis('Wochenmarkt',34,298,pi/2,.025),
+      axis('Potsdamer Platz',93,1455,.90,.08),
+      {label:'Sony Center · Forum',view:'sony',x:-1382,z:1017,yaw:-.41,pitch:1.22,wideFov:96},
+      {label:'Potsdamer towers',view:'towers',x:-1163,z:1066,yaw:-1.72,pitch:.34},
+      axis('Potsdamer arcades',112,1439,.81,.035),
+      axis('Café and gallery',193.12,1368.82,.83,.02),
+      axis('Return to Runder Platz',292,1301,-2.22,.07),
+      axis('Park walk',225,1553,.31,.04)]:[]),
     gate,
     {label:'Großes Becken',...northPoint(0,24),yaw:-basin.angle,pitch:.04}
   ];
@@ -44,13 +55,19 @@ function local(x,z,origin,a){
   return [u*Math.cos(a)-v*Math.sin(a),u*Math.sin(a)+v*Math.cos(a)];
 }
 
-export function floorAt(x,z,germania){
+export function floorAt(x,z,germania,modern=false){
   if(!germania)return 0;
   const [u,v]=local(x,z,HALL,AXIS_ANGLE);
   if(Math.abs(u)<=steps.width/2 && v>=155 && v<=steps.foot)
     return steps.floor+clamp((steps.foot-v)/steps.run,0,steps.count)*steps.rise;
+  if(v>473 && v<=477 && Math.abs(u)>=33 && Math.abs(u)<=44)return .4+(477-v)*.0625;
   if(walk.some(([l,r,t,b])=>u>=l && u<=r && v>=t && v<=b))return .65;
   if(u>=-242 && u<=210 && v>=156 && v<=405)return .54;
+  if(v>=443 && (v<=boulevardStart || (u>92 && v<=approachEnd))){
+    const ground=surfaceHeight(u,v,modern);
+    if(ground || v>=477)return ground;
+  }
+  if(v>boulevardStart && v<ARCH_DISTANCE && Math.abs(u)>=60 && Math.abs(u)<=92)return .46;
   if(Math.abs(u)<61 && v>405 && v<AXIS_LENGTH)return .4;
   return 0;
 }
@@ -73,7 +90,10 @@ export function barriers(modern,trees=true){
   }
   for(let x=-72;x<=72;x+=8)add(x,164,5.4);
   for(const [x,z] of lamps)add(x,z,1);
+  if(trees)for(const [x,z] of modern?trees2026:parkTrees)add(x,z,.46);
   if(modern){
+    for(const [x,z] of seats)add(x,z,2.5,2.1);
+    for(const [x,z] of lights)add(x,z,.18);
     if(trees)for(const [x,z] of groves)add(x,z,.46);
     for(const [i,edge,length,offset] of seatRuns){
       const [x,z]=lawns[i][edge],[a,b]=lawns[i][(edge+1)%4];
@@ -92,7 +112,7 @@ export function barriers(modern,trees=true){
   return rects;
 }
 
-export function walkerCollision({germania,modern,cityBlocked,trees}){
+export function walkerCollision({germania,modern,cityBlocked,trees,rows=[]}){
   const rects=germania?barriers(modern,trees):[];
   return (x,z)=>{
     const [rx,rz]=local(x,z,places.reichstag,-.0292);
@@ -101,7 +121,9 @@ export function walkerCollision({germania,modern,cityBlocked,trees}){
     if(Math.abs(gx)<6 && [-15,-9.3,-3.6,3.6,9.3,15].some(k=>Math.abs(gz-k)<1.35))return true;
     if(germania){
       const [u,v]=local(x,z,HALL,AXIS_ANGLE);
-      if(contains(rects,u,v))return true;
+      if(modern && trees!==false && u>191 && u<351 && v>1397 && v<1648 &&
+        rows.some(([a,b])=>(u-a)**2+(v-b)**2<.56**2))return true;
+      if(contains(rects,u,v)||runderConflict(u,v,.33,.33,true,modern))return true;
       if(z< -420){
         const [a,b]=local(x,z,basin,basin.angle);
         if((Math.abs(a)<basin.width/2 && b<0 && b> -basin.length) || contains(northWings,a,b))return true;
@@ -111,7 +133,7 @@ export function walkerCollision({germania,modern,cityBlocked,trees}){
   };
 }
 
-export function advance(p,right,forward,seconds,fast,blocked,germania){
+export function advance(p,right,forward,seconds,fast,blocked,germania,modern=false){
   const magnitude=Math.hypot(right,forward);
   if(!magnitude)return false;
   const delta=Math.min(seconds,.1)*(fast?8:3.2)/Math.max(1,magnitude);
@@ -120,10 +142,10 @@ export function advance(p,right,forward,seconds,fast,blocked,germania){
   const count=Math.ceil(Math.max(Math.abs(dx),Math.abs(dz))/.2);
   const x=p.x,z=p.z;
   for(let i=0;i<count;i++){
-    const floor=floorAt(p.x,p.z,germania);
+    const floor=floorAt(p.x,p.z,germania,modern);
     const nx=p.x+dx/count,nz=p.z+dz/count;
-    if(dx && !blocked(nx,p.z) && Math.abs(floorAt(nx,p.z,germania)-floor)<.72)p.x=nx;
-    if(dz && !blocked(p.x,nz) && Math.abs(floorAt(p.x,nz,germania)-floor)<.72)p.z=nz;
+    if(dx && !blocked(nx,p.z) && Math.abs(floorAt(nx,p.z,germania,modern)-floor)<.72)p.x=nx;
+    if(dz && !blocked(p.x,nz) && Math.abs(floorAt(p.x,nz,germania,modern)-floor)<.72)p.z=nz;
   }
   return p.x!==x || p.z!==z;
 }

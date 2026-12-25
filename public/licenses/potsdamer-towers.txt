@@ -1,0 +1,25 @@
+Potsdamer Platz · photographic facade study for Berlin Atlas
+============================================================
+
+Geometry
+Land Berlin, 3D-Gebäudemodelle im Level of Detail 2, dl-de/zero-2-0.
+https://daten.berlin.de/datensaetze/3d-gebaudemodelle-im-level-of-detail-2-lod-2-3c7c49af
+Tile 389_5818. The three CityGML IDs are stored in the GLB node extras.
+The terrain offset is removed per building.
+
+Photographs (CC0 1.0)
+Gravitatas, Kollhoff-Tower and 1 Alte Potsdamer Straße skyscrapers, 16 October 2026.
+https://commons.wikimedia.org/wiki/File:Kollhoff-Tower_and_1_Alte_Potsdamer_Stra%C3%9Fe_skyscrapers.jpg
+Brick bays, crown and ceramic cladding.
+
+Greg Zaal, Potsdamer Platz, Poly Haven, captured 5 November 2016.
+https://polyhaven.com/a/potsdamer_platz
+https://api.polyhaven.com/info/potsdamer_platz
+Glass elevations and entrance details.
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Samples are reprojected, graded to the atlas palette, fitted to generalized
+walls and repeated or mirrored where coverage is incomplete. Reflections
+are attenuated in the glass textures and remain fixed in the images.
+Roof tones, access arrangements, shop fronts
+and the proposed 2026 public realm are illustrative.

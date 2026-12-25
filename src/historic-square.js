@@ -57,7 +57,6 @@ export function historicSquare(){
   for(const s of [-1,1])for(let x=76;x<=172;x+=24){
     // Keep the entire 1.6 m plinth outside the hall steps.
     if(x-.8>steps.width/2)positions.push([s*x,172]);
-    if(s>0)positions.push([x,395]);
   }
   for(const [x,z] of positions){
     box(x,.59,z,1.6,.14,1.6,.6);

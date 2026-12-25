@@ -1,0 +1,284 @@
+// Local metres, +Z south. Digitisation and interpretation in docs/south-approach.md.
+import {crossingAt,RUNDER_PLATZ} from './alignment.js';
+import {arc,inside,parcels} from './runder-plan.js';
+import {potsdamerEdge} from './potsdamer-edge.js';
+import {entrance} from './square.js';
+
+export const halfRoad=33,walkEdge=45,treeLine=50;
+export const southJunction=1109;
+const flare=1694;
+export const boulevardStart=1750;
+const near=x=>crossingAt(x)-23,far=x=>crossingAt(x)+23;
+const rim=RUNDER_PLATZ.z-RUNDER_PLATZ.r;
+const {r,z}=RUNDER_PLATZ;
+const throat=74;
+export const avenuePlans=[
+  [[-entrance,405],[entrance,405],[entrance,490.38],[halfRoad,490.38],[halfRoad,near(halfRoad)],
+    [-halfRoad,near(-halfRoad)],[-halfRoad,490.38],[-entrance,490.38]],
+  [[-halfRoad,far(-halfRoad)],[halfRoad,far(halfRoad)],[halfRoad,z-throat],[-halfRoad,z-throat]],
+  [[-halfRoad,z+throat],[halfRoad,z+throat],[halfRoad,flare],[60,boulevardStart],
+    [-60,boulevardStart],[-halfRoad,flare]]
+];
+
+// Shared by the ground mesh, collision checks and the plan comparison.
+export const surfaces=[],surfaces2026=[];
+const planting=[];
+let phase=0;
+function patch(kind,y,points){
+  const piece={kind,y,points,phase};
+  if(phase!==2026)surfaces.push(piece);
+  if(phase!==1942)surfaces2026.push(piece);
+}
+const at=(v,x)=>typeof v==='function'?v(x):v;
+function band(kind,y,l,r,a,b){
+  patch(kind,y,[[l,at(a,l)],[r,at(a,r)],[r,at(b,r)],[l,at(b,l)]]);
+}
+// A continuous strip with mitred joints. Half-width can taper at the tie-in.
+function strip(kind,y,vertices){
+  const left=[],right=[];
+  const normal=([x,z],[u,v])=>{
+    const d=Math.hypot(u-x,v-z);
+    return [(z-v)/d,(u-x)/d];
+  };
+  vertices.forEach(([x,z,w,opposite=w],i)=>{
+    const prev=Math.max(1,i);
+    const a=normal(vertices[prev-1],vertices[prev]);
+    const j=Math.min(i,vertices.length-2);
+    const b=normal(vertices[j],vertices[j+1]);
+    const k=1/(1+a[0]*b[0]+a[1]*b[1]);
+    const dx=k*(a[0]+b[0]),dz=k*(a[1]+b[1]);
+    left.push([x+dx*w,z+dz*w]);right.push([x-dx*opposite,z-dz*opposite]);
+  });
+  patch(kind,y,left.concat(right.reverse()));
+}
+
+// Cover conflicting present-day road stubs only within the redesigned land.
+band('park',.06,-360,304,477,near);
+band('park',.06,-114,92,far,1055);
+phase=1942;
+patch('park',.07,[[-119,965],[214,960],[332,930],[325,1100],[315,1138],[-209,1194],[-209,1120]]);
+phase=2026;
+patch('park',.07,[[-119,965],[214,960],[332,930],[323,988],[183,1042],[76,1070],[33,1080],[-209,1194],[-209,1120]]);
+phase=0;
+patch('plinth',.09,[[-541,1179],[-391,1134],[310,1134],[320,1260],[286,1300],
+  [203,1523],[171,1602],[339,1634],[321,1715],[481,1752],[415,1960],
+  [269,1895],[109,1836],[98,1784],[128,1716],[67,1716],
+  [-93,1693],[-163,1660],[-212,1647],[-211,1610],[-541,1610]]);
+// Formal garden between the two west ranges. Beds and edging are illustrative.
+band('stone',.19,-445,-296,1198,1570);
+for(let v=1210;v<1560;v+=90){
+  band('grass',.21,-410,-331,v,v+75);
+  for(const x of [-429,-312])for(let i=0;i<5;i++)planting.push([x,v+8+i*15]);
+}
+band('stone',.32,232,308,459,477);
+band('grass',.22,-634,-517,443,462);
+band('grass',.22,-485,-384,443,462);
+band('stone',.32,-634,-360,462,477);
+
+for(const s of [-1,1]){
+  const outer=s<0?-360:308;
+  band('stone',.43,s*halfRoad,outer,477,490);
+  band('edge',.415,s*halfRoad,outer,490,490.38);
+  for(const [a,b] of [[490.38,near],[far,1084],[1134,rim+7]]){
+    if(s>0 && a===1134)phase=1942;
+    band('stone',.46,s*halfRoad,s*walkEdge,a,b);
+    band('edge',.47,s*halfRoad,s*(halfRoad+.5),a,b);
+    band('edge',.48,s*(walkEdge-.5),s*walkEdge,a,b);
+  }
+  phase=0;
+  patch('stone',.46,[[s*halfRoad,z+r-7],[s*walkEdge,z+r-7],[s*walkEdge,flare],
+    [s*91,boulevardStart],[s*60,boulevardStart],[s*halfRoad,flare]]);
+  patch('edge',.47,[[s*halfRoad,z+r-7],[s*(halfRoad+.5),z+r-7],[s*(halfRoad+.5),flare],
+    [s*60.5,boulevardStart],[s*60,boulevardStart],[s*halfRoad,flare]]);
+  for(const [a,b] of [[490.38,near],[far,1084]]){
+    band('grass',.42,s*walkEdge,s*55,a,b);
+  }
+  for(let v=502;v<near(s*treeLine)-8;v+=13)planting.push([s*treeLine,v]);
+  for(let v=608;v<1081;v+=13)planting.push([s*treeLine,v]);
+  // Short lateral rows inferred from the film model, clipped by the approach.
+  for(let x=63;x<=245;x+=13)for(const v of [502,515]){
+    if(v<near(s*x)-15)planting.push([s*x,v]);
+  }
+  // Continuous east-west footways stop at the carriageway opening.
+  const end=s<0?-360:304;
+  for(const sign of [-1,1]){
+    band('stone',.33,s*halfRoad,end,x=>crossingAt(x)+sign*17,x=>crossingAt(x)+sign*23);
+    band('edge',.35,s*halfRoad,end,x=>crossingAt(x)+sign*16.6,x=>crossingAt(x)+sign*17);
+  }
+}
+// The last six metres connect the avenue to the exposed base road.
+for(const sign of [-1,1]){
+  band('apron',.3,-halfRoad,halfRoad,x=>crossingAt(x)+sign*17,x=>crossingAt(x)+sign*23);
+}
+// Long central reservation with a break at the south cross street.
+for(const [a,b] of [[598,1084],[1134,rim]]){
+  phase=a===1134?1942:0;
+  band('stone',.46,-7,7,a,b);
+  band('grass',.48,-6,6,a+2,b-2);
+}
+
+phase=0;
+
+// Twin arms around the long island, merging into the current streets at
+// the limits of this study. Avoid drawing the possible tunnel ramps as lanes.
+function connector(line,y){
+  strip('stone',y-.05,line.map(([x,v,w])=>[x,v,w+4]));
+  strip('street',y,line);
+}
+connector([[-595,1259,6],[-562,1223,8],[-545,1181,9],[-524,1162,10],
+  [-447,1140,10],[-386,1120,10],[-336,1116,10]],.27);
+phase=1942;
+connector([[229,1109,9],[296,1115,7],[342,1121,6]],.27);
+for(const sign of [-1,1]){
+  const lane=southJunction+sign*14;
+  connector([[-340,1116+sign*4,5],[-283,lane+4,7],[-211,lane,7],
+    [191,lane,7],[233,1109+sign*4,5]],.28);
+}
+phase=0;
+// Fillets tie each transverse arm into the central avenue.
+for(const side of [-1,1])for(const dir of [-1,1]){
+  const x=side*halfRoad,v=southJunction+dir*21;
+  patch('fillet',.29,[[x,v],[x+side*16,v],[x+side*8,v+dir*2],[x+side*3,v+dir*6],[x,v+dir*15]]);
+}
+// Diagonal to Potsdamer Platz. End within the round paving and the base road.
+phase=1942;
+const diagonal=[[61,z-51,12],[159,1401,11],[266,1316,10],[327,1261,6]];
+strip('stone',.26,diagonal.map(([x,v,w])=>[x,v,w+5]));
+strip('street',.31,diagonal);
+
+// The 2026 connection uses the gap between the real towers. The street
+// stays north of the pedestrian route, with a break in the avenue median.
+phase=2026;
+for(const [a,b] of [[1134,1289],[1326,rim]]){
+  band('stone',.46,-7,7,a,b);
+  band('grass',.48,-6,6,a+2,b-2);
+}
+for(const [a,b] of [[1136,1291],[1323,1432]]){
+  band('stone',.46,33,39,a,b);
+  band('edge',.47,33,33.5,a,b);
+}
+for(const sign of [-1,1]){
+  const lane=southJunction+sign*14;
+  connector([[-340,1116+sign*4,5],[-283,lane+4,7],[-211,lane,7],
+    [33,lane,7],[63,1129+sign*5,5]],.28);
+}
+connector([[60,1127,7],[138,1172,5],[193,1200,5],[235,1220,5],[277,1214,5],[334,1206,5]],.31);
+connector([[270,1135,2.8],[281,1214,2.8]],.32);
+connector([[80,1138,3],[188,1140,3],[252,1134,3],[275,1141,3],[342,1136,3]],.31);
+connector([[271,1135,4],[264,1111,4],[258,1065,4],[242,1024,3]],.32);
+// Potsdamer Straße and the return towards the north-south avenue.
+connector([[31,1308,11],[116,1297,11],[223,1281,8],[319,1268,7],[337,1267,6]],.35);
+connector([[31,1090,6],[148,1056,5],[242,1018,4],[275,1000,4]],.33);
+// The south storefronts are set farther back. Carry the same paving level
+// across the tree row up to both thresholds, keeping the copper line in place.
+export const promenadeLine=[[61,1481,9],[123,1431,25,11],[159,1402,26,11],[197,1373,26,11],
+  [264,1321,21,11],[301,1295,14,10],[330,1280,8]];
+strip('stone',.39,promenadeLine);
+strip('inlay',.401,promenadeLine.map(([x,v])=>[x,v,.18]));
+// Forecourts and pedestrian links into the tower cluster.
+patch('stone',.23,[[37,1126],[142,1162],[242,1215],[316,1202],[323,1264],[36,1306]]);
+patch('stone',.22,[[35,1307],[323,1271],[329,1342],[267,1423],[191,1514],[111,1486],[42,1419]]);
+strip('stone',.36,[[39,1330,5],[113,1319,5],[211,1304,4],[303,1288,6]]);
+strip('stone',.37,[[101,1322,3],[107,1384,3],[115,1436,3]]);
+strip('stone',.36,[[148,1411,4],[189,1420,4],[265,1443,3]]);
+for(let i=0;i<8;i++){
+  band('mark',.412,163+i*1.4,163.75+i*1.4,1276,1305);
+}
+phase=0;
+
+// Runder Platz. Two half-annuli share radial seams and leave the inner
+// apron intact. The six carriageways overlap the annulus, short of its core.
+const disc=radius=>arc(radius,0,360,96).slice(0,-1);
+patch('stone',.25,disc(r));
+for(const a of [0,180]){
+  patch('ring',.38,[...arc(86,a,a+180,48),...arc(59,a+180,a,48)]);
+}
+patch('edge',.44,disc(53));
+patch('stone',.46,disc(51));
+for(const {holes,year} of parcels){
+  phase=year||0;
+  for(const court of holes)patch('yard',.2,court);
+}
+phase=0;
+
+// Short northwest spur, service street and the southwest canal approach.
+connector([[-60,1482,9],[-137,1418,8],[-198,1418,7]],.32);
+connector([[-201,1123,4.5],[-201,1403,4.5],[-198,1418,6],[-198,1627,6],[-205,1650,6]],.30);
+connector([[-60,1578,12],[-123,1628,11],[-150,1649,10],[-169,1656,8],
+  [-205,1650,7],[-242,1642,6]],.33);
+
+// Eastern fork. Connect the oblique streets around the triangular parcel
+// to the two ends of the Potsdamer frontage and the surviving canal road.
+connector([[60,1578,9],[125,1630,9],[139,1645,9],[149,1674,10],
+  [319,1716,10],[480,1755,9],[500,1755,4]],.32);
+const canal=[[409,1963,5],[269,1900,8],[145,1842,8],[121,1837,7],[113,1832,6],
+  [109,1824,6],[107,1788,6],[149,1674,7]];
+phase=2026;
+potsdamerEdge({patch,strip},canal);
+phase=1942;
+connector([...canal,[188,1557,7],
+  [223,1460,7],[276,1307,7],[299,1286,6]],.305);
+phase=0;
+// Continue the cross streets beyond the long yards to the canal-side road.
+connector([[356,1626,5],[319,1716,6],[269,1888,6],[254,1931,4]],.34);
+connector([[493,1724,4],[480,1755,5],[461,1828,5],[419,1956,4],[409,1963,4]],.33);
+// The thin central line on the plan is interpreted as a low divider.
+// Stop both segments before the junctions.
+strip('divider',.37,[[166,1678.2,1.4],[305,1712.5,1.4]]);
+strip('divider',.37,[[334,1719.6,1.4],[464,1751.1,1.4]]);
+phase=1942;
+connector([[163,1212,5],[174,1186,6],[197,1195,7],[273,1230,7],[313,1250,6],[332,1272,6]],.30);
+connector([[324,1118,6],[324,1209,6],[328,1256,6],[333,1281,6]],.315);
+
+phase=0;
+// Park paths terminate at the outer walks. The west path stops east
+// of the current watercourse, whose historic crossing is unresolved.
+strip('path',.24,[[-375,821,3],[-293,858,3],[-199,866,3],[-108,878,3],[-45,888,3]]);
+strip('path',.24,[[-344,948,3],[-185,1004,3],[-45,1071,3]]);
+strip('path',.24,[[45,907,3],[140,938,3],[242,965,3],[293,982,3]]);
+strip('path',.25,[[45,1068,3],[138,1040,3],[237,1007,3],[293,982,3],[351,933,3]]);
+strip('path',.26,[[45,772,2],[100,821,2],[179,895,2],[293,982,2]]);
+// Replace the modern strip of buildings north of the new cross street with
+// planting, leaving gaps along the diagonal paths and the edge of the road.
+for(let x=164;x<=308;x+=16)for(let v=990;v<=1070;v+=16){
+  const u=x+3*Math.sin(x+v),t=v+3*Math.cos(x-v);
+  if(surfaceHeight(u,t)<.1)planting.push([u,t]);
+}
+
+// Keep the crowns clear where the diagonal walks meet the avenue.
+const paths=surfaces.filter(p=>p.kind==='path');
+export const parkTrees=planting.filter(([x,v])=>!paths.some(({points})=>
+  points.some(([a,b],i)=>{
+    const [c,d]=points[(i+1)%points.length],dx=c-a,dz=d-b;
+    const t=Math.max(0,Math.min(1,((x-a)*dx+(v-b)*dz)/(dx*dx+dz*dz)));
+    return Math.hypot(a+t*dx-x,b+t*dz-v)<5;
+  })
+));
+
+export const approachEnd=Math.max(...surfaces.flatMap(s=>s.points.map(p=>p[1])));
+
+// Keep the park edge north of the retained buildings. Flank the diagonal
+// only where the contemporary street opens out into small squares.
+export const sharedTrees=parkTrees.filter(([x,v])=>x<128||v<980);
+// Plant the wider southeast edge only. Keep a clear line between the towers.
+export const promenadeTrees=[[107,1453],[118,1444],[129,1436],[140,1427],[151,1418],
+  [162,1409],[173,1401],[184,1392],[195,1384],[206,1375],[217,1367],[228,1358],
+  [239,1349],[250,1341],[261,1332]];
+export const seats=promenadeTrees.filter((_,i)=>i%2===0).map(([x,v])=>[x-1.45,v-1.9]);
+export const lights=[[100,1443],[122,1427],[140.8,1412.5],[166,1392],[188,1376],
+  [206.8,1361.5],[232,1342],[254,1325],[277,1306]];
+export const linkTrees=[...promenadeTrees,[54,1151],[66,1157],[78,1163],[90,1164],[102,1168],
+  [56,1322],[70,1320],[84,1318],[99,1316],[115,1314],[129,1312],
+  [90,1472],[101,1463],[112,1454],[148,1483],[161,1488],[174,1493],
+  [275,1330],[286,1322],[297,1314],[308,1306]];
+export const trees2026=[...sharedTrees,...linkTrees];
+
+export function surfaceHeight(x,z,modern=false){
+  let height=0;
+  for(const {points,y} of modern?surfaces2026:surfaces){
+    if(y<=height)continue;
+    if(inside(points,x,z))height=y;
+  }
+  if(avenuePlans.some(p=>inside(p,x,z)))height=Math.max(height,.4);
+  return height;
+}

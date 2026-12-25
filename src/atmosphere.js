@@ -191,12 +191,12 @@ const composite=`
 
 // Skip both depth resolution and the scattering pass for the comparison
 // with rays disabled. Bloom and colour grading stay identical.
-export function lightPass(renderer,sun,compact,rays=true){
+export function lightPass(renderer,sun,compact,rays=true,motion=false){
   const size=new THREE.Vector2();
   const frame=new THREE.WebGLRenderTarget(1,1,{
     colorSpace:THREE.SRGBColorSpace,resolveDepthBuffer:rays,
     depthTexture:rays?new THREE.DepthTexture(1,1):null,
-    samples:Math.min(renderer.capabilities.maxSamples,4)
+    samples:motion?0:Math.min(renderer.capabilities.maxSamples,compact?2:4)
   });
   const surface=()=>new THREE.WebGLRenderTarget(1,1,{depthBuffer:false});
   const volume=rays?surface():null,bright=surface(),soft=surface();
@@ -220,8 +220,8 @@ export function lightPass(renderer,sun,compact,rays=true){
     renderer.setRenderTarget(target);
     renderer.render(quad,camera);
   }
-  function render(scene,view,setting,print=false){
-    const {x:w,y:h}=renderer.getDrawingBufferSize(size);
+  function render(scene,view,setting,print=false,scale=1){
+    const {x:w,y:h}=renderer.getDrawingBufferSize(size).multiplyScalar(scale).ceil();
     frame.setSize(w,h);
     const previous=renderer.getRenderTarget();
     try{

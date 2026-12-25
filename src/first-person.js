@@ -32,6 +32,7 @@ export function firstPerson({camera,controls,canvas,settings,changed,resetLens,o
     modern=state.modern;
     blocked=walkerCollision(state);
     locations=starts(germania,state.modern);
+    if(state.babylon)locations=locations.filter(p=>!['steps','portico','atmosphere'].includes(p.test));
     era.hidden=!germania;
     era.textContent=state.modern?'2026':'1942';
     light.setAttribute('aria-pressed',String(state.night));
@@ -170,7 +171,7 @@ export function firstPerson({camera,controls,canvas,settings,changed,resetLens,o
     if(dirty){
       const start=locations[places.value];
       if(start && Math.hypot(start.x-p.x,start.z-p.z)>2)places.value='';
-      // Frame the dome and its reflection together at the near lip.
+      // Frame the pool reflection or the Forum canopy at its viewpoint.
       // Ease back to the walking lens as the visitor leaves the viewpoint.
       camera.fov=camera.aspect<1?79:66;
       if(p.lensOrigin){

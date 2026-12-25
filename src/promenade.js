@@ -5,12 +5,17 @@ import * as THREE from 'three';
 // The last stretch passes through the portal to the inner court.
 export const walk=[
   [-41,-33,391,473],
+  [33,41,391,473],
+  [41,44,399,473],
+  [-44,-41,399,473],
+  [41,205,391,399],
   [-232,-41,391,399],
   [-232,-224,278,391],
   [-254,-232,278,286]
 ];
 export const lamps=[];
-for(let z=414;z<=462;z+=24)lamps.push([-34,z]);
+for(let z=414;z<=462;z+=24)lamps.push([-34,z],[34,z]);
+for(let x=50;x<=194;x+=24)lamps.push([x,392]);
 for(let x=-50;x>=-218;x-=24)lamps.push([x,392]);
 for(let z=302;z<=374;z+=24)lamps.push([-225,z]);
 
@@ -20,7 +25,7 @@ export function promenade(parent,material,{box,drum,add}){
     const w=right-left,d=end-start;
     box(left+w/2,.5,start+d/2,w,.24,d,.32);
     for(let x=left;x<right;x++)for(let z=start;z<end;z++){
-      const kerb=(x===-34 && z>=391)||(z===391 && x>=-224)||(x===-225 && z<391);
+      const kerb=((x===-34 || x===33) && z>=391)||(z===391 && x>=-224)||(x===-225 && z<391);
       stones.push([x,z,kerb ? .98 : .72+.11*Math.abs(Math.sin(x*19+z*73))]);
     }
   }
@@ -51,12 +56,13 @@ export function promenade(parent,material,{box,drum,add}){
     if(Math.abs(31*x+17*z)%47<3)repaired.setXYZ(i,.55,.58,.61);
   });
   // Flush transitions to the avenue (0.40) and the court (0.80).
-  for(const [x,z,y,angle] of [[-37,475,.525,0],[-256,282,.725,Math.PI/2]]){
-    const ramp=new THREE.BoxGeometry(8,.2,4);
+  for(const [x,z,y,angle] of [[-37,475,.525,0],[37,475,.525,0],[-256,282,.725,Math.PI/2]]){
+    // Fill the three metres beside each former 8 m ramp up to the plinth.
+    const ramp=new THREE.BoxGeometry(angle?8:11,.2,4);
     const p=ramp.attributes.position;
     for(let i=0;i<p.count;i++)p.setY(i,p.getY(i)-p.getZ(i)*(angle ? .075 : .125)/2);
     ramp.computeVertexNormals();
-    add(ramp.rotateY(angle),x,y-.1,z,.77);
+    add(ramp.rotateY(angle),angle?x:x+Math.sign(x)*1.5,y-.1,z,.77);
   }
   periodLamps(lamps,{box,drum});
   return (year,textured)=>{

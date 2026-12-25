@@ -1,0 +1,116 @@
+import * as THREE from 'three';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {parkTrees,surfaces,surfaces2026,linkTrees,sharedTrees,seats,lights,promenadeTrees} from './tiergarten-plan.js';
+export {parkTrees};
+import {plantGrove} from './grove.js';
+import {surface} from './street.js';
+
+function promenadeFurniture(){
+  const pieces=[];
+  function box(x,y,z,w,h,d,tint){
+    const g=new THREE.BoxGeometry(w,h,d).rotateY(.665).translate(x,y,z);
+    const shade=new THREE.Color(tint),n=g.attributes.normal;
+    const rgb=new Float32Array(n.count*3);
+    for(let i=0;i<n.count;i++)shade.clone().multiplyScalar(.7+.28*n.getY(i)+.14*n.getX(i)).toArray(rgb,3*i);
+    g.setAttribute('color',new THREE.BufferAttribute(rgb,3));
+    pieces.push(g);
+  }
+  for(const [x,z] of promenadeTrees){
+    box(x,.4,z,2.4,.1,2.4,0x837d70);
+    box(x,.45,z,2.1,.04,2.1,0x544636);
+  }
+  for(const [x,z] of seats){
+    for(const s of [-1,1])box(x+s*.76,.61,z-s*.60,.29,.46,.56,0x373b3c);
+    for(let j=-2;j<=2;j++)box(x+.086*j,.89,z+.11*j,2.65,.12,.115,0xac7649);
+    for(const s of [-1,1])box(x+s*.76+.17,1.05,z-s*.60+.22,.08,.75,.08,0x373b3c);
+    for(let j=0;j<3;j++)box(x+.16,1.1+j*.14,z+.21,2.65,.115,.075,0xac7649);
+  }
+  for(const [x,z] of lights){
+    box(x,2.86,z,.13,5,.13,0x353d40);
+    box(x+.29,5.32,z+.37,.25,.14,1.15,0x313838);
+    box(x+.41,5.23,z+.53,.22,.06,.66,0xffefcb);
+  }
+  return new THREE.Mesh(mergeGeometries(pieces),new THREE.MeshBasicMaterial({vertexColors:true}));
+}
+
+export function southApproach(parent){
+  const group=new THREE.Group();
+  group.name='Tiergarten · southern approach';
+  parent.add(group);
+  const palette={
+    walkBorder:[0x988d79,'stone'],crossing:[0x8e8980,'stone'],lawn:[0x5e804b],
+    inlay:[0xa25838],mark:[0xf4eddc],stone:[0xd1c5ae,'stone'],edge:[0x9a907f,'stone'],grass:[0x708650],
+    park:[0x305342],plinth:[0x938979],street:[0x766f66,'asphalt'],fillet:[0x766f66,'asphalt'],
+    divider:[0xd1c5ae,'stone'],ring:[0x766f66,'asphalt'],yard:[0xb5aa95,'stone'],
+    apron:[0x978f80,'asphalt'],path:[0xb4ac91,'stone']
+  };
+  const batches=new Map();
+  const furniture=promenadeFurniture();
+  furniture.visible=false;
+  group.add(furniture);
+  const variants=[{mesh:furniture,phase:2026}];
+  const layers=[...surfaces,...surfaces2026.filter(s=>s.phase===2026)];
+  for(const {points,y,kind,phase} of layers){
+    const shape=new THREE.Shape(points.map(([x,z])=>new THREE.Vector2(x,-z)));
+    const g=new THREE.ShapeGeometry(shape).rotateX(-Math.PI/2);
+    const {uv,position}=g.attributes;
+    for(let i=0;i<uv.count;i++)uv.setXY(i,position.getX(i)/4,position.getZ(i)/4);
+    const key=kind+phase;
+    if(!batches.has(key))batches.set(key,{kind,phase,pieces:[]});
+    batches.get(key).pieces.push(g.translate(0,y,0));
+  }
+  const finishes=[];
+  for(const {kind,phase,pieces} of batches.values()){
+    const [color,texture]=palette[kind];
+    const material=new THREE.MeshBasicMaterial({color});
+    const mesh=new THREE.Mesh(mergeGeometries(pieces),material);
+    mesh.name=kind;
+    if(phase){
+      mesh.visible=phase===1942;
+      variants.push({mesh,phase});
+    }
+    mesh.userData.noSunCast=true;
+    group.add(mesh);
+    if(texture)finishes.push([mesh,material,new THREE.MeshBasicMaterial({color,map:surface(texture)})]);
+  }
+  const trees=new THREE.Group(),local=new THREE.Vector3();
+  trees.position.y=-.06;
+  group.add(trees);
+  const grove=plantGrove(trees,[...parkTrees,...linkTrees]);
+  const shared=new Set(sharedTrees);
+  const alleys=new THREE.Group();
+  alleys.position.y=-.4;
+  group.add(alleys);
+  let year=1942,rowsGrove,textured=false;
+  const rows=[];
+  const include=i=>year===2026 ? i>=parkTrees.length||shared.has(parkTrees[i]) : i<parkTrees.length;
+  return {
+    rows,
+    setRows(positions){
+      rows.push(...positions);
+      rowsGrove=plantGrove(alleys,rows);
+      rowsGrove.setMaterials(textured);
+    },
+    setYear(next){
+      year=next;
+      alleys.visible=year===2026 && trees.visible;
+      for(const {mesh,phase} of variants)mesh.visible=phase===year;
+    },
+    setMaterials(enabled){
+      textured=enabled;
+      rowsGrove?.setMaterials(enabled);
+      for(const [mesh,plain,finish] of finishes)mesh.material=enabled?finish:plain;
+      grove.setMaterials(enabled);
+    },
+    update(camera,visible,wind){
+      trees.visible=visible;
+      alleys.visible=visible && year===2026;
+      if(!visible)return false;
+      grove.wind.value=wind;
+      const near=grove.update(group.worldToLocal(local.copy(camera.position)),include);
+      if(!alleys.visible || !rowsGrove)return near;
+      rowsGrove.wind.value=wind;
+      return rowsGrove.update(local) || near;
+    }
+  };
+}

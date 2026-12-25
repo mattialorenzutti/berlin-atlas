@@ -10,7 +10,8 @@ import * as THREE from 'three';
 // Supersample standard-density screens. Bound the total MSAA, depth and
 // post-processing allocation on high-density panels and ultrawide displays.
 export function renderRatio(width,height,dpr,touch,limit){
-  const pixels=touch?3600000:3840*2160;
+  const pixels=touch?1400000:3840*2160;
+  if(touch)dpr=Math.min(dpr,1.75);
   return Math.min(Math.max(1.5,dpr),Math.sqrt(pixels/(width*height)),limit/Math.max(width,height));
 }
 
@@ -64,13 +65,13 @@ export function lighting(scene,renderer,roots,compact,precincts,square){
   const original=scene.background;
   const background=new THREE.Color();
   const haze=new THREE.Mesh(new THREE.SphereGeometry(1000,32,16),atmosphericSky(background));
-  let post;
+  let post,motionPost;
   haze.renderOrder=-100;
   haze.visible=false;
   // Both cascades share one horizontal texture. Leave room for both
   // tiles on GPUs whose texture limit is below the requested width.
   const mobile=compact || globalThis.matchMedia?.('(pointer: coarse)').matches;
-  const size=Math.min(mobile ? 1536 : 3072,Math.floor((renderer.capabilities?.maxTextureSize??8192)/2));
+  const size=Math.min(mobile ? 1024 : 3072,Math.floor((renderer.capabilities?.maxTextureSize??8192)/2));
   sun.castShadow=true;
   sun.shadow.mapSize.set(size,size);
   sun.shadow.normalBias=mobile ? .075 : .045;
@@ -87,7 +88,7 @@ export function lighting(scene,renderer,roots,compact,precincts,square){
     precincts.getObjectByName('Große Halle · exterior').traverse(obj=>{
       if(obj.isMesh)objects.push(obj);
     });
-    reflect=poolPass(renderer,scene,square.water,objects,compact);
+    reflect=poolPass(renderer,scene,square.water,objects,mobile);
   }
   const ordinary=new WeakMap(),bays=new WeakMap();
   // Existing colours contain directional shading. Compress that contrast
@@ -116,11 +117,15 @@ export function lighting(scene,renderer,roots,compact,precincts,square){
     return material;
   }
 
-  let lastKey='',lastLayout='';
+  let lastKey='',lastLayout='',lastSetting;
+  const shadowPosition=new THREE.Vector3(),shadowRotation=new THREE.Quaternion();
+  let shadowReach,shadowAspect,shadowFov;
   const direction=sun.position;
   const probes=new Map();
   const hdr=renderer.extensions?.has('EXT_color_buffer_float') || renderer.extensions?.has('EXT_color_buffer_half_float');
-  function render(camera,target,setting,occlusion=false,plaza=false,breezeOnly=false,civic=false,rays=true,print=false){
+  function render(camera,target,setting,occlusion=false,plaza=false,breezeOnly=false,civic=false,rays=true,print=false,moving=false){
+    const fast=mobile && moving;
+    const scale=fast ? .625 : 1;
     nightLevel.value=setting==='night'?(civic?2:1):0;
     if(nightLevel.value===2 && precincts && !pavement.value)pavement.value=bakeLampLight(precincts,compact);
     const preset=presets[setting];
@@ -128,6 +133,8 @@ export function lighting(scene,renderer,roots,compact,precincts,square){
     if(!preset){
       post?.dispose();
       post=null;
+      motionPost?.dispose();
+      motionPost=null;
       lastKey='';
       haze.visible=sun.visible=sky.visible=renderer.shadowMap.enabled=false;
       scene.background=original;
@@ -157,12 +164,17 @@ export function lighting(scene,renderer,roots,compact,precincts,square){
     grade.value=weight;
     sky.intensity*=.79;
     sun.intensity*=.915;
-    const strength=occlusion ? 1-THREE.MathUtils.smoothstep(distance,3200,4800) : 0;
+    const strength=occlusion && !fast ? 1-THREE.MathUtils.smoothstep(distance,3200,4800) : 0;
     // Stable close range, then extend coverage continuously for aerial views.
     // SunLight fits both slices to the view and snaps them to the texel grid.
     const reach=THREE.MathUtils.clamp(distance*1.65,440,4800);
     sun.shadow.camera.far=reach;
-    // A cached atlas is valid only for the same camera pose and projection.
+    // During short gestures reuse world-space shadows within a small pose
+    // tolerance. Refit on stops, scene changes and larger camera movements.
+    const reuse=fast && lastKey && lastSetting===setting &&
+      Math.abs(reach-shadowReach)<4 && shadowAspect===camera.aspect &&
+      Math.abs(camera.fov-shadowFov)<1 && shadowPosition.distanceToSquared(camera.position)<2.25 &&
+      shadowRotation.angleTo(camera.quaternion)<.035;
     const key=[setting,reach,...camera.position,...camera.quaternion,...camera.projectionMatrix.elements].join('/');
     const saved=[];
     let layout='';
@@ -184,7 +196,13 @@ export function lighting(scene,renderer,roots,compact,precincts,square){
       obj.castShadow=obj.material.depthWrite && caster;
       obj.receiveShadow=true;
     });
-    if(key!==lastKey || layout!==lastLayout){
+    if((!reuse && key!==lastKey) || layout!==lastLayout){
+      shadowPosition.copy(camera.position);
+      shadowRotation.copy(camera.quaternion);
+      shadowReach=reach;
+      shadowAspect=camera.aspect;
+      shadowFov=camera.fov;
+      lastSetting=setting;
       sun.shadow.needsUpdate=true;
       lastKey=key;
       lastLayout=layout;
@@ -192,14 +210,20 @@ export function lighting(scene,renderer,roots,compact,precincts,square){
     try{
       // Leaves are excluded from the opaque depth pass. With a stationary
       // camera the breeze can reuse that pass and the cached shadow map.
-      const captured=civic && reflect?.capture(camera,preset,setting,()=>ao.capture(renderer,scene,camera,saved,0));
+      const captured=civic && reflect?.capture(camera,preset,setting,()=>ao.capture(renderer,scene,camera,saved,0),scale);
       if(captured || !breezeOnly)ao.capture(renderer,scene,camera,saved,strength);
       if(renderer.isWebGLRenderer){
-        if(post?.rays!==rays){
-          post?.dispose();
-          post=lightPass(renderer,sun,mobile,rays);
+        // Keep both targets alive so touch gestures don't reallocate framebuffers.
+        if(fast){
+          motionPost??=lightPass(renderer,sun,true,false,true);
+          motionPost.render(scene,camera,setting,print,scale);
+        }else{
+          if(post?.rays!==rays){
+            post?.dispose();
+            post=lightPass(renderer,sun,mobile,rays);
+          }
+          post.render(scene,camera,setting,print);
         }
-        post.render(scene,camera,setting,print);
       }else renderer.render(scene,camera);
     }
     finally{

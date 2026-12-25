@@ -102,7 +102,9 @@ export function plazaPaving(sources,map,normalMap,surface){
 
 export async function loadPaving(renderer,sources){
   const {KTX2Loader}=await import('three/addons/loaders/KTX2Loader.js');
-  const loader=new KTX2Loader().detectSupport(renderer).setWorkerLimit(2);
+  // Babylon uploads raw pixels. Ask Basis for portable RGBA8 instead
+  // of selecting a hardware-specific compressed block format.
+  const loader=new KTX2Loader().detectSupport(renderer??{extensions:{has:()=>false}}).setWorkerLimit(2);
   try{
     const files=['color','normal','surface'];
     // Let all workers finish before disposing the pool, even on a missing map.
@@ -113,7 +115,19 @@ export async function loadPaving(renderer,sources){
       for(const {value} of loaded)value?.dispose();
       throw failure.reason;
     }
-    return plazaPaving(sources,...loaded.map(result=>result.value));
+    const maps=loaded.map(result=>result.value);
+    if(renderer)return plazaPaving(sources,...maps);
+    try{
+      const raw=maps.map(texture=>{
+        const {data,width,height}=texture.mipmaps[0];
+        if(texture.format!==THREE.RGBAFormat || data.byteLength!==width*height*4)
+          throw new Error('Expected RGBA8 paving scan');
+        return new THREE.DataTexture(data,width,height);
+      });
+      return plazaPaving(sources,...raw);
+    }finally{
+      for(const texture of maps)texture.dispose();
+    }
   }finally{
     loader.dispose();
   }

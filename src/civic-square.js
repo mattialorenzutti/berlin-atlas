@@ -55,13 +55,14 @@ export function civicSquare(compact=false){
   const stone='#d9cbb0',wood='#b47644',metal='#364545';
   const box=(...args)=>(args[6]===wood ? boards : boxes).push(args);
   const grass=lawnTexture(),lawnsMesh=[];
-  const blades=grassTufts(group,lawns,groves,compact);
+  const blades=grassTufts(group,lawns,groves,compact,grass);
   // Low limestone edges with flush gaps across the pedestrian routes.
   for(const [i,points] of lawns.entries()){
     const shape=new THREE.Shape(points.map(([x,z])=>new THREE.Vector2(x,-z)));
     const turf=new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(-Math.PI/2),
       new THREE.MeshBasicMaterial({color:i%2?'#92ac66':'#849f61'}));
     const cover=new THREE.MeshBasicMaterial({map:grass});
+    cover.userData.lawn=true;
     cover.sunlit=new THREE.MeshStandardMaterial({color:cover.color,map:grass,roughness:1});
     // Sample at three scales and blend the direction of the cut grass.
     cover.sunlit.onBeforeCompile=shader=>{

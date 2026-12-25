@@ -6,8 +6,22 @@
   <meta name="theme-color" content="#0b0b0b">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 40'%3E%3Cpath fill='%23edff00' d='M0 8 13 0v32L0 40zm16-8 12 8v32l-12-8zm15 8 13-8v32l-13 8z'/%3E%3C/svg%3E">
   <title>Berlin Atlas — Urban history in 3D</title>
+  <link rel="preload" as="fetch" crossorigin href="%BASE_URL%data/city.json">
+  <link rel="preload" as="fetch" crossorigin href="%BASE_URL%data/overview.bin">
+  <style>
+    #startup {position:fixed;z-index:10;left:50%;top:50%;transform:translate(-50%,-50%);width:min(320px,84vw);box-sizing:border-box;background:#0b0b0bf5;color:#f4f4ed;padding:20px;pointer-events:none;font:600 14px 'Archivo Variable',sans-serif}
+    #startup b {float:right;color:#edff00;font-variant-numeric:tabular-nums}
+    #startup progress {display:block;appearance:none;width:100%;height:3px;margin-top:14px;border:0;background:#424240;color:#edff00;accent-color:#edff00}
+    #startup progress::-webkit-progress-bar {background:#424240}
+    #startup progress::-webkit-progress-value {background:#edff00}
+    #startup progress::-moz-progress-bar {background:#edff00}
+  </style>
 </head>
 <body>
+<div id="startup">
+  <b aria-hidden="true">0%</b><span id="stage">Opening Berlin Atlas</span>
+  <progress aria-labelledby="stage" max="100" value="0"></progress>
+</div>
 <header>
   <h1><svg viewBox="0 0 44 40" aria-hidden="true"><path fill="currentColor" stroke="none" d="M0 8 13 0v32L0 40zm16-8 12 8v32l-12-8zm15 8 13-8v32l-13 8z"/></svg>Berlin Atlas</h1>
   <nav aria-label="Scenario">
@@ -21,6 +35,7 @@
   <div id="viewport" tabindex="-1" aria-label="Interactive 3D city model"></div>
   <div id="history" hidden>
     <button id="historyNote" aria-haspopup="dialog">Unbuilt Nazi plan ⓘ</button>
+    <button id="insignia" aria-haspopup="dialog">Insignia</button>
     <button id="printLook" aria-pressed="false" title="Simulate a warm photographic print">Print</button>
   </div>
   <div class="dock">
@@ -44,7 +59,7 @@
         <option value="steps">Steps test · Große Halle</option>
         <option value="paving">Paving test · Großer Platz</option>
         <option value="historicView">Große Halle · 1942 perspective</option>
-        <option value="historicLantern">Lantern detail · 1939 design</option>
+        <option value="historicLantern">Lantern detail · Große Halle</option>
         <option value="historicPlan">Großer Platz · 1942</option>
         <option value="historicEntry">Hall approach · 1942</option>
         <option value="historicReich">Reichstag · 1942</option>
@@ -76,6 +91,22 @@
         <option value="civicMarket">Market walk · 2026</option>
         <option value="square">Großer Platz</option>
         <option value="walkPlan">Palace walk · Overview</option>
+        <option value="walkTiergarten">Tiergarten · approaches</option>
+        <option value="walkParkAxis">Tiergarten · avenue and blocks</option>
+        <option value="civicPotsdamer">Potsdamer Platz · 2026</option>
+        <option value="civicSony">Sony Center · 2026</option>
+        <option value="civicTowers">Potsdamer towers · 2026</option>
+        <option value="civicPotsdamerWalk">Potsdamer Promenade · 2026</option>
+        <option value="civicShops">Potsdamer arcades · 2026</option>
+        <option value="civicCafe">Café and gallery · 2026</option>
+        <option value="civicPotsdamerBack">Return to Runder Platz · 2026</option>
+        <option value="civicParkWalk">Park walk · 2026</option>
+        <option value="civicParkPlan">Park and crossings · 2026</option>
+        <option value="walkRunder">Runder Platz · streets and blocks</option>
+        <option value="walkEastCourts">Runder Platz · southeast courts</option>
+        <option value="walkRunderStreet">Runder Platz · street level</option>
+        <option value="walkGateway">South gateway</option>
+        <option value="walkEast">OKW · East walk</option>
         <option value="walkSouth">Palace walk · South entrance</option>
         <option value="walkWest">Palace walk · West side</option>
         <option value="walkArcade">Palace walk · Chancellery windows</option>
@@ -171,7 +202,7 @@
   </section>
   <div class="north" aria-label="North">N<svg viewBox="0 0 22 28"><path d="M11 2 2 25l9-5 9 5z"/><path fill="currentColor" d="M11 2v18l-9 5z"/></svg></div>
   <span id="warning" hidden>Some layers unavailable. Reload to retry.</span>
-  <div id="status" role="status">Loading city data…</div>
+  <div id="status" role="status" class="ready"></div>
 </main>
 <footer>
   <span><b id="count">—</b> building volumes</span>
@@ -221,9 +252,11 @@
   <h2 id="historyTitle">An unbuilt Nazi plan</h2>
   <p>This reconstruction combines proposals from several years. The 1942 view imagines the completed square. The Große Halle was never built.</p>
   <p>The Nazi regime used monumental architecture to project power. Albert Speer’s rebuilding programme involved the forced eviction of Jewish residents and the exploitation of forced labour. The plans were bound up with deportations.</p>
-  <h3>The lantern above the dome</h3>
-  <p>In the 1939 design, an eagle stood on a globe. Its shape, size and bronze finish here are estimates. The Print setting simulates a warm photographic print of this digital model.</p>
-  <label><input id="showFinial" type="checkbox" checked> Show the proposed eagle and globe</label>
+  <h3>Historical insignia</h3>
+  <label><input id="showFinial" type="checkbox" autocomplete="off"> Show the eagle above the dome</label>
+  <button id="inspectCrown" hidden>View lantern detail ↗</button>
+  <p>The 1942 reconstruction uses the eagle on a globe proposed in 1939. Its proportions and bronze finish are estimates.</p>
+  <small>Print simulates a warm photographic print of this model.</small>
   <h3>Sources</h3>
   <a href="https://www.dijtokyo.org/wp-content/uploads/2016/09/DIJ-Mono_8_Krebs_Martin_OCR_Scan.pdf#page=82" target="_blank" rel="noopener">Jost Dülffer · The dome design</a>
   <a href="https://www.berlin.de/museum/3109903-2926344-berliner-unterweltenmuseum.html" target="_blank" rel="noopener">Berliner Unterwelten · Mythos Germania</a>

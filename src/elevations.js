@@ -191,3 +191,6 @@ export function elevations(group){
     }
   };
 }
+
+// Babylon uses the same finish IDs and masonry courses as the atlas.
+export {fragmentShader as elevationFragment,vertexShader as elevationVertex};

@@ -1,8 +1,14 @@
+import {sonyRecords} from './sony-records.js';
 import {facadeWalls,facadeMesh} from './facades.js';
+import {shopFront,shopArcades} from './potsdamer-shops.js';
 import * as THREE from 'three';
 import {aerialLayer,location,nearest,pool} from './stream.js';
 import {customBuilding} from './landmarks.js';
-import {conflicts} from './scenario.js';
+import {conflicts,potsdamerRecord} from './scenario.js';
+
+// Match the three records in potsdamer-towers.glb by the same decimetre
+// bounds as the LoD2 tiles. Only split them out for drawing, never for walking.
+const photographic=new Set(['-1280.5,1031.95','-1287.05,1110','-1257.1,1146.6']);
 
 async function binary(name) {
   const response = await fetch(import.meta.env.BASE_URL + 'data/' + name + '.bin');
@@ -32,9 +38,9 @@ export async function addLandscape(scene) {
 
 // Decode one CityGML building at a time and batch by tile and scenario.
 export function decode(buffer, east, north) {
-  const walls=[];
+  const walls=[],potsdamerWalls=[],towerRanges=[],sonyWalls=[],sonyRoof=[];
   const view = new DataView(buffer);
-  const buckets = [[],[]];
+  const buckets = [[],[],[]];
   for (let i=0; i<buffer.byteLength;) {
     const size = view.getUint32(i,true);
     i+=4;
@@ -50,12 +56,52 @@ export function decode(buffer, east, north) {
     if(customBuilding(cx,cz,w,d)) continue;
     const hit = +conflicts(cx,cz,w,d);
     if(!hit && east===1000 && north===0)walls.push(...facadeWalls(points,east,north,cx,cz));
-    const out = buckets[hit];
+    const keep=hit && potsdamerRecord(cx,cz);
+    const sony=keep && sonyRecords.get(cx+','+cz);
+    const tower=keep && photographic.has(cx+','+cz);
+    if(tower)towerRanges.push([buckets[2].length,size*3]);
+    const byGarden=!hit && cx> -1240 && cx< -1045 && cz>1040 && cz<1430;
+    if(!sony && (keep || byGarden)){
+      // The municipal mesh supplies the shape. Glazing is illustrative.
+      const glass=cz<1060?'#618494':cx<-1300?'#495c68':'#607b86';
+      const panels=facadeWalls(points,east,north,cx,cz,[cx,cz,3.7,3,glass]);
+      for(const panel of panels){
+        panel.shop=shopFront(panel);
+        panel.tower=tower;
+      }
+      potsdamerWalls.push(...panels);
+    }
+    const out = sony==='roof'?sonyRoof:sony?sonyWalls:buckets[keep?2:hit];
     for (let j=0;j<points.length;j+=3) {
       out.push(east+points[j]/10,points[j+1]/10,north+points[j+2]/10);
     }
   }
-  return {buckets,walls};
+  return {buckets,walls,potsdamerWalls,towerRanges,sonyWalls,sonyRoof};
+}
+
+// Rotated towers leave a passage between their walls, but their bounding
+// boxes overlap. Index projected triangles only for the restored blocks.
+export function footprintIndex(points){
+  const grid=new Map();
+  const cell=v=>Math.floor(v/12);
+  const key=(x,z)=>x*10000+z;
+  for(let i=0;i<points.length;i+=9){
+    const x=points[i],z=points[i+2],u=points[i+3],v=points[i+5],a=points[i+6],b=points[i+8];
+    const det=(u-x)*(b-z)-(v-z)*(a-x);
+    if(Math.abs(det)<.001)continue;
+    const tri=[x,z,(b-z)/det,(x-a)/det,(z-v)/det,(u-x)/det];
+    for(let j=cell(Math.min(x,u,a));j<=cell(Math.max(x,u,a));j++){
+      for(let k=cell(Math.min(z,v,b));k<=cell(Math.max(z,v,b));k++){
+        const id=key(j,k);
+        if(!grid.has(id))grid.set(id,[]);
+        grid.get(id).push(tri);
+      }
+    }
+  }
+  return (x,z)=>grid.get(key(cell(x),cell(z)))?.some(([u,v,a,b,c,d])=>{
+    const s=a*(x-u)+b*(z-v),t=c*(x-u)+d*(z-v);
+    return s>=0 && t>=0 && s+t<=1;
+  })??false;
 }
 
 function shadedMesh(points,material) {
@@ -83,12 +129,25 @@ function shadedMesh(points,material) {
   return new THREE.Mesh(geometry,material);
 }
 
-export async function loadCity({scene,base,affected,material,makeBoxes,redraw,warn,compareMaterial}){
-  const [index,buffer]=await Promise.all([
+export async function loadCity({progress=()=>{},scene,base,affected,material,makeBoxes,redraw,warn,compareMaterial}){
+  const [index,response]=await Promise.all([
     fetch(import.meta.env.BASE_URL+'data/city.json').then(r=>r.json()),
-    binary('overview')
+    fetch(import.meta.env.BASE_URL+'data/overview.bin')
   ]);
-  const packed=new Int16Array(buffer);
+  if(!response.ok)throw Error('City overview unavailable');
+  // Five Int16 values per record. Content-Length can refer to compressed bytes.
+  const bytes=new Uint8Array(index.count*10);
+  let loaded=0;
+  const reader=response.body.getReader();
+  while(true){
+    const {done,value}=await reader.read();
+    if(done)break;
+    bytes.set(value,loaded);
+    loaded+=value.length;
+    progress(10+65*loaded/bytes.length,'Loading city data');
+  }
+  if(loaded!==bytes.length)throw Error('Incomplete overview');
+  const packed=new Int16Array(bytes.buffer);
   if(packed.length!==index.count*5) throw Error('Invalid overview');
   const tiles=[];
   // A single roof pass for the top-down overview. Reuse the same building bounds.
@@ -97,10 +156,14 @@ export async function loadCity({scene,base,affected,material,makeBoxes,redraw,wa
   plan.count=0;
   const matrixBox=new THREE.Matrix4();
   base.add(plan);
-  let offset=0,removed=0;
+  const retained=new THREE.Group();
+  base.add(retained);
+  let offset=0,removed=0,restored=0,hybrid=false;
+  const footprints=new Set();
+  let lastYield=performance.now();
   for(const [x,y,n] of index.tiles){
     const tile=location(x,y,1);
-    const normal=[],hits=[];
+    const normal=[],hits=[],potsdamer=[];
     for(let i=0;i<n;i++,offset+=5){
       const left=packed[offset],top=packed[offset+1],right=packed[offset+2],bottom=packed[offset+3];
       const cx=(x-391)*1000+(left+right)/20,cz=(5820-y)*1000+(top+bottom)/20;
@@ -112,25 +175,64 @@ export async function loadCity({scene,base,affected,material,makeBoxes,redraw,wa
         plan.setMatrixAt(plan.count++,matrixBox.makeScale(w,1,d).setPosition(cx,packed[offset+4]/10,cz));
         if(custom)continue;
       }
-      (isHit?hits:normal).push(cx,cz,w,d,packed[offset+4]/10);
+      (isHit?(potsdamerRecord(cx,cz)?potsdamer:hits):normal).push(cx,cz,w,d,packed[offset+4]/10);
     }
-    tile.low=[makeBoxes(normal,base),makeBoxes(hits,affected)].filter(Boolean);
+    restored+=potsdamer.length/5;
+    tile.low=[makeBoxes(normal,base),makeBoxes(hits,affected),makeBoxes(potsdamer,retained)].filter(Boolean);
     tiles.push(tile);
+    if(performance.now()-lastYield>40){
+      progress(75+22*offset/packed.length,'Building the city');
+      await new Promise(resolve=>setTimeout(resolve,0));
+      lastYield=performance.now();
+    }
   }
+  // The Forum straddles the tile seam. Load a single model for both halves.
+  const sony={asset:'sony-center'};
+  const sonyTiles=tiles.filter(t=>t.x===389 && (t.y===5818 || t.y===5819));
   const updateDetail=pool(async tile=>{
     const {x,y}=tile;
     const data=await binary('detail/'+x+'_'+y);
-    const {buckets,walls}=decode(data,(x-391)*1000,(5820-y)*1000);
+    const {buckets,walls,potsdamerWalls,towerRanges,sonyWalls,sonyRoof}=decode(data,(x-391)*1000,(5820-y)*1000);
     const meshes=[];
+    if(buckets[2].length || sonyWalls.length){
+      // Survey wedges project all the way down to ground. Only index solid walls.
+      tile.footprint=footprintIndex(buckets[2].concat(sonyWalls));
+      footprints.add(tile.footprint);
+      cx=Infinity;
+    }
+    if(sonyWalls.length || sonyRoof.length){
+      tile.plainSony=shadedMesh(sonyWalls.concat(sonyRoof),compareMaterial());
+      retained.add(tile.plainSony);
+      meshes.push(tile.plainSony);
+    }
+    if(towerRanges.length===photographic.size){
+      const points=towerRanges.reverse().flatMap(([start,n])=>buckets[2].splice(start,n));
+      tile.plainTowers=shadedMesh(points,compareMaterial());
+      retained.add(tile.plainTowers);
+      meshes.push(tile.plainTowers);
+    }
     for(const [i,points] of buckets.entries()){
       if(!points.length) continue;
       const mesh=shadedMesh(points,i?compareMaterial():material);
-      (i?affected:base).add(mesh);
+      [base,affected,retained][i].add(mesh);
       meshes.push(mesh);
     }
     if(walls.length){
       tile.facades=facadeMesh(walls,material);
       base.add(tile.facades);
+    }
+    if(potsdamerWalls.length){
+      tile.potsdamer=facadeMesh(potsdamerWalls.filter(w=>!tile.plainTowers||!w.tower),material);
+      retained.add(tile.potsdamer);
+      if(tile.plainTowers){
+        tile.plainWindows=facadeMesh(potsdamerWalls.filter(w=>w.tower),material);
+        tile.potsdamer.add(tile.plainWindows);
+      }
+      if(potsdamerWalls.some(w=>w.shop)){
+        tile.arcades=shopArcades(potsdamerWalls);
+        tile.potsdamer.add(tile.arcades);
+        footprints.add(tile.arcades.blocked);
+      }
     }
     tile.high=meshes;
     showTile(tile);
@@ -145,18 +247,89 @@ export async function loadCity({scene,base,affected,material,makeBoxes,redraw,wa
         tile.facades.dispose();
         tile.facades=null;
       }
+      if(tile.arcades){
+        footprints.delete(tile.arcades.blocked);
+        tile.arcades.dispose();
+        tile.arcades=null;
+      }
+      if(tile.plainWindows){
+        tile.plainWindows.geometry.dispose();
+        tile.plainWindows.dispose();
+        tile.plainWindows=tile.plainTowers=null;
+      }
+      if(tile.potsdamer){
+        tile.potsdamer.removeFromParent();
+        tile.potsdamer.geometry.dispose();
+        tile.potsdamer.dispose();
+        tile.potsdamer=null;
+      }
+      if(tile.footprint){
+        footprints.delete(tile.footprint);
+        tile.footprint=null;
+        cx=Infinity;
+      }
+      tile.plainSony=null;
       tile.high=null;
       showTile(tile);
+    };
+  },redraw,warn);
+  const updatePhotos=pool(async tile=>{
+    const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');
+    const {scene:group}=await new GLTFLoader().loadAsync(import.meta.env.BASE_URL+'data/'+(tile.asset??'potsdamer-towers')+'.glb');
+    const materials=new Map();
+    group.traverse(obj=>{
+      if(!obj.isMesh)return;
+      const source=obj.material;
+      if(!materials.has(source)){
+        if(source.map)source.map.anisotropy=4;
+        materials.set(source,new THREE.MeshBasicMaterial({color:source.color,map:source.map,side:THREE.DoubleSide,
+          transparent:source.transparent,opacity:source.opacity,depthWrite:!source.transparent}));
+        if(source.emissive?.getHex()){
+          const fabric=materials.get(source);
+          fabric.sunlit=new THREE.MeshLambertMaterial({color:fabric.color,map:fabric.map,
+            side:fabric.side,emissive:source.emissive});
+        }
+        source.dispose();
+      }
+      obj.material=materials.get(source);
+    });
+    group.position.set(-1300,0,1100);
+    tile.photos=group;
+    base.add(group);
+    const refresh=tile===sony?showSony:()=>showTile(tile);
+    refresh();
+    return ()=>{
+      tile.photos=null;
+      group.removeFromParent();
+      group.traverse(obj=>obj.geometry?.dispose());
+      for(const mat of materials.values()){mat.map?.dispose();mat.sunlit?.dispose();mat.dispose()}
+      refresh();
     };
   },redraw,warn);
   const updateAerial=aerialLayer(scene,index.aerial,redraw,warn);
   const frustum=new THREE.Frustum(),matrix=new THREE.Matrix4();
   let flat=false;
+  function showSony(){
+    // Switch both halves atomically, independent of fetch completion order.
+    const ready=!!sony.photos && hybrid && sonyTiles.every(t=>t.plainSony && t.useDetail);
+    if(sony.photos)sony.photos.visible=ready;
+    for(const tile of sonyTiles){
+      if(tile.plainSony)tile.plainSony.visible=tile.useDetail && !ready;
+    }
+  }
   function showTile(tile){
     const detailed=tile.high && tile.useDetail;
+    if(tile.potsdamer)tile.potsdamer.visible=!!detailed && hybrid && tile.close;
     if(tile.facades)tile.facades.visible=!!detailed && tile.close;
     if(tile.high) for(const mesh of tile.high)mesh.visible=!!detailed;
-    for(const mesh of tile.low)mesh.visible=!detailed && (!flat || mesh.parent===affected);
+    if(tile.x===389 && (tile.y===5818||tile.y===5819))showSony();
+    const tiled=!!(tile.photos && tile.plainTowers && detailed && hybrid && tile.close);
+    if(tile.photos)tile.photos.visible=tiled;
+    if(tile.plainTowers){
+      tile.plainTowers.visible=!!detailed && !tiled;
+      tile.plainWindows.visible=!tiled;
+    }
+    for(const mesh of tile.low)mesh.visible=!detailed && (!flat || mesh.parent!==base);
   }
   function update(camera,controls,photo,moving,trees,mode,enabled){
     camera.updateMatrixWorld();
@@ -166,26 +339,43 @@ export async function loadCity({scene,base,affected,material,makeBoxes,redraw,wa
     plan.visible=flat;
     const selected=distance<13000?nearest(tiles,frustum,controls.target,30):[];
     const active=new Set(moving?selected.slice(0,8):selected);
+    const nearSony=hybrid && Math.hypot(camera.position.x+1400,camera.position.z-995,camera.position.y)<1050
+      && sonyTiles.some(t=>active.has(t));
+    if(nearSony)for(const t of sonyTiles){
+      active.add(t);
+      if(!selected.includes(t))selected.push(t);
+    }
     for(const tile of tiles){
       tile.useDetail=active.has(tile);
-      if(tile.x===392 && tile.y===5820)tile.close=tile.box.distanceToPoint(camera.position)<1100;
+      if(tile.x===392 && tile.y===5820 || tile.x===389 && (tile.y===5818||tile.y===5819))tile.close=tile.box.distanceToPoint(camera.position)<1100;
       showTile(tile);
     }
     if(!moving) updateDetail(selected);
-    trees?.(camera,controls.target,distance,frustum,mode,enabled);
+    const photos=hybrid?selected.filter(t=>t.close && t.x===389 && t.y===5818):[];
+    if(nearSony)photos.push(sony);
+    updatePhotos(photos);
+    trees?.(camera,controls.target,distance,frustum,mode,enabled,hybrid);
     updateAerial(photo,frustum,controls.target,distance);
   }
   // Reuse the overview bounds even while the detailed tile is streaming.
   // Only refresh a small walking neighbourhood after crossing 20 metres.
   let cx=Infinity,cz=Infinity,scenario;
   const nearby=[];
+  function setPotsdamer(mode,modern){
+    hybrid=modern;
+    showSony();
+    retained.visible=mode!=='germania'||modern;
+    for(const mesh of retained.children)mesh.material=compareMaterial();
+    cx=Infinity;
+  }
   function blocked(x,z,germania){
+    if(germania && hybrid)for(const contains of footprints)if(contains(x,z))return true;
     if(Math.abs(x-cx)>20 || Math.abs(z-cz)>20 || scenario!==germania){
       cx=x;cz=z;scenario=germania;nearby.length=0;
       for(const tile of tiles){
         if(Math.abs(tile.center.x-x)>650 || Math.abs(tile.center.z-z)>650)continue;
         for(const mesh of tile.low){
-          if(germania && mesh.parent===affected)continue;
+          if(germania && (mesh.parent===affected || mesh.parent===retained && (!retained.visible||tile.footprint)))continue;
           const m=mesh.instanceMatrix.array;
           for(let i=0;i<m.length;i+=16){
             const u=m[i+12],v=m[i+14],w=m[i]/2+.32,d=m[i+10]/2+.32;
@@ -196,5 +386,5 @@ export async function loadCity({scene,base,affected,material,makeBoxes,redraw,wa
     }
     return nearby.some(r=>Math.abs(x-r.u)<r.w && Math.abs(z-r.v)<r.d);
   }
-  return {count:index.count,removed,tiles:tiles.length,update,blocked};
+  return {count:index.count,removed,restored,tiles:tiles.length,update,blocked,setPotsdamer};
 }

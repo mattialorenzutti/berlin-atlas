@@ -112,3 +112,35 @@ test('the optional historical sculpture sits above the architectural envelope',(
   assert.ok(box.max.y>300);
   assert.ok(crown.geometry.attributes.position.array.every(Number.isFinite));
 });
+
+test('mobile motion reuses nearby shadows and restores full lighting on stop',()=>{
+  const scene=new THREE.Scene();
+  scene.background=new THREE.Color();
+  scene.fog=new THREE.Fog(0,80,300);
+  const camera=new THREE.PerspectiveCamera(60,1,.3,19000);
+  const draws=[];
+  let target=null;
+  const renderer={
+    isWebGLRenderer:true,capabilities:{maxSamples:4},shadowMap:{},
+    getDrawingBufferSize:v=>v.set(800,1200),
+    getRenderTarget:()=>target,setRenderTarget:t=>target=t,
+    render(object){
+      if(object!==scene)return;
+      draws.push([target.width,target.samples,sun.shadow.needsUpdate]);
+      sun.shadow.map={depthTexture:{}};
+      sun.shadow.needsUpdate=false;
+    }
+  };
+  const render=lighting(scene,renderer,[],true);
+  const sun=scene.children.find(o=>o.isSunLight);
+  const frame=moving=>render(camera,new THREE.Vector3(),'day',true,true,false,false,true,false,moving);
+  frame(true);
+  camera.position.x+=.25;
+  frame(true);
+  camera.position.x+=3;
+  frame(true);
+  camera.position.x+=.1;
+  frame(false);
+  // Settling restores both the depth prepass and multisampled scene.
+  assert.deepEqual(draws,[[500,0,true],[500,0,false],[500,0,true],[800,0,true],[800,2,false]]);
+});

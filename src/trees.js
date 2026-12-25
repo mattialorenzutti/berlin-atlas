@@ -1,6 +1,8 @@
+import {streetGrove} from './grove.js';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {conflicts} from './scenario.js';
+import {AXIS_ANGLE,HALL} from './alignment.js';
 import {pool} from './stream.js';
 
 export function treeIndex(buffer){
@@ -28,38 +30,73 @@ function colorFaces(geometry,color){
   return g;
 }
 
-export async function addTrees(scene,redraw,warn){
+function treeAt(data,tile,i){
+  return [tile.x*250+data.getUint16(i,true)/10,tile.z*250+data.getUint16(i+2,true)/10,
+    data.getUint8(i+4)/4,data.getUint8(i+5)/4];
+}
+
+// Keep the municipal coordinates. Only the tree model changes in 2026.
+export function parkRows(index,data){
+  const positions=[],records=new Set();
+  const c=Math.cos(AXIS_ANGLE),s=Math.sin(AXIS_ANGLE);
+  for(const tile of index.values()){
+    if(tile.x< -6 || tile.x> -4 || tile.z<3 || tile.z>6)continue;
+    for(let i=tile.start;i<tile.start+tile.n*6;i+=6){
+      const [x,z,,d]=treeAt(data,tile,i);
+      const u=(x-HALL.x)*c-(z-HALL.z)*s,v=(x-HALL.x)*s+(z-HALL.z)*c;
+      if(u<192 || u>350 || v<1398 || v>1647 || conflicts(x,z,d,d))continue;
+      positions.push([u,v]);
+      records.add(i);
+    }
+  }
+  return {positions,records};
+}
+
+export async function addTrees(scene,redraw,warn,onPark,detailed=false){
   const response=await fetch(import.meta.env.BASE_URL+'data/trees.bin');
   if(!response.ok) throw Error('Tree layer unavailable');
   const buffer=await response.arrayBuffer(), data=new DataView(buffer);
   const index=treeIndex(buffer);
+  const {positions,records}=parkRows(index,data);
+  onPark(positions);
   const trunk=colorFaces(new THREE.CylinderGeometry(.035,.05,.5,5,1,true).translate(0,.25,0),'#897961');
   const crown=colorFaces(new THREE.IcosahedronGeometry(1).scale(.5,.36,.5).translate(0,.64,0),'#70a466');
   const full=mergeGeometries([trunk,crown]);
   const simple=colorFaces(new THREE.OctahedronGeometry(1).scale(.54,.43,.54).translate(0,.57,0),'#70a466');
   const material=new THREE.MeshBasicMaterial({vertexColors:true});
+  const streets=detailed?streetGrove(scene):null;
   const open=new Map(),matrix=new THREE.Matrix4(),tint=new THREE.Color();
-  let mode='berlin';
+  let mode='berlin',hybrid=false;
+  const count=(tile,kept,rows)=>mode==='berlin'?tile.n:kept+(hybrid?0:rows);
+  let eye;
   const update=pool(async tile=>{
     const mesh=new THREE.InstancedMesh(simple,material,tile.n);
     let kept=0,removed=tile.n;
-    for(let j=0;j<tile.n;j++){
-      const i=tile.start+j*6;
-      const x=tile.x*250+data.getUint16(i,true)/10,z=tile.z*250+data.getUint16(i+2,true)/10;
-      const h=data.getUint8(i+4)/4,d=data.getUint8(i+5)/4;
-      const slot=conflicts(x,z,d,d)?--removed:kept++;
+    const rows=[];
+    function place(j,slot,[x,z,h,d]){
       mesh.setMatrixAt(slot,matrix.makeScale(d,h,d).setPosition(x,0,z));
       mesh.setColorAt(slot,tint.setScalar(.72+((j*17)%31)/70));
     }
+    for(let j=0;j<tile.n;j++){
+      const i=tile.start+j*6;
+      if(records.has(i)){rows.push(j);continue}
+      const tree=treeAt(data,tile,i),[x,z,,d]=tree;
+      place(j,conflicts(x,z,d,d)?--removed:kept++,tree);
+    }
+    // Instance order allows switching year without reloading or doubling trunks.
+    rows.forEach((j,k)=>place(j,kept+k,treeAt(data,tile,tile.start+j*6)));
     mesh.computeBoundingSphere();
-    mesh.count=mode==='berlin'?tile.n:kept;
+    mesh.count=count(tile,kept,rows.length);
     mesh.geometry=tile.near?full:simple;
     scene.add(mesh);
-    open.set(tile,{mesh,kept});
+    open.set(tile,{mesh,kept,rows:rows.length});
+    if(streets)streets(open,eye);
     return ()=>{scene.remove(mesh);mesh.dispose();open.delete(tile)};
   },redraw,warn);
-  return (camera,target,distance,frustum,next,enabled)=>{
+  return (camera,target,distance,frustum,next,enabled,modern)=>{
+    eye=camera.position;
     mode=next;
+    hybrid=modern;
     const candidates=[];
     if(enabled && distance<5400){
       const a=Math.floor(target.x/250),b=Math.floor(target.z/250);
@@ -74,9 +111,10 @@ export async function addTrees(scene,redraw,warn){
       }
     }
     update(candidates.sort((a,b)=>a.range-b.range).slice(0,64));
-    for(const [tile,{mesh,kept}] of open){
+    for(const [tile,{mesh,kept,rows}] of open){
       mesh.geometry=tile.near?full:simple;
-      mesh.count=mode==='berlin'?tile.n:kept;
+      mesh.count=count(tile,kept,rows);
     }
+    if(streets)streets(open,eye);
   };
 }
