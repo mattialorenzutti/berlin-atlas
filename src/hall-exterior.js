@@ -1,3 +1,4 @@
+import {porticoFinishes} from './portico.js';
 import {relief} from './plaza-light.js';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -70,6 +71,40 @@ function ashlar(){
   return map;
 }
 
+// Four courses of pale stone. The joint and its bevel remain visible in the
+// normal map while the fine grain filters away at a distance.
+function stairStone(){
+  const map=surface('stone'),{data:grain,width:size}=map.image;
+  const width=512,height=256,data=new Uint8Array(width*height*4);
+  for(let j=0;j<height;j++)for(let i=0;i<width;i++){
+    const row=Math.floor(j/64),u=(i+64*(row%2))%width;
+    const edge=Math.min(u%128,128-u%128,j%64,64-j%64);
+    const tone=6*Math.sin(17*row+5*Math.floor(u/128));
+    const fleck=grain[4*((j%size)*size+i%size)]-225;
+    const value=225+tone+fleck*.72-(edge===0?69:edge===1?14:0);
+    const k=4*(j*width+i);
+    data.fill(Math.round(value),k,k+3);
+    data[k+3]=255;
+  }
+  map.image={width,height,data};
+  map.anisotropy=8;
+  return map;
+}
+
+// Unfold the riser and tread into one course so the joint wraps over the
+// nosing. Keep the landings and modern ramps in building coordinates too.
+function pavingUV(geometry,flight){
+  const {uv,position,normal}=geometry.attributes;
+  for(let i=0;i<uv.count;i++){
+    const x=position.getX(i),y=position.getY(i),z=position.getZ(i);
+    const u=Math.abs(normal.getX(i))>.9?z:x;
+    const v=flight ? (steps.foot-z+y-steps.floor)/(4*(steps.run+steps.rise))
+      : (Math.abs(normal.getY(i))>.9?-z:y)/3;
+    uv.setXY(i,u/6,v);
+  }
+  return geometry;
+}
+
 // Use continuous building coordinates so weather marks do not restart at
 // every stone or sheet. Keep the original joints on the underlying map.
 function weathering(material,aged,roof){
@@ -102,12 +137,14 @@ function weathering(material,aged,roof){
   };
 }
 
-export function hallExterior(model){
+export function hallExterior(model,bases){
+  const portico=porticoFinishes();
   const group=new THREE.Group(),modern=new THREE.Group();
   group.name='Große Halle · exterior';
   modern.name='2026 · exterior adaptations';
   group.add(modern);
   const changes=[],aged={value:0};
+  const paving=stairStone(),pavingDetail=relief(paving,.04);
   function finish(geometry,name,early,late,map=null,metalness=0,parent=group){
     const normal=geometry.attributes.normal;
     const shades=new Float32Array(normal.count*3);
@@ -122,13 +159,15 @@ export function hallExterior(model){
     const material=new THREE.MeshBasicMaterial({map,vertexColors:true});
     const copper=name==='Seamed dome' || name==='Copper ribs';
     const glass=name==='Glazing';
-    const depth=name==='Travertine shafts' ? .016 : name==='Ashlar walls' ? .032 : name==='Seamed dome' ? .065 : 0;
+    const depth=name==='Travertine shafts' ? .024 : name==='Ashlar walls' ? .032 : name==='Seamed dome' ? .065 : 0;
     const lit=material.sunlit=new THREE.MeshStandardMaterial({
       map,metalness,roughness:glass ? .14 : metalness ? .36 : .84,
-      ...(depth ? relief(map,depth) : {})
+      ...(map===paving ? pavingDetail : depth ? relief(map,depth) : {})
     });
     if(glass)lit.userData.nightKind='hallGlass';
     if(depth)weathering(lit,aged,copper);
+    if(name==='Portico steps')portico.register('STEPS',material);
+    if(name==='Travertine shafts')portico.register('SHAFT',material);
     changes.push((year,textured)=>{
       material.color.set(year===2026?late:early);
       lit.color.copy(material.color);
@@ -261,12 +300,13 @@ export function hallExterior(model){
   // Full-width landing and stair flights. The civic seating overlays the
   // same treads, with open runs at the centre and between seating banks.
   const {count,run,floor,rise}=steps;
-  const end=treadEdge(count);
-  box(stone,0,3,(155+end)/2,steps.width,6,end-155);
+  const end=treadEdge(count),flight=[];
+  box(flight,0,3,(155+end)/2,steps.width,6,end-155);
   for(let i=0;i<count;i++){
     const y=floor+(i+1)*rise;
-    box(stone,0,y/2,treadEdge(i)-run/2,steps.width,y,run);
+    box(flight,0,y/2,treadEdge(i)-run/2,steps.width,y,run);
   }
+  finish(pavingUV(mergeGeometries(flight),true),'Portico steps','#e3d6bb','#d4c9b5',paving);
   const ramps=[];
   for(const s of [-1,1]){
     for(const {x,next,y,top,z} of rampProfile()){
@@ -301,7 +341,7 @@ export function hallExterior(model){
     box(additions,s*83,7,172.95,16,.08,.08);
     for(let j=0;j<=8;j++)box(additions,s*(75+2*j),6.5,172.95,.08,1,.08);
   }
-  finish(mergeGeometries(ramps),'Side ramps','#bcb9ae','#bcb9ae',surface('stone'),0,modern);
+  finish(pavingUV(mergeGeometries(ramps),false),'Side ramps','#bcb9ae','#bcb9ae',paving,0,modern);
   for(const x of [-53,-24,-8,8,24,53]){
     for(let i=0;i<count;i+=4)box(additions,x,floor+(i+1)*rise+.45,treadEdge(i)-run/2,.075,.9,.075);
     const rail=new THREE.BoxGeometry(.1,.1,Math.hypot(count*run,count*rise));
@@ -318,9 +358,11 @@ export function hallExterior(model){
   const {width,data}=travertine.image;
   for(let j=0;j<width;j++)for(let i=0;i<width;i++){
     const k=4*(j*width+i);
-    const vein=Math.sin(tau*(7*j/width+.12*Math.sin(tau*i/width)));
-    const pore=data[k]<205 && vein<-.6;
-    data.fill(Math.min(255,Math.round(220+.52*(data[k]-220)+vein*6-(pore?32:0))),k,k+3);
+    const u=tau*i/width,v=tau*j/width;
+    const bed=v+.08*Math.sin(u+2*v)+.025*Math.sin(4*u-v);
+    const vein=Math.sin(7*bed)+.55*Math.sin(19*bed+u);
+    const pore=data[k]<208 && vein<-.65;
+    data.fill(Math.min(255,Math.round(220+.52*(data[k]-220)+vein*5-(pore?32:0))),k,k+3);
   }
   finish(mergeGeometries(shafts),'Travertine shafts','#e9ddc8','#d6c9b2',travertine);
   finish(masonry,'Ashlar walls','#ddd1bf','#c5b9a4',ashlar());
@@ -329,11 +371,23 @@ export function hallExterior(model){
   finish(mergeGeometries(frames),'Metalwork','#896346','#38504f',null,.64);
   finish(mergeGeometries(glass),'Glazing','#536164','#517786',surface('glass'),0);
   finish(mergeGeometries(additions),'Rails and entrance doors','#60818b','#81a6ab',null,.25,modern);
+  if(bases){
+    const mesh=new THREE.Mesh(bases,model);
+    mesh.name='Portico plinths';
+    group.add(mesh);
+    const source=new THREE.MeshBasicMaterial({vertexColors:true});
+    source.userData.stoneColor=new THREE.Color();
+    portico.register('PLINTH',source);
+    changes.push((year,textured)=>{
+      source.userData.stoneColor.set(year===1942?'#c7baa3':'#ac9f89');
+      mesh.material=textured?source:model;
+    });
+  }
   function update(year,textured){
     modern.visible=year===2026;
     aged.value=Number(modern.visible);
     for(const change of changes)change(year,textured);
   }
   update(1942,false);
-  return {group,update};
+  return {group,update,installPortico:portico.install};
 }

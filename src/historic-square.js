@@ -1,36 +1,11 @@
+import {pool} from './reflecting-pool.js';
 import {lawns,crossing,fountain} from './civic-square.js';
 import {steps} from './hall-exterior.js';
-import {relief} from './plaza-light.js';
+import {granite} from './granite.js';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {periodLamps} from './promenade.js';
 import {square,entrance} from './square.js';
-
-// 16 x 16 metres per repeat. Half-bond granite with a cut arris and
-// darker joints. Mipmaps integrate the joints in long views.
-function granite(){
-  const size=512,data=new Uint8Array(size*size*4);
-  let seed=1942;
-  const noise=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)-.5;
-  const tones=Array.from({length:128},()=>noise()*25);
-  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
-    const row=y>>5,u=(x+32*(row%2))%size;
-    const edge=Math.min(u%64,63-u%64,y%32,31-y%32);
-    const grain=noise()*31+4*Math.sin(.27*x+Math.sin(.22*y)*3);
-    const tone=210+tones[row*8+(u>>6)]+grain+(edge===0?-49:edge===1?12:0);
-    const i=(y*size+x)*4;
-    data[i]=tone+3;data[i+1]=tone;data[i+2]=tone-7;data[i+3]=255;
-  }
-  const map=new THREE.DataTexture(data,size,size);
-  map.wrapS=map.wrapT=THREE.RepeatWrapping;
-  map.generateMipmaps=true;
-  map.minFilter=THREE.LinearMipmapLinearFilter;
-  map.magFilter=THREE.LinearFilter;
-  map.anisotropy=4;
-  map.colorSpace=THREE.SRGBColorSpace;
-  map.needsUpdate=true;
-  return map;
-}
 
 export function historicSquare(){
   const group=new THREE.Group(),paving=[],fixtures=[];
@@ -41,7 +16,7 @@ export function historicSquare(){
     const tint=new THREE.Color(color);
     for(let i=0;i<p.count;i++){
       tint.toArray(tones,3*i);
-      if(list===paving)uv.setXY(i,(x+p.getX(i))/16,(z+p.getZ(i))/16);
+      if(list===paving)uv.setXY(i,x+p.getX(i),z+p.getZ(i));
     }
     geo.setAttribute('color',new THREE.BufferAttribute(tones,3));
     list.push(geo.translate(x,y,z));
@@ -118,10 +93,8 @@ export function historicSquare(){
     drum(x,7.27,z,.415,.046,.21,12);
     part(fixtures,new THREE.CylinderGeometry(.08,.42,.19,12),x,8.03,z,iron);
   }
-  const finish=new THREE.MeshBasicMaterial({vertexColors:true,map:granite(),
-    polygonOffset:true,polygonOffsetFactor:-.5,polygonOffsetUnits:-1});
-  const slab={map:finish.map,roughness:.88,...relief(finish.map,.025)};
-  finish.sunlit=new THREE.MeshStandardMaterial({...slab,vertexColors:true,
+  const slab=granite();
+  const finish=slab({vertexColors:true,
     polygonOffset:true,polygonOffsetFactor:-.5,polygonOffsetUnits:-1});
   // Cut the paving at each change of surface. At city scale gaps of
   // 2–3 cm can quantise to the same depth as the lawn or crossing.
@@ -130,15 +103,14 @@ export function historicSquare(){
   }
   const outline=points=>points.map(([x,z])=>new THREE.Vector2(x,-z));
   const plan=new THREE.Shape(outline(rectangle(square)));
-  for(const points of [...lawns,rectangle(crossing),rectangle(fountain)])
+  for(const points of [...lawns,rectangle(crossing),rectangle(fountain),rectangle(pool)])
     plan.holes.push(new THREE.Path(outline(points)));
   const reuse=new THREE.ShapeGeometry(plan).rotateX(-Math.PI/2);
   const {position,uv}=reuse.attributes;
   for(let i=0;i<uv.count;i++)
-    uv.setXY(i,position.getX(i)/16,position.getZ(i)/16);
+    uv.setXY(i,position.getX(i),position.getZ(i));
   const plainPath=new THREE.MeshBasicMaterial({color:0xb9b2a1});
-  const path=new THREE.MeshBasicMaterial({map:finish.map,color:0xe7e2d9});
-  path.sunlit=new THREE.MeshStandardMaterial({...slab,color:path.color});
+  const path=slab({color:0xe7e2d9});
   const civicPaving=new THREE.Mesh(reuse,path);
   civicPaving.position.y=.52;
   const ground=new THREE.Mesh(mergeGeometries(paving),finish);
@@ -147,7 +119,7 @@ export function historicSquare(){
   const plain=finish.clone();
   plain.map=null;
   plain.color.set(0xe0d9cb);
-  return {group,civicPaving,setMaterials(enabled){
+  return {group,civicPaving,pavingMaterials:[finish,path],setMaterials(enabled){
     civicPaving.material=enabled ? path : plainPath;
     ground.material=enabled ? finish : plain;
   }};

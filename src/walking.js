@@ -1,3 +1,4 @@
+import {pool} from './reflecting-pool.js';
 import {AXIS_ANGLE,HALL,ARCH_DISTANCE,AXIS_LENGTH,pointOnAxis} from './alignment.js';
 import {basin,northWings,northPoint} from './north-plan.js';
 import {wings} from './precincts.js';
@@ -23,9 +24,13 @@ export function starts(germania,modern){
   return [
     axis('Großer Platz',-12,345,.035,.28),
     axis('Große Halle',-16,219,.11,.42),
+    {...axis('Paving test',2.25,steps.foot+16,-.2,-.4),test:'paving'},
+    {...axis('Portico test',3.9,170.6,1.06,.34),test:'portico'},
+    {...axis('Steps test',2.7,178.7,-.95,.09),test:'steps'},
     reich,
     axis('Palace walk',-37,459,0,.08),
-    ...(modern?[axis('Wochenmarkt',34,298,pi/2,.025)]:[]),
+    ...(modern?[{...axis('Reflecting pool',0,pool.z+pool.d/2+.57,0,.01),pool:true},
+      axis('Wochenmarkt',34,298,pi/2,.025)]:[]),
     gate,
     {label:'Großes Becken',...northPoint(0,24),yaw:-basin.angle,pitch:.04}
   ];

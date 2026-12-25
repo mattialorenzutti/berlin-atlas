@@ -126,6 +126,19 @@ export function buildPrecincts(project,material){
     g.setAttribute('color',new THREE.BufferAttribute(rgb,3));
     panels.push(g);
   }});
+  const bases=[];
+  function plinth(geometry,...args){
+    // Use the cylinder's unwrapped UVs and keep its seam closed.
+    const drum=geometry.type==='CylinderGeometry';
+    const g=shaded(geometry,...args);
+    const {normal,position,uv}=g.attributes;
+    for(let i=0;i<uv.count;i++){
+      const x=position.getX(i),y=position.getY(i),z=position.getZ(i);
+      if(drum && Math.abs(normal.getY(i))<.5)uv.setXY(i,uv.getX(i)*9,y/2);
+      else uv.setXY(i,(Math.abs(normal.getX(i))>.7?z:x)/2,(Math.abs(normal.getY(i))>.7?z:y)/2);
+    }
+    bases.push(g);
+  }
   // Great Hall, interpreted from the supplied scale model.
   box(0,40,0,310,80,310);
   for(const y of [4,72,81])box(0,y,0,315,5,315,1.13);
@@ -133,8 +146,10 @@ export function buildPrecincts(project,material){
     box(0,33,side*156,158,52,4,.33);
     for(let i=-9;i<=9;i++){
       const x=i*8,z=side*164;
-      box(x,7,z,6,2,6,1.15);
-      drum(x,9,z,2.94,2,1.1,16);
+      const base=side===1 ? plinth : add;
+      base(new THREE.BoxGeometry(6,2,6),x,7,z,1.15);
+      base(new THREE.CylinderGeometry(2.94,2.94,2,16),x,9,z,1.1);
+
       drum(x,56.8,z,2.8,1.8,1.12,16);
       box(x,58.5,z,6.2,1.6,6.2,1.17);
     }
@@ -183,12 +198,13 @@ export function buildPrecincts(project,material){
   const root=new THREE.Group();
   const setWalk=promenade(root,material,{box,drum,add});
   const mesh=new THREE.Mesh(mergeGeometries(parts),material);
-  const hall=hallExterior(material);
+  const hall=hallExterior(material,mergeGeometries(bases));
   mesh.add(root,hall.group);
   const slab=new THREE.BoxGeometry(square.w,.5,square.d);
   mesh.squareBase=new THREE.Mesh(shaded(slab,square.x,.25,square.z,.59),material);
   mesh.add(mesh.squareBase);
   mesh.setHall=hall.update;
+  mesh.installPortico=hall.installPortico;
   mesh.setWalk=setWalk;
   mesh.position.set(HALL.x,0,HALL.z);
   mesh.rotation.y=AXIS_ANGLE;

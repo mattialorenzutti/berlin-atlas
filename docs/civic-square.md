@@ -24,6 +24,8 @@ La spianata misura 452 × 247 metri, circa 11,16 ettari. Dal lato del palazzo a 
 
 **All’ora di pranzo.** Le sedute sul bordo delle isole permettono di sostare anche senza consumare. In un giorno di mercato, rappresentato nel modello, 14 banchi occupano due file a sud del percorso. Le famiglie possono raggiungere i getti a raso senza attraversare le file dei banchi.
 
+**Lo specchio d’acqua.** Nella proposta per il 2026 una vasca a raso di 36 × 48 metri riflette la Große Halle lungo il suo asse. La superficie è quasi ferma, senza getti. Tra il bordo e il percorso trasversale restano dieci metri di pavimentazione asciutta. La fontana a getti rimane a est.
+
 **Nel pomeriggio.** A ovest nove pannelli segnano una possibile mostra pubblica su espulsioni, deportazioni e lavoro forzato legati al progetto. I [pannelli bilingui](wayfinding.md) introducono nove temi con domande aperte. Le biografie andrebbero sviluppate con archivi e comunità coinvolte. [Berliner Unterwelten, Mythos Germania](https://www.berliner-unterwelten.de/fileadmin/user_upload/berlinerunterwelten/F%C3%BChrungen_Ausstellungen/BUeV_Flyer_Germania_2026-01_SERVICE.pdf#page=1)
 
 **La sera e in inverno.** Quattro settori di sedute sul fronte della Große Halle diventano una gradinata per leggere e incontrarsi. Il portico potrebbe ospitare incontri pubblici e proiezioni con schermi mobili laterali. Dietro le vetrate immagino un atrio civico con biblioteca, mostra permanente e sale di quartiere, riscaldabili separatamente. Il modello mostra il fronte e le sedute. Gli interni sono ancora da progettare.

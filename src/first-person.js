@@ -1,7 +1,7 @@
 import {advance,eyeHeight,floorAt,starts,walkerCollision} from './walking.js';
 
 const keys=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight']);
-export function firstPerson({camera,controls,canvas,settings,changed,resetLens}){
+export function firstPerson({camera,controls,canvas,settings,changed,resetLens,onTest}){
   const el=id=>document.getElementById(id);
   const enter=el('walkMode'),exit=el('walkExit'),hud=el('walkHud');
   const pad=el('walkPad'),knob=el('walkKnob'),run=el('walkRun'),places=el('walkPlaces');
@@ -21,6 +21,8 @@ export function firstPerson({camera,controls,canvas,settings,changed,resetLens})
   function jump(i){
     stop();
     p={...locations[i]};
+    if(p.pool)p.lensOrigin??={x:p.x,z:p.z};
+    onTest(p.test);
     places.value=String(i);
     dirty=true;
   }
@@ -39,7 +41,7 @@ export function firstPerson({camera,controls,canvas,settings,changed,resetLens})
     places.prepend(prompt);
     jump(0);
   }
-  enter.onclick=()=>{
+  function enterWalk(){
     if(saved)return;
     saved={position:camera.position.clone(),target:controls.target.clone(),fov:camera.fov};
     // Consume any remaining orbital inertia before handing the camera over.
@@ -57,7 +59,13 @@ export function firstPerson({camera,controls,canvas,settings,changed,resetLens})
     p={x:saved.position.x,z:saved.position.z,yaw:Math.atan2(dir.x,-dir.z),pitch:.06};
     configure(saved.position.y<9);
     exit.focus({preventScroll:true});
-  };
+  }
+  enter.onclick=enterWalk;
+  function preview(test){
+    enterWalk();
+    const index=locations.findIndex(location=>test==='pool'?location.pool:location.test===test);
+    if(index>=0)jump(index);
+  }
   function leave(){
     if(!saved)return;
     stop();
@@ -67,6 +75,7 @@ export function firstPerson({camera,controls,canvas,settings,changed,resetLens})
     camera.position.copy(saved.position);
     controls.target.copy(saved.target);
     saved=null;
+    onTest();
     controls.enabled=true;
     resetLens();
     controls.update();
@@ -131,7 +140,7 @@ export function firstPerson({camera,controls,canvas,settings,changed,resetLens})
   });
   window.addEventListener('keyup',e=>held.delete(e.code));
   const key=(a,b)=>Number(held.has(a)||held.has(b));
-  return time=>{
+  function frame(time){
     if(!saved)return false;
     const dt=(time-(previous??time))/1000;
     previous=time;
@@ -141,7 +150,15 @@ export function firstPerson({camera,controls,canvas,settings,changed,resetLens})
     if(dirty){
       const start=locations[places.value];
       if(start && Math.hypot(start.x-p.x,start.z-p.z)>2)places.value='';
+      // Frame the dome and its reflection together at the near lip.
+      // Ease back to the walking lens as the visitor leaves the viewpoint.
       camera.fov=camera.aspect<1?79:66;
+      if(p.lensOrigin){
+        const travel=Math.hypot(p.x-p.lensOrigin.x,p.z-p.lensOrigin.z);
+        const wide=Math.max(0,1-travel/7);
+        camera.fov+=(115-camera.fov)*wide*wide*(3-2*wide);
+        if(!wide)delete p.lensOrigin;
+      }
       camera.zoom=1;
       camera.position.set(p.x,floorAt(p.x,p.z,germania)+eyeHeight,p.z);
       camera.rotation.set(p.pitch,-p.yaw,0,'YXZ');
@@ -150,5 +167,6 @@ export function firstPerson({camera,controls,canvas,settings,changed,resetLens})
       dirty=false;
     }
     return true;
-  };
+  }
+  return {frame,preview};
 }

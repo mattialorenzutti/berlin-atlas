@@ -1,0 +1,133 @@
+import * as THREE from 'three';
+
+// An accessible sheet of water in the 2026 forecourt. Coordinates in metres
+// in the hall frame, including the flush perimeter slot and stone edging.
+export const pool={x:0,z:237.5,w:36,d:48,y:.52};
+export function reflectingPool(){
+  const plane=new THREE.PlaneGeometry(pool.w,pool.d).rotateX(-Math.PI/2);
+  const mesh=new THREE.Mesh(plane,new THREE.MeshBasicMaterial({color:0x547681}));
+  mesh.name='Großer Platz · reflecting pool';
+  mesh.position.set(pool.x,pool.y,pool.z);
+  mesh.userData.noSunCast=true;
+  return mesh;
+}
+
+export function mirroredView(source,mirror){
+  source.updateMatrixWorld();
+  // Flip the camera across the water and invert the image's vertical axis
+  // to keep the camera right handed, including when looking straight down.
+  mirror.matrix.makeScale(1,-1,1).setPosition(0,2*pool.y,0)
+    .multiply(source.matrixWorld).scale(new THREE.Vector3(1,-1,1));
+  mirror.matrix.decompose(mirror.position,mirror.quaternion,mirror.scale);
+  mirror.projectionMatrix.copy(source.projectionMatrix);
+  mirror.projectionMatrixInverse.copy(source.projectionMatrixInverse);
+  mirror.near=source.near;
+  mirror.far=source.far;
+  mirror.updateMatrixWorld();
+}
+
+const fragmentShader=`
+  uniform sampler2D reflection;
+  uniform vec2 viewport,extent;
+  uniform vec3 skyTint;
+  uniform float strength;
+  varying vec2 metres;
+  varying vec3 sight;
+  void main(){
+    vec2 clearance=extent*.5-abs(metres);
+    float edge=min(clearance.x,clearance.y);
+    vec2 st=gl_FragCoord.xy/viewport;
+    st.y=1.-st.y;
+    // Short, low capillary waves. Filter them away as the camera rises.
+    float footprint=length(fwidth(metres));
+    float calm=1.-smoothstep(.04,.22,footprint);
+    float x=metres.x,z=metres.y;
+    float a=sin(17.*z+2.7*x+sin(4.*x+z));
+    float b=sin(31.*z-3.6*x+sin(6.*z+x));
+    float c=sin(8.*z+1.7*x+sin(3.*x));
+    vec2 slope=vec2(.3*a+.24*c,a+.52*b+.45*c)*calm;
+    st+=.0021*slope;
+    vec3 reflected=texture2D(reflection,st).rgb;
+    float grazing=1.-clamp(normalize(sight).y,0.,1.);
+    float fresnel=.085+.9*pow(grazing,3.2);
+    vec3 bed=skyTint*vec3(.047,.095,.105);
+    vec3 water=mix(bed,mix(skyTint*.23,reflected,strength),fresnel);
+    float aa=max(.003,fwidth(edge));
+    // A narrow dark overflow slot and a light cut-stone border, at grade.
+    float along=clearance.x<clearance.y?z:x;
+    float joint=abs(fract(along*.5+.5)-.5);
+    vec3 stone=skyTint*vec3(.52,.47,.40)*(.75+.25*smoothstep(0.,.005,joint));
+    vec3 rim=mix(stone,bed*.3,smoothstep(.32-aa,.32+aa,edge));
+    gl_FragColor=vec4(mix(rim,water,smoothstep(.39-aa,.39+aa,edge)),1.);
+    #include <colorspace_fragment>
+  }
+`;
+
+// A restricted camera layer shares the real lit meshes. The main ground,
+// water, map and city tiles never participate in the reflection pass.
+export function poolPass(renderer,scene,mesh,objects,compact){
+  const mirror=new THREE.PerspectiveCamera();
+  mirror.layers.set(29);
+  for(const object of objects)object.layers.enable(29);
+  const target=new THREE.WebGLRenderTarget(1,1);
+  const size=new THREE.Vector2(1,1),matrix=new THREE.Matrix4(),frustum=new THREE.Frustum();
+  const centre=new THREE.Vector3();
+  const box=new THREE.Box3();
+  const uniforms={
+    viewport:{value:size},extent:{value:new THREE.Vector2(pool.w,pool.d)},
+    skyTint:{value:new THREE.Color()},strength:{value:0},reflection:{value:target.texture}
+  };
+  const plain=mesh.material;
+  const water=new THREE.ShaderMaterial({
+    uniforms,fragmentShader,
+    vertexShader:`
+      varying vec2 metres;
+      varying vec3 sight;
+      void main(){
+        metres=position.xz;
+        vec4 world=modelMatrix*vec4(position,1.);
+        sight=cameraPosition-world.xyz;
+        gl_Position=projectionMatrix*viewMatrix*world;
+      }
+    `
+  });
+  let last='';
+  function setActive(active){
+    mesh.material=active ? water : plain;
+    if(!active)last='';
+  }
+  function capture(camera,preset,setting,beforeRender){
+    if(mesh.material===plain || !mesh.parent.visible)return false;
+    mesh.updateWorldMatrix(true,false);
+    camera.updateMatrixWorld();
+    frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    if(!mesh.geometry.boundingBox)mesh.geometry.computeBoundingBox();
+    box.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld);
+    if(!frustum.intersectsBox(box))return false;
+    const distance=camera.position.distanceTo(centre.setFromMatrixPosition(mesh.matrixWorld));
+    uniforms.skyTint.value.set(preset.horizon);
+    uniforms.strength.value=1-THREE.MathUtils.smoothstep(distance,115,220);
+    if(!uniforms.strength.value)return false;
+    renderer.getDrawingBufferSize(size);
+    // Asynchronous stone maps and the materials toggle also change the reflected scene.
+    const key=[setting,size.x,size.y,...camera.matrixWorld.elements,...camera.projectionMatrix.elements,
+      ...objects.map(obj=>obj.visible?obj.material?.id:-1)].join('/');
+    if(key===last)return false;
+    const ratio=Math.min(.5,(compact?512:960)/Math.max(size.x,size.y));
+    target.setSize(Math.max(1,Math.round(size.x*ratio)),Math.max(1,Math.round(size.y*ratio)));
+    mirroredView(camera,mirror);
+    const previous=renderer.getRenderTarget(),shadows=renderer.shadowMap.enabled;
+    try{
+      beforeRender();
+      renderer.shadowMap.enabled=false;
+      renderer.setRenderTarget(target);
+      renderer.render(scene,mirror);
+      last=key;
+    }finally{
+      renderer.setRenderTarget(previous);
+      renderer.shadowMap.enabled=shadows;
+    }
+    return true;
+  }
+  return {setActive,capture};
+}

@@ -1,3 +1,4 @@
+import {poolPass} from './reflecting-pool.js';
 import {SunLight} from 'three/addons/lights/SunLight.js';
 import {bakeLampLight,lampBounds} from './lamp-shadows.js';
 import {applyNight,night} from './night.js';
@@ -11,7 +12,7 @@ const presets={night,
   late:{dir:[-1,.43,.48],sun:0xffbd80,power:3.65,sky:0xadc5ff,ground:0xd5ac9e,fill:1.43,horizon:0xffd7aa,zenith:0x778dc5}
 };
 
-export function lighting(scene,renderer,roots,compact,precincts){
+export function lighting(scene,renderer,roots,compact,precincts,square){
   const pavement={value:null};
   const ao=ambientOcclusion();
   const nightLevel={value:0};
@@ -81,6 +82,14 @@ export function lighting(scene,renderer,roots,compact,precincts){
   renderer.shadowMap.type=THREE.PCFShadowMap;
   scene.add(sun,sky,haze);
   sun.visible=sky.visible=false;
+  let reflect;
+  if(square){
+    const objects=[sun,sky,haze,precincts,...square.reflectors];
+    precincts.getObjectByName('Große Halle · exterior').traverse(obj=>{
+      if(obj.isMesh)objects.push(obj);
+    });
+    reflect=poolPass(renderer,scene,square.water,objects,compact);
+  }
   const ordinary=new WeakMap(),bays=new WeakMap();
   // Existing colours contain directional shading. Compress that contrast
   // before applying the new sun, keeping dark trim and material variation.
@@ -116,6 +125,7 @@ export function lighting(scene,renderer,roots,compact,precincts){
     nightLevel.value=setting==='night'?(civic?2:1):0;
     if(nightLevel.value===2 && precincts && !pavement.value)pavement.value=bakeLampLight(precincts,compact);
     const preset=presets[setting];
+    reflect?.setActive(civic && preset);
     if(!preset){
       lastKey='';
       haze.visible=sun.visible=sky.visible=renderer.shadowMap.enabled=false;
@@ -180,7 +190,8 @@ export function lighting(scene,renderer,roots,compact,precincts){
     try{
       // Leaves are excluded from the opaque depth pass. With a stationary
       // camera the breeze can reuse that pass and the cached shadow map.
-      if(!breezeOnly)ao.capture(renderer,scene,camera,saved,strength);
+      const captured=civic && reflect?.capture(camera,preset,setting,()=>ao.capture(renderer,scene,camera,saved,0));
+      if(captured || !breezeOnly)ao.capture(renderer,scene,camera,saved,strength);
       renderer.render(scene,camera);
     }
     finally{

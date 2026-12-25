@@ -1,8 +1,10 @@
+import {pool,reflectingPool} from './reflecting-pool.js';
 import {visitors} from './visitors.js';
 import {berlinColumns} from './berlin-columns.js';
 import {berlinSigns} from './berlin-signs.js';
 import {plantBorders} from './garden-borders.js';
 import {surface} from './street.js';
+import {granite} from './granite.js';
 import {lawnTexture,grassTufts} from './turf.js';
 import {plantGrove} from './grove.js';
 import {steps,treadEdge} from './hall-exterior.js';
@@ -47,7 +49,8 @@ export const seatRuns=lawns.flatMap((_,i)=>{
 export function civicSquare(compact=false){
   const group=new THREE.Group(),trees=new THREE.Group();
   group.visible=false;
-  group.add(trees);
+  const water=reflectingPool();
+  group.add(trees,water);
   const boxes=[],boards=[],beds=[],roofs=[],people=[];
   const stone='#d9cbb0',wood='#b47644',metal='#364545';
   const box=(...args)=>(args[6]===wood ? boards : boxes).push(args);
@@ -84,10 +87,20 @@ export function civicSquare(compact=false){
   // A transverse stone promenade between the palace and Reichstag.
   // Flush slabs receive the sun shadow. Casting from their undersides
   // creates stripes at grazing angles when a shadow texel spans metres.
-  const paving=[
-    [crossing.x,.52,crossing.z,crossing.w,.04,crossing.d,'#d5cbb7'],
-    [fountain.x,.54,fountain.z,fountain.w,.08,fountain.d,'#729da0']
-  ];
+  const deck=new THREE.BoxGeometry(crossing.w,.04,crossing.d);
+  const {position,uv}=deck.attributes;
+  for(let i=0;i<uv.count;i++){
+    uv.setXY(i,position.getX(i)+crossing.x,position.getZ(i)+crossing.d/2);
+  }
+  const bare=new THREE.MeshBasicMaterial({color:'#d5cbb7'});
+  const path=new THREE.Mesh(deck,bare);
+  path.name='Großer Platz · transverse walk';
+  path.position.set(crossing.x,.52,crossing.z);
+  path.userData.noSunCast=true;
+  group.add(path);
+  const flags=granite({crossing:true});
+  const dressed=flags({color:'#f7e9ce'});
+  const paving=[[fountain.x,.54,fountain.z,fountain.w,.08,fountain.d,'#729da0']];
   for(const z of [273,289])paving.push([-14,.55,z,420,.025,.35,'#82766a']);
   for(let x=-215;x<195;x+=5)paving.push([x,.545,281,.055,.01,18.9,'#ab9f89']);
   // A dry fountain east of the central events space.
@@ -153,7 +166,9 @@ export function civicSquare(compact=false){
     visitor(-76+i*6,186+5*Math.cos(i),i%3?Math.PI:1.55,i%4===1?'phone':i%3?'stand':'walk');
   }
   for(let i=0;i<18;i++){
-    visitor(9*Math.sin(i*2),207+i*8,i%2?0:Math.PI);
+    const z=207+i*8;
+    const beside=Math.abs(z-pool.z)<pool.d/2+1;
+    visitor(beside?(i%2?1:-1)*(pool.w/2+1.7+.55*Math.sin(i)):9*Math.sin(i*2),z,i%2?0:Math.PI);
     visitor(-209.5+.6*Math.sin(i),i<9?215+i*5:310+(i-9)*6,1.57,i%3?'stand':'phone');
   }
   // Each terrace spans exactly three treads. Keep the centre and side runs clear.
@@ -190,7 +205,7 @@ export function civicSquare(compact=false){
     parent.add(mesh);
     return mesh;
   }
-  batch(group,new THREE.BoxGeometry(),boxes);
+  const fixtures=batch(group,new THREE.BoxGeometry(),boxes);
   const pavement=batch(group,new THREE.BoxGeometry(),paving);
   pavement.userData.noSunCast=true;
   pavement.userData.lampCaster=false;
@@ -217,11 +232,13 @@ export function civicSquare(compact=false){
     return grove.update(local);
   }
   function setMaterials(enabled){
+    path.material=enabled ? dressed : bare;
     for(const {turf,plain,cover} of lawnsMesh)turf.material=enabled ? cover : plain;
     signs.setMaterials(enabled);
     blades.enabled=enabled;
     grove.setMaterials(enabled);
     slats.material=enabled ? timber : plain;
   }
-  return {group,trees,setLighting,updateTrees,wind:grove.wind,setMaterials};
+  const reflectors=[fixtures,slats,group.getObjectByName('Großer Platz · visitors'),...plants.children];
+  return {group,trees,setLighting,updateTrees,wind:grove.wind,setMaterials,crossingMaterial:dressed,water,reflectors};
 }

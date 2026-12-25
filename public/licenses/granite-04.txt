@@ -1,0 +1,12 @@
+Granite Tile 04 by Amal Kumar, Poly Haven
+https://polyhaven.com/a/granite_tile_04
+CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
+
+Local KTX2 conversions of the Poly Haven JPEG maps with Basis Universal 1.16.3.
+All use -ktx2 -y_flip -mipmap. The sample uses a 5 m repeat and lightens
+the albedo in the shader to match the plaza palette.
+
+color.ktx2    granite_tile_04_diff_2k.jpg   -q 204
+normal.ktx2   granite_tile_04_nor_gl_1k.jpg -uastc -normal_map -uastc_rdo_l 1.5
+surface.ktx2  granite_tile_04_arm_1k.jpg    -uastc -linear -uastc_rdo_l 1
+              -alpha_file granite_tile_04_disp_1k.jpg

@@ -46,6 +46,30 @@ test('ramp runs, intermediate landings and stair meet the six-metre portico',()=
   assert.equal(steps.count%3,0);
 });
 
+test('portico stone wraps over each nosing and shares relief with the ramps',()=>{
+  const {group,update}=hallExterior(new THREE.MeshBasicMaterial());
+  update(2026,true);
+  const flight=group.getObjectByName('Portico steps');
+  const stone=flight.material.sunlit,ramps=group.getObjectByName('Side ramps').material.sunlit;
+  for(const key of ['map','normalMap','roughnessMap']){
+    assert.ok(stone[key].isDataTexture);
+    assert.equal(stone[key],ramps[key]);
+  }
+  const ray=new THREE.Raycaster();
+  const sample=(x,y,z,dy,dz)=>{
+    ray.ray.origin.set(x,y,z);
+    ray.ray.direction.set(0,dy,dz);
+    return ray.intersectObject(flight)[0].uv;
+  };
+  for(const i of [0,16,32]){
+    const z=treadEdge(i),y=steps.floor+(i+1)*steps.rise;
+    const top=sample(0,y+1,z-.0001,-1,0);
+    const front=sample(0,y-.0001,z+.1,0,-1);
+    assert.ok(top.distanceTo(front)<.0002);
+    assert.ok(Math.abs(sample(6,y+1,z-.0001,-1,0).x-top.x-1)<.0001);
+  }
+});
+
 test('copper oxidises and stone keeps matching relief and roughness across eras',()=>{
   const {group,update}=hallExterior(new THREE.MeshBasicMaterial());
   const material=name=>group.getObjectByName(name).material.sunlit;

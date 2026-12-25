@@ -74,7 +74,7 @@ export function relief(map,depth){
   detail.anisotropy=map.anisotropy;
   detail.needsUpdate=true;
   const normalMap=detail.clone();
-  normalMap.source=new THREE.Source({data:normals,width,height});
+  normalMap.source=new THREE.TextureSource({data:normals,width,height});
   normalMap.needsUpdate=true;
   const strength=Math.min(.56,depth*9);
   return {normalMap,normalScale:new THREE.Vector2(strength,strength),roughnessMap:detail};

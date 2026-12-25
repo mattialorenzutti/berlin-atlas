@@ -195,6 +195,13 @@ body.walking {grid-template-rows:1fr;overscroll-behavior:none;user-select:none;-
 .walkBar select {font:inherit;background:var(--ink);color:var(--paper);border:0;width:160px}
 #walkExit {color:var(--signal)}
 #walkHud [aria-pressed=true] {background:var(--signal);color:var(--ink)}
+#pavingTest {position:absolute;top:calc(max(12px,env(safe-area-inset-top)) + 50px);left:50%;transform:translateX(-50%);text-align:center;width:max-content;max-width:calc(100% - 16px)}
+#pavingTest div {display:flex;gap:1px;background:var(--line)}
+#pavingTest button {flex:1 0 auto;padding:0 clamp(6px,2vw,14px);height:40px;font-size:12px}
+@media(max-width:400px){#pavingTest button {font-size:11px;padding:0 5px}}
+#pavingTest button:disabled {opacity:.65;cursor:wait}
+#measurePaving {color:var(--signal)}
+#pavingResult:not(:empty) {display:block;background:#0b0b0bea;padding:8px;font-size:12px;font-variant-numeric:tabular-nums}
 #walkPad,#walkRun {display:grid;place-items:center;border-radius:50%;background:#09090991;border:1px solid #fffc;position:absolute;box-shadow:0 2px 8px #0002}
 #walkPad {left:max(22px,env(safe-area-inset-left));bottom:calc(var(--edge) + 14px);width:clamp(106px,30vw,132px);aspect-ratio:1}
 #walkPad svg {position:absolute;width:100%;height:100%}

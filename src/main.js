@@ -1,4 +1,7 @@
 import {firstPerson} from './first-person.js';
+import {pavingTest} from './paving-test.js';
+import {loadPortico} from './portico.js';
+import {loadPaving} from './plaza-paving.js';
 import {historicSquare} from './historic-square.js';
 import {civicSquare} from './civic-square.js';
 import {setupMapControls} from './map-controls.js';
@@ -68,7 +71,7 @@ const roadMaterial=new THREE.MeshBasicMaterial();
 const approach=addAvenue(project,roadMaterial);
 const land=new THREE.Group(),details=new THREE.Group();
 scene.add(land,details);
-const renderLight=lighting(scene,renderer,[project,base,affected,details,land,ground],compact,precincts);
+const renderLight=lighting(scene,renderer,[project,base,affected,details,land,ground],compact,precincts,civic);
 let lightSetting='day',occlusion=true;
 const aoButton=$('#ao');
 aoButton.onclick=()=>{
@@ -83,7 +86,10 @@ aoButton.onclick=()=>{
 };
 for(const button of document.querySelectorAll('[data-light]')){
   button.onclick=()=>{
+    paving.cancel();
     lightSetting=button.dataset.light;
+    $('#pavingSun').setAttribute('aria-pressed',String(lightSetting==='late'));
+    $('#walkLight').setAttribute('aria-pressed',String(lightSetting==='night'));
     aoButton.setAttribute('aria-pressed',String(occlusion && lightSetting!=='flat'));
     for(const b of document.querySelectorAll('[data-light]'))b.setAttribute('aria-pressed',String(b===button));
     dirty=true;
@@ -201,6 +207,14 @@ treeSwitch.onclick=()=>{
   refreshView();
 };
 $('#places').onchange=event=>{
+  const test=event.target.value;
+  if(['paving','steps','portico','pool'].includes(test)){
+    event.target.value='';
+    if(mode!=='germania')setMode('germania');
+    if(test==='pool')$('[data-year="2026"]').click();
+    walk.preview(test);
+    return;
+  }
   const pedestrian=(x,z,tx,tz)=>{
     const eye=pointOnAxis(z,x),target=pointOnAxis(tz,tx);
     return {...target,y:1.45,eye:[eye.x-target.x,2.3,eye.z-target.z],aspect:0};
@@ -256,7 +270,7 @@ $('#places').onchange=event=>{
     palace:{...pointOnAxis(282,palaceFront),eye:[218,49,56],y:21,aspect:1.5},
     palaceDetail:{...pointOnAxis(282,palaceFront),eye:[67,10,44],y:23,aspect:1.2},
     palacePlan:{...pointOnAxis(282,-407),eye:[6,438,55],y:0,aspect:1.38},
-    portico:{...pointOnAxis(160),eye:[30,33,147],y:36},
+    hallPortico:{...pointOnAxis(160),eye:[30,33,147],y:36},
     arcade:{...pointOnAxis(stationAt(528),-91),eye:[86,24,52],y:17},
     hall:{...HALL,eye:[282,306,555],y:110},
     boulevard:{...pointOnAxis(2650),eye:[570,1030,1970],y:20},
@@ -327,6 +341,7 @@ async function load(){
   }
 }
 function cameraChanged(){
+  paving.cancel();
   refreshView();
   moving=true;
   clearTimeout(settle);
@@ -336,8 +351,66 @@ function cameraChanged(){
   },160);
 }
 controls.addEventListener('change',cameraChanged);
-const walkFrame=firstPerson({
+const paving=pavingTest(()=>{dirty=true});
+let applyPaving,loadingPaving=false,applyPortico,loadingPortico=false;
+let currentTest;
+function testStatus(){
+  if(!currentTest)return;
+  const hall=currentTest!=='paving';
+  if(loadingPaving || (hall && loadingPortico))paving.status('Loading stone…');
+  else if(!applyPaving || (hall && !applyPortico))paving.status('Stone unavailable. Reopen the test to retry.');
+  else paving.status('');
+}
+async function preparePortico(){
+  if(applyPortico || loadingPortico)return;
+  loadingPortico=true;
+  try{
+    applyPortico=precincts.installPortico(await loadPortico());
+    dirty=true;
+  }catch(error){
+    console.warn(error);
+  }finally{
+    loadingPortico=false;
+    testStatus();
+  }
+}
+async function preparePaving(){
+  if(applyPaving)return;
+  if(loadingPaving)return;
+  loadingPaving=true;
+  try{
+    applyPaving=await loadPaving(renderer,[...historic.pavingMaterials,civic.crossingMaterial]);
+    dirty=true;
+  }catch(error){
+    // Keep the procedural stone on all three surfaces if the scan fails.
+    console.warn(error);
+  }finally{
+    loadingPaving=false;
+    testStatus();
+  }
+}
+$('#pavingSun').onclick=()=>$('[data-light='+(lightSetting==='late'?'day':'late')+']').click();
+let beforeTest;
+const walk=firstPerson({
   camera,controls,canvas:renderer.domElement,changed:cameraChanged,resetLens:adjustLens,
+  onTest(test){
+    currentTest=test;
+    if(test){
+      beforeTest??={light:lightSetting,plain:finishes.getAttribute('aria-pressed')!=='true'};
+      if(lightSetting==='flat')$('[data-light=day]').click();
+      if(finishes.getAttribute('aria-pressed')!=='true')finishes.click();
+    }else if(beforeTest){
+      if(beforeTest.plain)finishes.click();
+      $('[data-light='+beforeTest.light+']').click();
+      beforeTest=null;
+    }
+    paving.open(test);
+    if(test){
+      preparePaving();
+      if(test!=='paving')preparePortico();
+      testStatus();
+    }
+  },
   settings:()=>({
     cityBlocked:(x,z,germania)=>city?.blocked(x,z,germania),
     trees:treeSwitch.getAttribute('aria-pressed')==='true',
@@ -353,7 +426,8 @@ const still=matchMedia('(prefers-reduced-motion: reduce), (max-width: 700px)');
 let nearGrove=false,lastWind=0,lastActivity=0;
 const moveWithKeys=keyboardPan(controls);
 renderer.setAnimationLoop(time=>{
-  const walking=walkFrame(time);
+  const walking=walk.frame(time);
+  paving.frame(time);
   if(!walking){moveWithKeys(time);controls.update()}
   const breezeOnly=!dirty;
   if(dirty)lastActivity=time;
@@ -398,6 +472,18 @@ renderer.setAnimationLoop(time=>{
   }
   civic.setLighting(lightSetting);
   nearGrove=project.visible && civic.updateTrees(camera);
+  applyPaving?.(paving.mode,camera.position.y);
+  applyPortico?.(paving.porticoMode,lightSetting);
   renderLight(camera,controls.target,lightSetting,occlusion,mode==='germania',breezeOnly,civic.group.visible);
 });
 load();
+preparePaving();
+preparePortico();
+const query=new URLSearchParams(location.search);
+const preview=['portico','steps','paving'].find(key=>query.has(key));
+if(query.has('pool')){
+  $('[data-year="2026"]').click();
+  const light=query.get('pool');
+  if(['day','late','night'].includes(light))$('[data-light='+light+']').click();
+  walk.preview('pool');
+}else if(preview)walk.preview(preview);

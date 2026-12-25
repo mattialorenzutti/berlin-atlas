@@ -1,0 +1,120 @@
+import * as THREE from 'three';
+
+// Five one-metre flags per repeat. The relief is evaluated in the same
+// tangent frame as the normal map, even when the hall is rotated.
+const repeatM=5;
+const fullRelief=6,endRelief=12;
+const trace=`
+  vec2 du=dFdx(stoneUV),dv=dFdy(stoneUV);
+  float distanceM=length(vViewPosition);
+  if(distanceM<${endRelief.toFixed(1)}){
+    float relief=1.-smoothstep(${fullRelief.toFixed(1)},${endRelief.toFixed(1)},distanceM);
+    vec3 ray=(vViewPosition/distanceM)*tbn;
+    // Move from the top of the stone down to the first intersection.
+    // The scan's upper surface is at ~0.8. Clamp oblique offsets and
+    // use the original footprint throughout the non-uniform search.
+    float layers=ceil(mix(12.,6.,clamp(ray.z,0.,1.)));
+    vec2 delta=-ray.xy/max(ray.z,.16)*(.025 / ${repeatM.toFixed(1)})*relief;
+    float mip=max(0.,log2(1024.*max(length(du),length(dv)))-.7);
+    float previous=.8-textureLod(roughnessMap,stoneUV,mip).a;
+    if(previous>0.){
+      for(int i=1;i<=12;i++){
+        float t=float(i)/layers;
+        float gap=.8-textureLod(roughnessMap,stoneUV+t*delta,mip).a-t;
+        if(gap<=0.){
+          float hit=(float(i-1)+previous/(previous-gap))/layers;
+          stoneUV+=hit*delta;
+          break;
+        }
+        previous=gap;
+      }
+    }
+  }
+`;
+
+function finish(source,map,normalMap,surface,parallax){
+  const {color,vertexColors,polygonOffset,polygonOffsetFactor,polygonOffsetUnits}=source;
+  const lit=new THREE.MeshStandardMaterial({
+    map,normalMap,roughnessMap:surface,aoMap:surface,
+    color,vertexColors,polygonOffset,polygonOffsetFactor,polygonOffsetUnits
+  });
+  lit.userData.granite=parallax?'parallax':'pbr';
+  lit.customProgramCacheKey=()=>parallax?'granite-pom':'granite-pbr';
+  lit.onBeforeCompile=shader=>{
+    // Build Three's tangent frame from the original metre UVs before
+    // shifting any sample. This also works on the cut-out civic floor.
+    shader.fragmentShader=shader.fragmentShader
+      .replace('#include <normal_fragment_begin>','')
+      .replace('#include <map_fragment>',`
+      #include <normal_fragment_begin>
+      vec2 stoneUV=vMapUv;
+      vec2 footprint=fwidth(stoneUV)*${repeatM.toFixed(1)};
+      ${parallax ? trace : ''}
+      // Fade slab tint as individual flags become smaller than a pixel.
+      vec2 metres=(stoneUV-vec2(.095,0.))*${repeatM.toFixed(1)};
+      float span=max(footprint.x,footprint.y);
+      float fade=1.-smoothstep(.12,.65,span);
+      float slab=(rand(floor(metres)/20.)-.5)*fade;
+      vec4 properties=texture2D(roughnessMap,stoneUV);
+      vec3 albedo=texture2D(map,stoneUV).rgb;
+      // Soften the repeating mineral clouds once the scan is minified.
+      vec3 stone=mix(sqrt(albedo),vec3(.40,.34,.28),.72*smoothstep(.035,.18,span));
+      diffuseColor.rgb*=stone*vec3(1.15,1.19,1.22)*(1.+.22*slab);
+      diffuseColor.rgb*=mix(.58,1.,smoothstep(.3,.7,properties.a));
+      #define vAoMapUv stoneUV
+    `).replace('#include <roughnessmap_fragment>',`
+      float roughnessFactor=clamp(properties.g-.2+.15*slab,.34,.95);
+    `).replace('#include <normal_fragment_maps>',`
+      vec3 stoneNormal=texture2D(normalMap,stoneUV).xyz*2.-1.;
+      stoneNormal.xy*=1.65;
+      normal=normalize(tbn*stoneNormal);
+    `);
+  };
+  return lit;
+}
+
+// The existing meshes already follow the square's inlays, gardens and
+// expansion joints. Only their lit finishes change, with one set of maps.
+export function plazaPaving(sources,map,normalMap,surface){
+  for(const texture of [map,normalMap,surface]){
+    texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+    texture.repeat.set(1/repeatM,-1/repeatM);
+    // Align the first scanned joint with x=0 and keep the portico phase.
+    texture.offset.set(.095,.8);
+    texture.anisotropy=texture===surface ? 2 : 4;
+    texture.colorSpace=texture===map ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    texture.needsUpdate=true;
+  }
+  const variants=sources.map(source=>({
+    source,base:source.sunlit,
+    pbr:finish(source,map,normalMap,surface,false),
+    parallax:finish(source,map,normalMap,surface,true)
+  }));
+  let active;
+  return (mode,cameraY)=>{
+    // Skip the entire tracing shader when every floor point is out of range.
+    const next=mode==='parallax' && cameraY>=endRelief+.54 ? 'pbr' : mode;
+    if(next===active)return;
+    active=next;
+    for(const variant of variants)variant.source.sunlit=variant[next];
+  };
+}
+
+export async function loadPaving(renderer,sources){
+  const {KTX2Loader}=await import('three/addons/loaders/KTX2Loader.js');
+  const loader=new KTX2Loader().detectSupport(renderer).setWorkerLimit(2);
+  try{
+    const files=['color','normal','surface'];
+    // Let all workers finish before disposing the pool, even on a missing map.
+    const loaded=await Promise.allSettled(files.map(name=>loader.loadAsync(
+      import.meta.env.BASE_URL+'materials/granite-04/'+name+'.ktx2')));
+    const failure=loaded.find(result=>result.status==='rejected');
+    if(failure){
+      for(const {value} of loaded)value?.dispose();
+      throw failure.reason;
+    }
+    return plazaPaving(sources,...loaded.map(result=>result.value));
+  }finally{
+    loader.dispose();
+  }
+}
