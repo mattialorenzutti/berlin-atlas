@@ -9,7 +9,7 @@ import {loadPaving} from './plaza-paving.js';
 import {historicSquare} from './historic-square.js';
 import {civicSquare} from './civic-square.js';
 import {setupMapControls} from './map-controls.js';
-import {lighting,renderRatio} from './lighting.js';
+import {lighting,renderRatio,avenueHorizon} from './lighting.js';
 import {surface} from './street.js';
 import {palaceFront} from './square.js';
 import {buildNorth} from './north.js';
@@ -669,7 +669,8 @@ renderer.setAnimationLoop(time=>{
   camera.far=19000+distance*1.65;
   // At street level the skyline fades before the far clip. Bound the city
   // pass even when switching from portrait to landscape mid-walk.
-  if(touch.matches && !trial && aerialPerspective){
+  const mobileSkyline=touch.matches && !trial && aerialPerspective;
+  if(mobileSkyline){
     const fade=THREE.MathUtils.smoothstep(distance,140,1800);
     camera.far=THREE.MathUtils.lerp(1450+distance*2,camera.far,fade);
     scene.fog.far=Math.min(scene.fog.far,camera.far-50);
@@ -698,6 +699,16 @@ renderer.setAnimationLoop(time=>{
     north.trees.visible=treeSwitch.getAttribute('aria-pressed')==='true';
     civic.trees.visible=north.trees.visible;
     north.update(camera);
+  }
+  // Keep city tile requests and local detail selection on the short
+  // frustum. The avenue and arch are already resident in the scene.
+  if(mobileSkyline && walking){
+    const horizon=avenueHorizon(camera.position,controls.target,camera.far);
+    if(horizon>camera.far){
+      camera.far=horizon;
+      scene.fog.far=horizon-50;
+      camera.updateProjectionMatrix();
+    }
   }
   civic.setLighting(lightSetting);
   nearGrove=project.visible && civic.updateTrees(camera);

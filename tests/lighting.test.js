@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {lighting,renderRatio} from '../src/lighting.js';
-import {pointOnAxis} from '../src/alignment.js';
+import {lighting,renderRatio,avenueHorizon} from '../src/lighting.js';
+import {pointOnAxis,ARCH_DISTANCE} from '../src/alignment.js';
 
 test('local lighting caches static shadows and restores the original view',()=>{
   const scene=new THREE.Scene();
@@ -259,4 +259,18 @@ test('the two shadow tiles fit even if the GPU restricts texture width',()=>{
   const scene=new THREE.Scene();
   lighting(scene,{shadowMap:{},capabilities:{maxTextureSize:4096}},[],false);
   assert.equal(scene.children.find(o=>o.isSunLight).shadow.mapSize.x,2048);
+});
+
+test('the mobile avenue view keeps the real arch beyond the tile range visible through haze',()=>{
+  const at=(distance,offset=0)=>({...pointOnAxis(distance,offset),y:2});
+  const far=1510;
+  for(const z of [526,980,1530,2400]){
+    const limit=avenueHorizon(at(z),at(z+30),far);
+    assert.ok(limit-50>ARCH_DISTANCE-z+60);
+    assert.equal(avenueHorizon(at(z),at(z-30),far),far);
+    assert.equal(avenueHorizon(at(z),at(z,30),far),far);
+  }
+  assert.equal(avenueHorizon(at(526,200),at(556,200),far),far);
+  assert.equal(avenueHorizon(at(3900),at(3930),far),far);
+  assert.equal(avenueHorizon(at(526),at(526),far),far);
 });

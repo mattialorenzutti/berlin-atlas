@@ -1,3 +1,4 @@
+import {ARCH,AXIS_ANGLE} from './alignment.js';
 import {atmosphericSky,lightPass} from './atmosphere.js';
 import {poolPass} from './reflecting-pool.js';
 import {SunLight} from 'three/addons/lights/SunLight.js';
@@ -13,6 +14,21 @@ export function renderRatio(width,height,dpr,touch,limit){
   const pixels=touch?1400000:3840*2160;
   if(touch)dpr=Math.min(dpr,2);
   return Math.min(Math.max(1.5,dpr),Math.sqrt(pixels/(width*height)),limit/Math.max(width,height));
+}
+
+// Extend the mobile horizon only along the avenue. Blend the haze at
+// the edges of the corridor so turning away never pops the skyline.
+export function avenueHorizon(position,target,far){
+  const dx=ARCH.x-position.x,dz=ARCH.z-position.z;
+  const along=dx*Math.sin(AXIS_ANGLE)+dz*Math.cos(AXIS_ANGLE);
+  const offset=Math.abs(dx*Math.cos(AXIS_ANGLE)-dz*Math.sin(AXIS_ANGLE));
+  const reach=Math.min(7000,along*1.75);
+  if(reach<=far || offset>=180)return far;
+  const vx=target.x-position.x,vz=target.z-position.z;
+  const facing=(vx*dx+vz*dz)/(Math.hypot(dx,dz)*Math.max(.001,Math.hypot(vx,vz,target.y-position.y)));
+  const weight=THREE.MathUtils.smoothstep(facing,.1,.72)*
+    (1-THREE.MathUtils.smoothstep(offset,80,180));
+  return THREE.MathUtils.lerp(far,reach,weight);
 }
 
 // Art-directed light, not a sun-position or insolation study.
