@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import {lighting} from '../src/webgpu.js';
 import {reflectingPool} from '../src/reflecting-pool.js';
 
-test('WebGPU preview converts finish IDs once and restores shared materials across light settings',()=>{
+test('WebGPU converts finish IDs once and restores shared materials across light settings',()=>{
   const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera();
   scene.background=new THREE.Color();
   scene.fog=new THREE.Fog(0,100,2000);
@@ -32,7 +32,7 @@ test('WebGPU preview converts finish IDs once and restores shared materials acro
   }
 });
 
-test('WebGPU preview restores the scene when a frame fails',()=>{
+test('WebGPU restores the scene when a frame fails',()=>{
   const scene=new THREE.Scene();
   scene.fog=new THREE.Fog(0,100,2000);
   const water=reflectingPool(),original=water.material;

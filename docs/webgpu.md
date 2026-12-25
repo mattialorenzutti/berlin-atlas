@@ -1,6 +1,6 @@
-# Berlin Atlas rendering trials
+# Berlin Atlas rendering
 
-The standard URL loads the WebGL renderer. Both engines use the same city,
+The standard URL prefers WebGPU and falls back to WebGL. Both engines use the same city,
 landmark menu, era, walking controls, district data and stone textures.
 
 ## Compare on a device
@@ -21,14 +21,14 @@ label at the bottom of the viewport before recording results.
 - Record the browser version, device, orientation and results after warm-up
   and again after several minutes. Keep display settings identical.
 
-## Preview scope
+## Renderer coverage
 
 WebGPU currently covers the shared scene, single-map sun shadows, sky,
 granite PBR, travertine and baked portico lighting, simplified facade
 finishes and a planar reflection. It loads on demand. Failed initialization
 uses WebGL. Device loss or a synchronous draw failure reloads in WebGL.
 
-The preview adds bloom, depth-based GTAO, shadow-based volumetric light,
+WebGPU adds bloom, depth-based GTAO, shadow-based volumetric light,
 an optional warm print for 1942 and local parallax on granite. The height
 search fades from 6 to 12 metres. Mobile motion skips bloom, GTAO and rays
 while retaining Print if selected. The 2026 night pass lights the dome,
@@ -36,9 +36,10 @@ portico, selected windows and paving. Other districts and street lights
 still differ from the WebGL night shader. The two renderers use different
 shadow maps, reflection budgets and post-processing methods.
 
-Keep WebGL as default. Compare the same effects and resolution before
-drawing conclusions about GPU performance. Verify on physical Safari and
-Chrome devices before changing the default.
+Use `?engine=webgl` to force the compatibility renderer. The atmosphere,
+portico, steps and paving study links still default to WebGL. Explicit
+engine choices take priority. Compare the same effects and resolution
+on physical devices when assessing performance.
 
 ## Mobile and landmark regression checks
 

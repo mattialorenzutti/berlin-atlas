@@ -1,3 +1,4 @@
+import {preferredEngine} from './renderer-choice.js';
 import {poolMotion} from './reflecting-pool.js';
 import {motionResolution} from './motion-resolution.js';
 import {lanternFinial} from './historical-view.js';
@@ -29,7 +30,8 @@ const $=s=>document.querySelector(s), viewport=$('#viewport');
 setupMapControls();
 const scene=new THREE.Scene();scene.background=new THREE.Color('#121214');scene.fog=new THREE.Fog('#121214',18000,200000);
 const camera=new THREE.PerspectiveCamera(45,1,5,220000);
-const engine=new URLSearchParams(location.search).get('engine');
+const query=new URLSearchParams(location.search);
+const engine=preferredEngine(query);
 const trial=engine==='babylon'
   ? await import('./babylon.js') : null;
 const requestedGPU=engine==='webgpu';
@@ -44,13 +46,13 @@ if(requestedGPU && navigator.gpu && window.isSecureContext){
 const renderer=gpuRenderer ?? (trial ? trial.createRenderer(()=>{dirty=true}) : new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'}));
 document.body.dataset.engine=gpu?'webgpu':trial?'babylon':'webgl';
 let meter;
-if(requestedGPU || engine==='webgl'){
+if(!trial){
   const badge=document.createElement('a');
   badge.id='engineBadge';
   const url=new URL(location.href);
   url.searchParams.set('engine',gpu?'webgl':'webgpu');
   badge.href=url.href;
-  badge.textContent=gpu?'WebGPU preview · Back to WebGL':requestedGPU?'WebGL · WebGPU unavailable · Retry':'WebGL · Try WebGPU';
+  badge.textContent=gpu?'WebGPU · Switch to WebGL':requestedGPU?'WebGL · Retry WebGPU':'WebGL · Switch to WebGPU';
   const reading=document.createElement('span');
   badge.append(reading);
   // Count completed draw submissions during motion only. Ignore idle gaps.
@@ -742,7 +744,6 @@ renderer.setAnimationLoop(time=>{
 load();
 preparePaving();
 if(!trial)preparePortico();
-const query=new URLSearchParams(location.search);
 const preview=(trial?['paving']:['portico','steps','paving']).find(key=>query.has(key));
 if(['reichstag','reichstag-1942'].includes(query.get('view'))){
   if(query.get('view')==='reichstag')$('[data-year="2026"]').click();

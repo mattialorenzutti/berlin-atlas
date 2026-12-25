@@ -7,7 +7,7 @@ import {uniform, sin, fwidth, length, mix, clamp, positionWorldDirection, dot, v
 import {cloudNoise} from './atmosphere.js';
 import {presets} from './lighting.js';
 
-// Opt-in until every custom WebGL material has a node equivalent.
+// Let the atlas select its own WebGL pipeline when no native adapter is available.
 export async function create(){
   const renderer=new GPU.WebGPURenderer({antialias:false,powerPreference:'high-performance'});
   await renderer.init();
