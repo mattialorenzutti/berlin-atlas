@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {pool,mirroredView,reflectingPool,poolPass} from '../src/reflecting-pool.js';
+import {pool,poolMotion,mirroredView,reflectingPool,poolPass} from '../src/reflecting-pool.js';
 import {civicSquare,crossing,fountain} from '../src/civic-square.js';
 import {historicSquare} from '../src/historic-square.js';
 
@@ -66,6 +66,8 @@ test('only visible close water renders, reusing a static view and restoring the 
   assert.equal(output,original);
   assert.equal(hall.receiveShadow,true);
   assert.equal(renderer.shadowMap.enabled,true);
+  water.userData.waveTime.value=2;
+  assert.equal(water.material.uniforms.waveTime.value,2);
   assert.ok(!render());
   assert.ok(render('late'));
   camera.rotation.y=Math.PI;
@@ -76,4 +78,22 @@ test('only visible close water renders, reusing a static view and restoring the 
   pass.setActive(false);
   assert.equal(water.material,plain);
   assert.equal(count,2);
+});
+
+test('ripples follow elapsed time and only request idle frames for visible nearby water',()=>{
+  const water=reflectingPool(),tick=poolMotion(water);
+  const camera=new THREE.PerspectiveCamera(65,1,.3,2000);
+  camera.position.set(0,2,pool.z+30);
+  assert.ok(tick(camera,1000,true,true,true));
+  assert.equal(water.userData.waveTime.value,1);
+  assert.ok(!tick(camera,1020,true,false,true));
+  assert.ok(tick(camera,1100,true,false,true));
+  assert.equal(water.userData.waveTime.value,1.1);
+  camera.rotation.y=Math.PI;
+  assert.ok(!tick(camera,1200,true,true,true));
+  assert.ok(!tick(camera,1300,true,false,true));
+  camera.rotation.y=0;
+  assert.ok(!tick(camera,1400,false,true,true));
+  camera.position.z+=200;
+  assert.ok(!tick(camera,1500,true,true,false));
 });

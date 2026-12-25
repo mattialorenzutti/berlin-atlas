@@ -3,7 +3,7 @@ import {granite} from './webgpu-stone.js';
 import {bakeLampLight} from './lamp-shadows.js';
 import {effects} from './webgpu-effects.js';
 import * as GPU from 'three/webgpu';
-import {uniform, mix, clamp, positionWorldDirection, dot, vec3, vec2, texture, smoothstep, reflector, positionViewDirection, normalView, uv, attribute, step, positionWorld, positionLocal, normalLocal, positionView, materialColor, atan, normalMap} from 'three/tsl';
+import {uniform, sin, fwidth, length, mix, clamp, positionWorldDirection, dot, vec3, vec2, texture, smoothstep, reflector, positionViewDirection, normalView, uv, attribute, step, positionWorld, positionLocal, normalLocal, positionView, materialColor, atan, normalMap} from 'three/tsl';
 import {cloudNoise} from './atmosphere.js';
 import {presets} from './lighting.js';
 
@@ -48,9 +48,28 @@ function reflectingWater(water,mobile,dark){
   mirror.target.rotation.x=-Math.PI/2;
   water.add(mirror.target);
   const material=new GPU.MeshBasicNodeMaterial();
+  const t=uniform(0),x=positionLocal.x,z=positionLocal.z;
+  material.waveTime=t;
+  // Local metres anchor the ripples as the viewer walks around the rim.
+  const footprint=length(fwidth(positionLocal.xz));
+  const calm=smoothstep(.04,.22,footprint).oneMinus();
+  const a=sin(z.mul(17).add(x.mul(2.7)).sub(t.mul(2.1)).add(sin(x.mul(4).add(z).add(t.mul(.38)))));
+  const b=sin(z.mul(31).sub(x.mul(3.6)).add(t.mul(2.8)).add(sin(z.mul(6).add(x))));
+  const c=sin(z.mul(8).add(x.mul(1.7)).sub(t.mul(1.4)).add(sin(x.mul(3).sub(t.mul(.31)))));
+  const short=vec2(a.mul(.3).add(c.mul(.24)),a.add(b.mul(.52)).add(c.mul(.45))).mul(calm);
+  const swell=sin(z.mul(3.8).add(x.mul(.9)).sub(t.mul(.92)).add(sin(x.mul(1.7).sub(z.mul(2.2)).add(t.mul(.42)))));
+  const long=vec2(sin(x.sub(z.mul(1.5)).add(t.mul(.73))).mul(.22),swell.mul(.65)).mul(smoothstep(.12,.8,footprint).oneMinus());
+  mirror.uvNode=mirror.uvNode.add(short.add(long).mul(.0032));
   const fresnel=clamp(dot(positionViewDirection,normalView),0,1).oneMinus().pow(4);
   material.colorNode=mix(vec3(.045,.12,.14).mul(dark.mul(-.94).add(1)),mirror.rgb.mul(vec3(.85,.945,.98)),fresnel.mul(.56).add(.36));
   material.mirror=mirror.reflector;
+  // Surface-only frames sample the last reflection. Camera, lighting and
+  // asset changes still go through Three's regular reflection pass.
+  const capture=material.mirror.updateBefore.bind(material.mirror);
+  material.mirror.updateBefore=frame=>{
+    if(material.reuseReflection && material.mirror.hasOutput)return false;
+    return capture(frame);
+  };
   return material;
 }
 
@@ -215,6 +234,8 @@ export function lighting(scene,renderer,water,mobile,precincts,reflectors=[]){
   let lastReach=0;
   return (camera,target,setting,occlusion=true,plaza=false,breeze=false,civic=false,rays=true,printing=false,moving=false,motionScale=mobile ? .75 : 1)=>{
     cameraPosition.copy(camera.position);
+    pool.waveTime.value=water.userData.waveTime.value;
+    pool.reuseReflection=breeze;
     late.value=Number(setting==='late');
     dark.value=Number(setting==='night');
     litNight.value=Number(civic && setting==='night');
@@ -246,8 +267,8 @@ export function lighting(scene,renderer,water,mobile,precincts,reflectors=[]){
       const reach=GPU.MathUtils.clamp(camera.position.distanceTo(target)*.85,minimum,2200);
       // The orthographic map is in world space. Small camera movements
       // can use the same map until the centre leaves its safe margin.
-      sun.shadow.autoUpdate=!moving;
-      if(!moving || lastSetting!==setting || lastCivic!==civic ||
+      sun.shadow.autoUpdate=!moving && !breeze;
+      if((!moving && !breeze) || lastSetting!==setting || lastCivic!==civic ||
          shadowCentre.distanceToSquared(target)>36 || Math.abs(lastReach-reach)>5){
         sun.shadow.needsUpdate=true;
         shadowCentre.copy(target);

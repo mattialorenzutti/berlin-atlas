@@ -9,7 +9,31 @@ export function reflectingPool(){
   mesh.name='Großer Platz · reflecting pool';
   mesh.position.set(pool.x,pool.y,pool.z);
   mesh.userData.noSunCast=true;
+  mesh.userData.waveTime=new THREE.Uniform(0);
   return mesh;
+}
+
+// Wake the renderer only for nearby water in the main camera. The
+// reflection is stationary while the surface moves underneath it.
+export function poolMotion(mesh){
+  const bounds=new THREE.Box3(),frustum=new THREE.Frustum(),projection=new THREE.Matrix4();
+  let visible=false,last=-Infinity;
+  return (camera,time,enabled,changed,compact)=>{
+    if(!enabled){
+      visible=false;
+      return false;
+    }
+    if(changed){
+      camera.updateMatrixWorld();
+      bounds.setFromObject(mesh);
+      frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+      visible=bounds.distanceToPoint(camera.position)<100 && frustum.intersectsBox(bounds);
+    }
+    if(!visible || (!changed && time-last<(compact?64:48)))return false;
+    last=time;
+    mesh.userData.waveTime.value=time*.001;
+    return true;
+  };
 }
 
 export function mirroredView(source,mirror){
@@ -30,7 +54,7 @@ const fragmentShader=`
   uniform sampler2D reflection;
   uniform vec2 viewport,extent;
   uniform vec3 skyTint;
-  uniform float strength;
+  uniform float strength,waveTime;
   varying vec2 metres;
   varying vec3 sight;
   void main(){
@@ -41,15 +65,15 @@ const fragmentShader=`
     // Short, low capillary waves. Filter them away as the camera rises.
     float footprint=length(fwidth(metres));
     float calm=1.-smoothstep(.04,.22,footprint);
-    float x=metres.x,z=metres.y;
-    float a=sin(17.*z+2.7*x+sin(4.*x+z));
-    float b=sin(31.*z-3.6*x+sin(6.*z+x));
-    float c=sin(8.*z+1.7*x+sin(3.*x));
+    float x=metres.x,z=metres.y,t=waveTime;
+    float a=sin(17.*z+2.7*x-2.1*t+sin(4.*x+z+.38*t));
+    float b=sin(31.*z-3.6*x+2.8*t+sin(6.*z+x));
+    float c=sin(8.*z+1.7*x-1.4*t+sin(3.*x-.31*t));
     vec2 slope=vec2(.3*a+.24*c,a+.52*b+.45*c)*calm;
     // Lower-frequency ripples remain visible past the short-wave cutoff.
-    float swell=sin(3.8*z+.9*x+sin(1.7*x-2.2*z));
-    slope+=vec2(.16*sin(x-1.5*z),.35*swell)*(1.-smoothstep(.12,.8,footprint));
-    st+=.00185*slope;
+    float swell=sin(3.8*z+.9*x-.92*t+sin(1.7*x-2.2*z+.42*t));
+    slope+=vec2(.22*sin(x-1.5*z+.73*t),.65*swell)*(1.-smoothstep(.12,.8,footprint));
+    st+=.0032*slope;
     vec3 reflected=texture2D(reflection,st).rgb;
     float grazing=1.-clamp(normalize(sight).y,0.,1.);
     float fresnel=.085+.9*pow(grazing,3.2);
@@ -81,7 +105,7 @@ export function poolPass(renderer,scene,mesh,objects,compact){
   const centre=new THREE.Vector3();
   const box=new THREE.Box3();
   const uniforms={
-    viewport:{value:size},extent:{value:new THREE.Vector2(pool.w,pool.d)},
+    waveTime:mesh.userData.waveTime,viewport:{value:size},extent:{value:new THREE.Vector2(pool.w,pool.d)},
     skyTint:{value:new THREE.Color()},strength:{value:0},reflection:{value:target.texture}
   };
   const plain=mesh.material;

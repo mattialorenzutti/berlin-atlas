@@ -1,3 +1,4 @@
+import {poolMotion} from './reflecting-pool.js';
 import {motionResolution} from './motion-resolution.js';
 import {lanternFinial} from './historical-view.js';
 import {southApproach} from './south-approach.js';
@@ -614,10 +615,16 @@ const walk=firstPerson({
 });
 window.addEventListener('resize',refreshView);
 const resolution=motionResolution(compact);
-document.addEventListener('visibilitychange',resolution.reset);
+document.addEventListener('visibilitychange',()=>{
+  resolution.reset();
+  if(!document.hidden)refreshView();
+});
 // The separate Babylon preview manages its own canvas size.
 const nativeRatio=trial && renderer.getPixelRatio();
 let slowFrames=0,lastRender=0;
+const animatePool=poolMotion(civic.water);
+const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');
+reduceMotion.addEventListener('change',refreshView);
 const still=matchMedia('(prefers-reduced-motion: reduce), (max-width: 700px)');
 let nearGrove=false,lastWind=0,lastActivity=0;
 const moveWithKeys=keyboardPan(controls);
@@ -628,6 +635,9 @@ renderer.setAnimationLoop(time=>{
   if(!walking){moveWithKeys(time);controls.update()}
   const breezeOnly=!dirty;
   if(dirty)lastActivity=time;
+  const waterActive=!trial && civic.group.visible && lightSetting!=='flat' && !document.hidden &&
+    !reduceMotion.matches && !currentTest;
+  if(animatePool(camera,time,waterActive,dirty,compact))dirty=true;
   // Let the GPU sleep after a short breeze when the camera settles.
   if(time-lastActivity<12000 && nearGrove && !moving && !still.matches && lightSetting!=='flat' && !document.hidden && time-lastWind>85){
     civic.wind.value=time*.0013;
