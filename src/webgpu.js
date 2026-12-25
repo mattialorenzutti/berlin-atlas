@@ -1,5 +1,8 @@
+import {granite} from './webgpu-stone.js';
+import {bakeLampLight} from './lamp-shadows.js';
+import {effects} from './webgpu-effects.js';
 import * as GPU from 'three/webgpu';
-import {uniform, mix, clamp, positionWorldDirection, dot, vec3, vec2, texture, smoothstep, reflector, positionViewDirection, normalView, uv, attribute, step, positionLocal, normalLocal, positionView, materialColor, atan, normalMap} from 'three/tsl';
+import {uniform, mix, clamp, positionWorldDirection, dot, vec3, vec2, texture, smoothstep, reflector, positionViewDirection, normalView, uv, attribute, step, positionWorld, positionLocal, normalLocal, positionView, materialColor, atan, normalMap} from 'three/tsl';
 import {cloudNoise} from './atmosphere.js';
 import {presets} from './lighting.js';
 
@@ -39,19 +42,19 @@ function atmosphere(horizon,zenith,direction,glow,late,dark){
     .add(glow.mul(smoothstep(.99992,.99998,mu)).mul(opacity.oneMinus()));
 }
 
-function reflectingWater(water,mobile){
+function reflectingWater(water,mobile,dark){
   const mirror=reflector({resolutionScale:mobile ? .35 : .55,bounces:false});
   mirror.target.rotation.x=-Math.PI/2;
   water.add(mirror.target);
   const material=new GPU.MeshBasicNodeMaterial();
   const fresnel=clamp(dot(positionViewDirection,normalView),0,1).oneMinus().pow(4);
-  material.colorNode=mix(vec3(.045,.12,.14),mirror.rgb.mul(vec3(.85,.945,.98)),fresnel.mul(.56).add(.36));
+  material.colorNode=mix(vec3(.045,.12,.14).mul(dark.mul(-.94).add(1)),mirror.rgb.mul(vec3(.85,.945,.98)),fresnel.mul(.56).add(.36));
   return material;
 }
 
 // Elevation batches encode material IDs in the red channel of instanceColor.
 // Move those IDs to a dedicated attribute before Three multiplies the albedo.
-function elevation(mesh){
+function elevation(mesh,litNight){
   if(mesh.instanceColor){
     const ids=Float32Array.from({length:mesh.count},(_,i)=>mesh.instanceColor.getX(i));
     mesh.geometry.setAttribute('finishId',new GPU.InstancedBufferAttribute(ids,1));
@@ -64,21 +67,34 @@ function elevation(mesh){
   const metal=vec3(.14,.095,.055);
   node.colorNode=id.lessThan(.5).select(stone,id.lessThan(1.5).select(glass,
     id.lessThan(2.5).select(metal,id.lessThan(3.5).select(vec3(.47,.62,.61),stone))));
+  const cell=positionWorld.x.add(positionWorld.z).div(6).floor().add(positionWorld.y.div(5).floor().mul(17));
+  const warmth=cell.mul(12.9898).sin().mul(43758.54).fract();
+  node.emissiveNode=vec3(.83,.55,.31).mul(smoothstep(.54,.89,warmth).mul(.55).add(.05))
+    .mul(id.equal(1).select(litNight,0));
   node.roughnessNode=id.equal(1).select(.2,.78);
   return node;
 }
 
-function granite(lit){
-  const node=new GPU.MeshStandardNodeMaterial();
-  node.copy(lit);
-  const coords=uv().mul(vec2(.2,-.2)).add(vec2(.095,.8));
-  const albedo=texture(lit.map,coords).rgb;
-  const packed=texture(lit.roughnessMap,coords);
-  node.colorNode=albedo.sqrt().mul(vec3(1.15,1.19,1.22)).mul(lit.color)
-    .mul(smoothstep(.3,.7,packed.a).mul(.42).add(.58));
-  node.roughnessNode=clamp(packed.g.sub(.2),.34,.95);
-  node.normalScale.setScalar(1.65);
-  return node;
+// The original plan is unlit at night. The 2026 installation uses warm
+// grazing light on stone and a cooler falloff along the copper dome.
+function facadeLight(name){
+  const h=positionLocal.y;
+  const wall=normalLocal.y.abs().oneMinus();
+  const amber=vec3(1,.62,.32);
+  const beam=(offset,width)=>offset.div(width).pow2().negate().exp();
+  if(name==='Glazing')return vec3(1,.62,.29).mul(h.greaterThan(85).select(.56,.29));
+  if(name==='Seamed dome' || name==='Copper ribs'){
+    const flutes=atan(positionLocal.x,positionLocal.z).mul(36).cos().mul(.19).add(.81);
+    return vec3(.39,.64,.74).mul(flutes).mul(h.sub(116).max(0).mul(-.017).exp().mul(.82).add(.17))
+      .mul(normalLocal.z.abs().mul(.62).add(.38));
+  }
+  const bay=positionLocal.x.add(4).mod(8).sub(4);
+  if(name==='Portico steps')return amber.mul(beam(positionLocal.z.sub(172),7))
+    .mul(beam(bay,1.85).mul(.31).add(.22));
+  const wash=beam(h.sub(12),24).mul(.56).add(.16);
+  const ledge=beam(h.sub(57),5).mul(.18).add(beam(h.sub(111),3).mul(.21));
+  return amber.mul(wash.mul(wall).add(ledge).add(.04))
+    .mul(normalLocal.z.mul(.56).add(.58).max(.15));
 }
 
 // Match the four bands in the baked, repeating eight-metre portico atlas.
@@ -107,14 +123,14 @@ function travertine(lit,late,daylight){
   return node;
 }
 
-export function lighting(scene,renderer,water,mobile){
+export function lighting(scene,renderer,water,mobile,precincts){
   const sky=new GPU.HemisphereLight();
   const sun=new GPU.DirectionalLight();
   const horizon=uniform(new GPU.Color()),zenith=uniform(new GPU.Color());
   const direction=uniform(new GPU.Vector3()),glow=uniform(new GPU.Color());
   const late=uniform(0),dark=uniform(0),daylight=uniform(new GPU.Color());
   const gradient=atmosphere(horizon,zenith,direction,glow,late,dark);
-  const pool=reflectingWater(water,mobile);
+  const pool=reflectingWater(water,mobile,dark);
   scene.add(sky,sun,sun.target);
   const original=scene.background;
   renderer.shadowMap.enabled=true;
@@ -123,22 +139,42 @@ export function lighting(scene,renderer,water,mobile){
   sun.shadow.mapSize.setScalar(mobile?1024:2048);
   sun.shadow.normalBias=.14;
   sun.shadow.bias=-.00015;
-  const cache=new WeakMap();
+  const cache=new WeakMap(),nightCache=new WeakMap();
+  const litNight=uniform(0);
+  let lamps;
+  function illuminate(node,mesh){
+    const wash=facadeLight(mesh.name).mul(materialColor.rgb).mul(litNight);
+    node.emissiveNode=node.emissiveNode?node.emissiveNode.add(wash):wash;
+    return node;
+  }
   function surface(source,mesh){
     if(mesh===water && cameraPosition.distanceTo(mesh.getWorldPosition(poolCentre))<220)return pool;
     if(source.isShaderMaterial && source.sunlit){
-      if(!cache.has(mesh))cache.set(mesh,elevation(mesh));
+      if(!cache.has(mesh))cache.set(mesh,elevation(mesh,litNight));
       return cache.get(mesh);
     }
     if(source.sunlit?.portico){
-      if(!cache.has(source.sunlit))cache.set(source.sunlit,travertine(source.sunlit,late,daylight));
+      if(!cache.has(source.sunlit))cache.set(source.sunlit,illuminate(travertine(source.sunlit,late,daylight),mesh));
       const node=cache.get(source.sunlit);
       node.color.copy(source.sunlit.color);
       return node;
     }
     if(source.sunlit?.userData.granite){
-      if(!cache.has(source.sunlit))cache.set(source.sunlit,granite(source.sunlit));
-      return cache.get(source.sunlit);
+      const materials=litNight.value?nightCache:cache;
+      if(!materials.has(source.sunlit)){
+        if(litNight.value && precincts)lamps??=bakeLampLight(precincts,mobile);
+        materials.set(source.sunlit,granite(source.sunlit,mobile,litNight.value?lamps:null));
+      }
+      return materials.get(source.sunlit);
+    }
+    if(source.sunlit?.isMeshStandardMaterial && mesh.parent?.name==='Große Halle · exterior'){
+      const lit=source.sunlit;
+      if(!cache.has(lit))cache.set(lit,illuminate(new GPU.MeshStandardNodeMaterial().copy(lit),mesh));
+      const node=cache.get(lit);
+      node.color.copy(lit.color);
+      node.metalness=lit.metalness;
+      node.roughness=lit.roughness;
+      return node;
     }
     if(source.sunlit)return source.sunlit;
     if(!source.isMeshBasicMaterial || source.transparent)return source;
@@ -153,10 +189,13 @@ export function lighting(scene,renderer,water,mobile){
     return lit;
   }
   const cameraPosition=new GPU.Vector3(),poolCentre=new GPU.Vector3();
-  return (camera,target,setting)=>{
+  let post;
+  return (camera,target,setting,occlusion=true,plaza=false,breeze=false,civic=false,rays=true,printing=false,moving=false)=>{
     cameraPosition.copy(camera.position);
     late.value=Number(setting==='late');
     dark.value=Number(setting==='night');
+    litNight.value=Number(civic && setting==='night');
+    const fast=mobile && moving;
     const preset=presets[setting];
     sun.visible=sky.visible=!!preset;
     scene.backgroundNode=preset?gradient:null;
@@ -198,7 +237,10 @@ export function lighting(scene,renderer,water,mobile){
           obj.material.depthWrite && !obj.material.transparent;
         obj.receiveShadow=!!preset;
       });
-      renderer.render(scene,camera);
+      if(renderer.isWebGPURenderer && preset && (!fast || printing)){
+        post??=effects(renderer,scene,camera,sun,mobile);
+        post(setting,occlusion,rays,printing,camera.position.distanceTo(target),fast);
+      }else renderer.render(scene,camera);
     }finally{
       for(const [obj,source,cast,receive] of saved){
         obj.castShadow=cast;

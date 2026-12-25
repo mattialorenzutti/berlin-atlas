@@ -28,7 +28,14 @@ granite PBR, travertine and baked portico lighting, simplified facade
 finishes and a planar reflection. It loads on demand. Failed initialization
 uses WebGL. Device loss or a synchronous draw failure reloads in WebGL.
 
-Keep WebGL as default while matching parallax, night lighting, contact
-occlusion, volumetric rays, bloom and Print. Compare the same effects and
-resolution before drawing conclusions about GPU performance. Verify on
-physical Safari and Chrome devices before changing the default.
+The preview adds bloom, depth-based GTAO, shadow-based volumetric light,
+an optional warm print for 1942 and local parallax on granite. The height
+search fades from 6 to 12 metres. Mobile motion skips bloom, GTAO and rays
+while retaining Print if selected. The 2026 night pass lights the dome,
+portico, selected windows and paving. Other districts and street lights
+still differ from the WebGL night shader. The two renderers use different
+shadow maps, reflection budgets and post-processing methods.
+
+Keep WebGL as default. Compare the same effects and resolution before
+drawing conclusions about GPU performance. Verify on physical Safari and
+Chrome devices before changing the default.

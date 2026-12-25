@@ -47,3 +47,39 @@ test('WebGPU preview restores the scene when a frame fails',()=>{
   assert.equal(water.material,original);
   assert.equal(water.receiveShadow,false);
 });
+
+test('WebGPU separates the near granite height search from distant PBR and lamp light',async()=>{
+  const {granite}=await import('../src/webgpu-stone.js');
+  const maps={map:new THREE.Texture(),normalMap:new THREE.Texture(),roughnessMap:new THREE.Texture()};
+  const source=new THREE.MeshStandardMaterial(maps);
+  source.userData.granite='parallax';
+  const near=granite(source,true,new THREE.Texture());
+  source.userData.granite='pbr';
+  const far=granite(source,false);
+  assert.ok(near.emissiveNode?.isNode);
+  assert.equal(far.emissiveNode,null);
+  assert.ok(near.normalNode.isNode && far.normalNode.isNode);
+  assert.notEqual(near.colorNode,far.colorNode);
+  assert.equal(near.map,source.map);
+});
+
+test('WebGPU gives the modern portico its own lighting and leaves the model intact',()=>{
+  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera();
+  scene.background=new THREE.Color();
+  scene.fog=new THREE.Fog(0,100,2000);
+  const group=new THREE.Group();
+  group.name='Große Halle · exterior';
+  scene.add(group);
+  const glass=new THREE.Mesh(new THREE.BoxGeometry(),new THREE.MeshBasicMaterial());
+  glass.name='Glazing';
+  const original=glass.material;
+  original.sunlit=new THREE.MeshStandardMaterial();
+  group.add(glass);
+  const draw=lighting(scene,{shadowMap:{},render(){
+    assert.ok(glass.material.emissiveNode?.isNode);
+    assert.notEqual(glass.material,original.sunlit);
+  }},reflectingPool(),true);
+  draw(camera,new THREE.Vector3(),'night',true,true,false,true);
+  assert.equal(glass.material,original);
+  assert.equal(original.sunlit.emissiveNode,undefined);
+});

@@ -145,13 +145,11 @@ cityApron.position.set(middle.x,-.18,middle.z);
 cityApron.renderOrder=-5.9;
 cityApron.userData.noSunCast=true;
 land.add(cityApron);
-const renderLight=gpu ? gpu.lighting(scene,renderer,civic.water,compact || matchMedia('(pointer: coarse)').matches) :
+const renderLight=gpu ? gpu.lighting(scene,renderer,civic.water,compact || matchMedia('(pointer: coarse)').matches,precincts) :
   trial ? renderer.draw.bind(null,scene) : lighting(scene,renderer,[project,base,affected,details,land,ground],compact,precincts,civic);
 let lightSetting='day',occlusion=true;
 const aoButton=$('#ao');
 if(gpu){
-  aoButton.hidden=true;
-  $('#printLook').hidden=true;
   for(const id of ['steps','portico','atmosphere','paving'])$('#places option[value='+id+']')?.remove();
 }
 aoButton.onclick=()=>{
@@ -700,7 +698,7 @@ const query=new URLSearchParams(location.search);
 const preview=(trial?['paving']:['portico','steps','paving']).find(key=>query.has(key));
 if(!trial && query.has('history')){
   const look=query.get('history');
-  if(!gpu && look==='print')printLook.click();
+  if(look==='print')printLook.click();
   if(look==='late' || look==='print')$('[data-light=late]').click();
   $('#places').value=look==='lantern'?'historicLantern':'historicView';
   $('#places').dispatchEvent(new Event('change'));
