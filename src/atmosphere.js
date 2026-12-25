@@ -176,7 +176,9 @@ const composite=`
     float phase=.045+.18*pow(air.g,5.)+.5*pow(air.g,35.);
     c+=tint*air.r*phase*(1.-c);
     #endif
+    #ifndef MOTION
     c+=gain*texture2D(halo,st).rgb*(1.-c);
+    #endif
     // Gentle contrast around middle grey, preserving black and white.
     float luminance=dot(c,vec3(.2126,.7152,.0722));
     c+=.45*c*(1.-c)*(luminance-.28);
@@ -219,6 +221,7 @@ export function lightPass(renderer,sun,compact,rays=true,motion=false){
   const finish=make(composite,{...common,source:frame.texture,volume:volume?.texture,halo:bright.texture,
     stepUV:new THREE.Vector2(),tint:new THREE.Color(),gain:0,printLook:false});
   if(rays)finish.defines.VOLUMETRIC=1;
+  if(motion)finish.defines.MOTION=1;
   const quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),finish);
   function draw(material,target){
     quad.material=material;
@@ -246,17 +249,20 @@ export function lightPass(renderer,sun,compact,rays=true,motion=false){
         finish.uniforms.stepUV.value.set(1/volume.width,1/volume.height);
         finish.uniforms.tint.value.copy(sun.color).multiplyScalar(night ? .11 : late ? 1.3 : .68);
       }
-      bright.setSize(Math.ceil(w/4),Math.ceil(h/4));
-      soft.setSize(bright.width,bright.height);
-      extract.uniforms.pixel.value.set(1/w,1/h);
-      extract.uniforms.threshold.value=night ? .21 : late ? .5 : .72;
-      draw(extract,bright);
-      smooth.uniforms.source.value=bright.texture;
-      smooth.uniforms.delta.value.set(1.55/bright.width,0);
-      draw(smooth,soft);
-      smooth.uniforms.source.value=soft.texture;
-      smooth.uniforms.delta.value.set(0,1.55/bright.height);
-      draw(smooth,bright);
+      // Spend the mobile motion budget on geometry resolution instead of three bloom passes.
+      if(!motion){
+        bright.setSize(Math.ceil(w/4),Math.ceil(h/4));
+        soft.setSize(bright.width,bright.height);
+        extract.uniforms.pixel.value.set(1/w,1/h);
+        extract.uniforms.threshold.value=night ? .21 : late ? .5 : .72;
+        draw(extract,bright);
+        smooth.uniforms.source.value=bright.texture;
+        smooth.uniforms.delta.value.set(1.55/bright.width,0);
+        draw(smooth,soft);
+        smooth.uniforms.source.value=soft.texture;
+        smooth.uniforms.delta.value.set(0,1.55/bright.height);
+        draw(smooth,bright);
+      }
       finish.uniforms.printLook.value=print;
       finish.uniforms.gain.value=night ? .32 : .135;
       draw(finish,previous);

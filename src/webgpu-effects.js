@@ -5,7 +5,7 @@ import {bloom} from 'three/addons/tsl/display/BloomNode.js';
 import {ao} from 'three/addons/tsl/display/GTAONode.js';
 import {godrays} from 'three/addons/tsl/display/GodraysNode.js';
 
-// Reuse one colour/depth pass. Mobile motion bypasses the expensive nodes.
+// Keep separate targets so starting and stopping a gesture never resizes the world pass.
 export function effects(renderer,scene,camera,sun,mobile){
   const pipeline=new RenderPipeline(renderer);
   const world=pass(scene,camera);
@@ -35,11 +35,12 @@ export function effects(renderer,scene,camera,sun,mobile){
   let motion;
   return (setting,occlusion,rays,printing,distance,fast)=>{
     print.value=Number(printing);
-    world.setResolutionScale(fast ? .68 : 1);
     if(fast){
       if(!motion){
         motion=new RenderPipeline(renderer);
-        antialias(motion,color.rgb);
+        const walking=pass(scene,camera);
+        walking.setResolutionScale(.75);
+        antialias(motion,walking.getTextureNode('output').rgb);
       }
       motion.render();
       return;

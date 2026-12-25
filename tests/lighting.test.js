@@ -247,7 +247,10 @@ test('supersampling respects the drawing budget and texture limit',()=>{
   assert.equal(renderRatio(1920,1080,1,false,8192),1.5);
   assert.equal(renderRatio(1920,1080,2,false,8192),2);
   assert.equal(renderRatio(3840,2160,2,false,8192),1);
-  assert.equal(renderRatio(390,844,3,true,4096),1.75);
+  assert.equal(renderRatio(390,844,3,true,4096),2);
+  const portrait=renderRatio(402,874,3,true,4096);
+  assert.equal(portrait,renderRatio(874,402,3,true,4096));
+  assert.ok(portrait>1.99 && portrait**2*402*874<=1400001);
   assert.ok(renderRatio(1200,1200,3,true,4096)**2*1200*1200<=1400001);
   assert.equal(renderRatio(4096,240,2,false,4096),1);
 });

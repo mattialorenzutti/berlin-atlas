@@ -686,8 +686,12 @@ renderer.setAnimationLoop(time=>{
   applyPaving?.(paving.mode,camera.position.y);
   applyPortico?.(paving.porticoMode,lightSetting);
   try{
-    renderLight(camera,controls.target,lightSetting,occlusion,mode==='germania',breezeOnly,civic.group.visible,paving.rays,
-      historic.group.visible && printLook.getAttribute('aria-pressed')==='true',moving);
+    const draw=motion=>renderLight(camera,controls.target,lightSetting,occlusion,mode==='germania',breezeOnly,civic.group.visible,paving.rays,
+      historic.group.visible && printLook.getAttribute('aria-pressed')==='true',motion);
+    // Compile the mobile movement pipeline behind the loader. The last
+    // draw must still use the actual camera state and full idle effects.
+    if(firstFramePending && touch.matches && !trial && !moving && lightSetting!=='flat')draw(true);
+    draw(moving);
   }catch(error){
     if(!gpu)throw error;
     console.error(error);

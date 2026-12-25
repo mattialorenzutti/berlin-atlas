@@ -11,7 +11,7 @@ import * as THREE from 'three';
 // post-processing allocation on high-density panels and ultrawide displays.
 export function renderRatio(width,height,dpr,touch,limit){
   const pixels=touch?1400000:3840*2160;
-  if(touch)dpr=Math.min(dpr,1.75);
+  if(touch)dpr=Math.min(dpr,2);
   return Math.min(Math.max(1.5,dpr),Math.sqrt(pixels/(width*height)),limit/Math.max(width,height));
 }
 
@@ -125,7 +125,7 @@ export function lighting(scene,renderer,roots,compact,precincts,square){
   const hdr=renderer.extensions?.has('EXT_color_buffer_float') || renderer.extensions?.has('EXT_color_buffer_half_float');
   function render(camera,target,setting,occlusion=false,plaza=false,breezeOnly=false,civic=false,rays=true,print=false,moving=false){
     const fast=mobile && moving;
-    const scale=fast ? .625 : 1;
+    const scale=fast ? .75 : 1;
     nightLevel.value=setting==='night'?(civic?2:1):0;
     if(nightLevel.value===2 && precincts && !pavement.value)pavement.value=bakeLampLight(precincts,compact);
     const preset=presets[setting];

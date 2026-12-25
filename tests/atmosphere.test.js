@@ -118,14 +118,17 @@ test('mobile motion reuses nearby shadows and restores full lighting on stop',()
   scene.background=new THREE.Color();
   scene.fog=new THREE.Fog(0,80,300);
   const camera=new THREE.PerspectiveCamera(60,1,.3,19000);
-  const draws=[];
+  const draws=[],post=[];
   let target=null;
   const renderer={
     isWebGLRenderer:true,capabilities:{maxSamples:4},shadowMap:{},
     getDrawingBufferSize:v=>v.set(800,1200),
     getRenderTarget:()=>target,setRenderTarget:t=>target=t,
     render(object){
-      if(object!==scene)return;
+      if(object!==scene){
+        post.push(target?.width??'screen');
+        return;
+      }
       draws.push([target.width,target.samples,sun.shadow.needsUpdate]);
       sun.shadow.map={depthTexture:{}};
       sun.shadow.needsUpdate=false;
@@ -140,7 +143,9 @@ test('mobile motion reuses nearby shadows and restores full lighting on stop',()
   camera.position.x+=3;
   frame(true);
   camera.position.x+=.1;
+  assert.deepEqual(post,['screen','screen','screen']);
   frame(false);
+  assert.deepEqual(post.slice(-4),[200,200,200,'screen']);
   // Settling restores both the depth prepass and multisampled scene.
-  assert.deepEqual(draws,[[500,0,true],[500,0,false],[500,0,true],[800,0,true],[800,2,false]]);
+  assert.deepEqual(draws,[[600,0,true],[600,0,false],[600,0,true],[800,0,true],[800,2,false]]);
 });
