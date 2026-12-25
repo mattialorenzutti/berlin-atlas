@@ -136,10 +136,10 @@ test('mobile motion reuses nearby shadows and restores full lighting on stop',()
   };
   const render=lighting(scene,renderer,[],true);
   const sun=scene.children.find(o=>o.isSunLight);
-  const frame=moving=>render(camera,new THREE.Vector3(),'day',true,true,false,false,true,false,moving);
+  const frame=(moving,scale)=>render(camera,new THREE.Vector3(),'day',true,true,false,false,true,false,moving,scale);
   frame(true);
   camera.position.x+=.25;
-  frame(true);
+  frame(true,.9);
   camera.position.x+=3;
   frame(true);
   camera.position.x+=.1;
@@ -147,5 +147,5 @@ test('mobile motion reuses nearby shadows and restores full lighting on stop',()
   frame(false);
   assert.deepEqual(post.slice(-4),[200,200,200,'screen']);
   // Settling restores both the depth prepass and multisampled scene.
-  assert.deepEqual(draws,[[600,0,true],[600,0,false],[600,0,true],[800,0,true],[800,2,false]]);
+  assert.deepEqual(draws,[[600,0,true],[720,0,false],[600,0,true],[800,0,true],[800,2,false]]);
 });

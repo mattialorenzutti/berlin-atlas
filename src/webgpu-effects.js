@@ -32,16 +32,16 @@ export function effects(renderer,scene,camera,sun,mobile){
   }
   antialias(pipeline,lit);
   // Retain the print look without evaluating bloom, AO and rays while walking.
-  let motion;
-  return (setting,occlusion,rays,printing,distance,fast)=>{
+  let motion,walking;
+  return (setting,occlusion,rays,printing,distance,fast,scale)=>{
     print.value=Number(printing);
     if(fast){
       if(!motion){
         motion=new RenderPipeline(renderer);
-        const walking=pass(scene,camera);
-        walking.setResolutionScale(.75);
+        walking=pass(scene,camera);
         antialias(motion,walking.getTextureNode('output').rgb);
       }
+      walking.setResolutionScale(scale);
       motion.render();
       return;
     }

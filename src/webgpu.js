@@ -209,12 +209,12 @@ export function lighting(scene,renderer,water,mobile,precincts,reflectors=[]){
   let post,lastSetting,lastCivic;
   const shadowCentre=new GPU.Vector3(Infinity,Infinity,Infinity);
   let lastReach=0;
-  return (camera,target,setting,occlusion=true,plaza=false,breeze=false,civic=false,rays=true,printing=false,moving=false)=>{
+  return (camera,target,setting,occlusion=true,plaza=false,breeze=false,civic=false,rays=true,printing=false,moving=false,motionScale=mobile ? .75 : 1)=>{
     cameraPosition.copy(camera.position);
     late.value=Number(setting==='late');
     dark.value=Number(setting==='night');
     litNight.value=Number(civic && setting==='night');
-    const fast=mobile && moving;
+    const fast=moving && (mobile || motionScale<1);
     if(civic && presets[setting])pool.mirror.getVirtualCamera(camera).layers.set(29);
     const preset=presets[setting];
     sun.visible=sky.visible=!!preset;
@@ -236,8 +236,8 @@ export function lighting(scene,renderer,water,mobile,precincts,reflectors=[]){
       const reach=GPU.MathUtils.clamp(camera.position.distanceTo(target)*.85,200,2200);
       // The orthographic map is in world space. Small camera movements
       // can use the same map until the centre leaves its safe margin.
-      sun.shadow.autoUpdate=!fast;
-      if(!fast || lastSetting!==setting || lastCivic!==civic ||
+      sun.shadow.autoUpdate=!moving;
+      if(!moving || lastSetting!==setting || lastCivic!==civic ||
          shadowCentre.distanceToSquared(target)>36 || Math.abs(lastReach-reach)>5){
         sun.shadow.needsUpdate=true;
         shadowCentre.copy(target);
@@ -270,7 +270,7 @@ export function lighting(scene,renderer,water,mobile,precincts,reflectors=[]){
       });
       if(renderer.isWebGPURenderer && preset){
         post??=effects(renderer,scene,camera,sun,mobile);
-        post(setting,occlusion,rays,printing,camera.position.distanceTo(target),fast);
+        post(setting,occlusion,rays,printing,camera.position.distanceTo(target),fast,motionScale);
       }else renderer.render(scene,camera);
     }finally{
       for(const [obj,source,cast,receive] of saved){

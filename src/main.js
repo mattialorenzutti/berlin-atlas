@@ -1,3 +1,4 @@
+import {motionResolution} from './motion-resolution.js';
 import {lanternFinial} from './historical-view.js';
 import {southApproach} from './south-approach.js';
 import {firstPerson} from './first-person.js';
@@ -53,7 +54,7 @@ if(requestedGPU || engine==='webgl'){
   badge.append(reading);
   // Count completed draw submissions during motion only. Ignore idle gaps.
   let first,last,frames=0;
-  meter=(time,moving)=>{
+  meter=(time,moving,scale)=>{
     if(!moving || last===undefined || time-last>300){
       first=last=time;
       frames=0;
@@ -62,7 +63,7 @@ if(requestedGPU || engine==='webgl'){
     last=time;
     frames++;
     if(time-first>=750){
-      reading.textContent=' · '+Math.round(frames*1000/(time-first))+' FPS';
+      reading.textContent=' · '+Math.round(frames*1000/(time-first))+' FPS · '+Math.round(scale*100)+'%';
       first=time;
       frames=0;
     }
@@ -612,7 +613,9 @@ const walk=firstPerson({
   })
 });
 window.addEventListener('resize',refreshView);
-// Only the separate Babylon preview still adapts its resolution during movement.
+const resolution=motionResolution(compact);
+document.addEventListener('visibilitychange',resolution.reset);
+// The separate Babylon preview manages its own canvas size.
 const nativeRatio=trial && renderer.getPixelRatio();
 let slowFrames=0,lastRender=0;
 const still=matchMedia('(prefers-reduced-motion: reduce), (max-width: 700px)');
@@ -631,8 +634,14 @@ renderer.setAnimationLoop(time=>{
     lastWind=time;
     dirty=true;
   }
-  if(!dirty)return;
+  if(!dirty){
+    resolution.reset();
+    return;
+  }
   dirty=false;
+  const adaptive=!trial && lightSetting!=='flat' && !currentTest && !document.hidden;
+  const measured=resolution.sample(time,adaptive && moving);
+  const scale=currentTest && compact && moving ? .75 : measured;
   if(trial){
     const interval=time-lastRender;
     lastRender=time;
@@ -686,19 +695,21 @@ renderer.setAnimationLoop(time=>{
   applyPaving?.(paving.mode,camera.position.y);
   applyPortico?.(paving.porticoMode,lightSetting);
   try{
-    const draw=motion=>renderLight(camera,controls.target,lightSetting,occlusion,mode==='germania',breezeOnly,civic.group.visible,paving.rays,
-      historic.group.visible && printLook.getAttribute('aria-pressed')==='true',motion);
-    // Compile the mobile movement pipeline behind the loader. The last
+    const draw=(motion,ratio)=>renderLight(camera,controls.target,lightSetting,occlusion,mode==='germania',breezeOnly,civic.group.visible,paving.rays,
+      historic.group.visible && printLook.getAttribute('aria-pressed')==='true',motion,ratio);
+    // Compile the reduced resolution pipeline behind the loader. The last
     // draw must still use the actual camera state and full idle effects.
-    if(firstFramePending && touch.matches && !trial && !moving && lightSetting!=='flat')draw(true);
-    draw(moving);
+    if(firstFramePending && adaptive && (!compact || !moving)){
+      draw(true,compact ? resolution.scale() : .9);
+    }
+    draw(moving,scale);
   }catch(error){
     if(!gpu)throw error;
     console.error(error);
     location.replace($('#engineBadge').href);
     return;
   }
-  meter?.(time,moving);
+  meter?.(time,moving,scale);
   paving.afterFrame();
   if(firstFramePending){
     firstFramePending=false;

@@ -123,9 +123,9 @@ export function lighting(scene,renderer,roots,compact,precincts,square){
   const direction=sun.position;
   const probes=new Map();
   const hdr=renderer.extensions?.has('EXT_color_buffer_float') || renderer.extensions?.has('EXT_color_buffer_half_float');
-  function render(camera,target,setting,occlusion=false,plaza=false,breezeOnly=false,civic=false,rays=true,print=false,moving=false){
-    const fast=mobile && moving;
-    const scale=fast ? .75 : 1;
+  function render(camera,target,setting,occlusion=false,plaza=false,breezeOnly=false,civic=false,rays=true,print=false,moving=false,motionScale=mobile ? .75 : 1){
+    const fast=moving && (mobile || motionScale<1);
+    const scale=fast ? motionScale : 1;
     nightLevel.value=setting==='night'?(civic?2:1):0;
     if(nightLevel.value===2 && precincts && !pavement.value)pavement.value=bakeLampLight(precincts,compact);
     const preset=presets[setting];
@@ -171,7 +171,7 @@ export function lighting(scene,renderer,roots,compact,precincts,square){
     sun.shadow.camera.far=reach;
     // During short gestures reuse world-space shadows within a small pose
     // tolerance. Refit on stops, scene changes and larger camera movements.
-    const reuse=fast && lastKey && lastSetting===setting &&
+    const reuse=moving && lastKey && lastSetting===setting &&
       Math.abs(reach-shadowReach)<4 && shadowAspect===camera.aspect &&
       Math.abs(camera.fov-shadowFov)<1 && shadowPosition.distanceToSquared(camera.position)<2.25 &&
       shadowRotation.angleTo(camera.quaternion)<.035;
