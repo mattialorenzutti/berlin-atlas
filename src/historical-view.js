@@ -41,6 +41,5 @@ export function lanternFinial(){
   mesh.position.set(HALL.x,289,HALL.z);
   mesh.rotation.y=AXIS_ANGLE;
   mesh.name='1939 proposal · lantern finial';
-  mesh.visible=false;
   return mesh;
 }

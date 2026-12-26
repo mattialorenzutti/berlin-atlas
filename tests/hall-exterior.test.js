@@ -114,6 +114,8 @@ test('paired shafts, side galleries and date-specific drapes',()=>{
   update(2026,true);
   assert.ok(!drapes.parent.visible);
   update(1942,false);
+  assert.ok(drapes.parent.visible);
+  update(1942,false,false);
   assert.ok(!drapes.parent.visible);
 });
 

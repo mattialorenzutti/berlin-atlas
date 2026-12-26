@@ -5,7 +5,7 @@ import * as THREE from 'three';
 // 17 pairs. Pitch and clear distances are reconstruction choices in metres.
 export const columnAxes=Array.from({length:17},(_,i)=>(i-8)*9).flatMap(x=>[x-1.85,x+1.85]);
 
-export function hallFront(side,{stone,walls,shafts,bronze,cloth}){
+export function hallFront(side,{stone,walls,shafts,bronze}){
   const block=(list,x,y,z,w,h,d)=>list.push(new THREE.BoxGeometry(w,h,d).translate(x,y,side*z));
   const trim=(...args)=>block(stone,...args);
   const course=(x,y,z,w,d)=>{
@@ -80,16 +80,6 @@ export function hallFront(side,{stone,walls,shafts,bronze,cloth}){
     for(const [y,w] of [[91,22],[93,17],[95,12]])trim(x,y,144,w,2,w);
     for(let i=-4;i<=4;i++)trim(x+i*3,87,159,1,1.5,1.5);
     if(side<0)continue;
-    // Reversible, plain drapes based on the supplied reconstruction.
-    const drape=new THREE.PlaneGeometry(20,54,60,16);
-    const p=drape.attributes.position;
-    for(let j=0;j<p.count;j++){
-      const u=p.getX(j),v=(27-p.getY(j))/54;
-      p.setZ(j,.46*Math.cos(u*1.8+v*.5)+v*.25*Math.sin(u*2.5+v));
-      p.setY(j,p.getY(j)+v*v*.24*Math.sin(u*1.6));
-    }
-    drape.computeVertexNormals();
-    cloth.push(drape.translate(x,46,160));
     block(bronze,x,73.3,160,21,.48,.62);
   }
 }

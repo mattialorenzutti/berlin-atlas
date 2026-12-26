@@ -37,11 +37,6 @@
 </header>
 <main>
   <div id="viewport" tabindex="-1" aria-label="Interactive 3D city model"></div>
-  <div id="history" hidden>
-    <button id="historyNote" aria-haspopup="dialog">Unbuilt Nazi plan ⓘ</button>
-    <button id="insignia" aria-haspopup="dialog">Insignia</button>
-    <button id="printLook" aria-pressed="false" title="Simulate a warm photographic print">Print</button>
-  </div>
   <!-- Keep study presets and their triggers available to direct links. -->
   <div hidden>
     <select id="places" aria-label="Go to landmark">
@@ -143,6 +138,8 @@
         <option value="historicDome">Große Halle · dome</option>
         <option value="historicPalm">Große Halle · palm capitals</option>
         <option value="historicQuadriga">Große Halle · corner quadriga</option>
+        <option value="historicBanners">Große Halle · façade banners</option>
+        <option value="historicTextile">Große Halle · textile study</option>
         <option value="historicEagle">Große Halle · portico eagle</option>
         <option value="historicLantern">Große Halle · lantern</option>
         <option value="historicTellus">Große Halle · Tellus</option>
@@ -180,6 +177,15 @@
         <option value="archWalk">Boulevard · archWalk</option>
         <option value="canalOther">Boulevard · canalOther</option>
         <option value="boulevardRow">Boulevard · boulevardRow</option>
+        <option value="sued">Südbahnhof · Overview</option>
+        <option value="suedNorth">Südbahnhof · North</option>
+        <option value="suedEntry">Südbahnhof · Entrance</option>
+        <option value="suedSouth">Südbahnhof · South</option>
+        <option value="suedPlan">Südbahnhof · Plan</option>
+        <option value="suedCourt">Südbahnhof · Courts</option>
+        <option value="suedHall">Südbahnhof · Concourse</option>
+        <option value="suedRail">Südbahnhof · Platforms</option>
+        <option value="suedMap">Südbahnhof · Railway map</option>
         <option value="archGates">Triumphbogen · Portico</option>
         <option value="archNorth">Boulevard · archNorth</option>
         <option value="archSouth">Boulevard · archSouth</option>
@@ -310,6 +316,10 @@
   <h2 id="scenario-title"></h2>
   <p id="scenario-description"></p>
   <p>Berlin Atlas pairs cadastral data with elements of the unbuilt Nazi-era Germania plan. The layout combines several planning years. The 1941 station forecourt and 1938 Runder Platz are approximate. Straße des 17. Juni remains visible at the crossing. The road tunnels are omitted. Heights, façades and the Great Hall dome are illustrative. Zoom in to see procedural windows, arcades and entrances inspired by a scale model. Their dimensions are estimates. This alternative city is speculative.</p>
+  <p>The Nazi regime used monumental architecture to project power. Albert Speer’s rebuilding programme involved the forced eviction of Jewish residents and the exploitation of forced labour. The plans were bound up with deportations.</p>
+  <p>The 1942 reconstruction uses the eagle on a globe proposed in 1939. Its proportions and bronze finish are estimates. The red banners with blank white roundels and their placement are interpretive additions.</p>
+  <a href="https://www.dijtokyo.org/wp-content/uploads/2016/09/DIJ-Mono_8_Krebs_Martin_OCR_Scan.pdf#page=82" target="_blank" rel="noopener">Jost Dülffer · The dome design</a>
+  <a href="https://www.berlin.de/museum/3109903-2926344-berliner-unterweltenmuseum.html" target="_blank" rel="noopener">Berliner Unterwelten · Mythos Germania</a>
   <h3>Großer Platz</h3>
   <p><a href="./figura-5.html" target="_blank" rel="noopener">Compare the 1937 plan with the 3D model</a> · Interactive diagram in Italian.</p>
   <p>The two concave façades at Runder Platz follow the Allianz and Haus des Fremdenverkehrs designs. The Apollo fountain is a study of the model photographs. Its jets and figures are schematic. West of the avenue, the OKH tower and Soldatenhalle combine architectural drawings with an estimated site plan. The entrance gate on Großer Platz is shown open for pedestrians.</p>
@@ -326,6 +336,8 @@
   <p>In Germania, select Walk and switch years to compare the same route. The 1942 paving and lamps are estimates. The fictional 2026 scheme adds repairs, tactile paving, benches, cycle stands, freestanding LED columns and a glazed shelter. The historic volumes remain in place.</p>
   <p>The stone courses, glazing and frames are interpretive. The 2026 study imagines weathering, individual replacement blocks, new frames and protective metal caps. These are hypothetical conservation choices.</p>
   <p>Daylight, Golden hour and Night work across Berlin, Compare and Germania. The sun directions are illustrative. Shadows follow the camera target. In close views, AO (ambient occlusion) shades recesses and contact areas. AO fades at city scale.</p>
+  <h3>Südbahnhof</h3>
+  <p>Explore the proposed <a href="?view=suedbahnhof&year=1942">southern station</a>. Walk from the <a href="?view=sued-walk&year=1942">north entrance</a> across the concourse to the four courtyards, or descend to the <a href="?view=sued-platform&year=1942">platform</a>. The track layout, stairs and trains are interpretive.</p>
   <h3>Northern district</h3>
   <p>The 1,200 × 400 m basin extends northwest to the proposed Nordbahnhof. The twin towers mark the planned city hall. The station, courtyards, terraces and façades are approximate.</p>
   <p>The <a href="https://img.sub.uni-hamburg.de/kitodo/PPN1699277745_19380412MO/PDF/00000004.pdf" target="_blank" rel="noopener">1938 proposal</a> straightened the Spree beneath the square and widened the river on both sides of the hall. The banks, stone portals and tunnel dimensions are estimates. Select Berlin to see the modern river.</p>
@@ -343,19 +355,5 @@
   <small>Berlin Atlas v0.1</small>
 </dialog>
 <script type="module" src="/src/main.js"></script>
-<dialog id="historyDialog" aria-labelledby="historyTitle">
-  <form method="dialog"><button aria-label="Close">×</button></form>
-  <h2 id="historyTitle">An unbuilt Nazi plan</h2>
-  <p>This reconstruction combines proposals from several years. The 1942 view imagines the completed square. The Große Halle was never built.</p>
-  <p>The Nazi regime used monumental architecture to project power. Albert Speer’s rebuilding programme involved the forced eviction of Jewish residents and the exploitation of forced labour. The plans were bound up with deportations.</p>
-  <h3>Historical insignia</h3>
-  <label><input id="showFinial" type="checkbox" autocomplete="off"> Show the eagle above the dome</label>
-  <button id="inspectCrown" hidden>View lantern detail ↗</button>
-  <p>The 1942 reconstruction uses the eagle on a globe proposed in 1939. Its proportions and bronze finish are estimates.</p>
-  <small>Print simulates a warm photographic print of this model.</small>
-  <h3>Sources</h3>
-  <a href="https://www.dijtokyo.org/wp-content/uploads/2016/09/DIJ-Mono_8_Krebs_Martin_OCR_Scan.pdf#page=82" target="_blank" rel="noopener">Jost Dülffer · The dome design</a>
-  <a href="https://www.berlin.de/museum/3109903-2926344-berliner-unterweltenmuseum.html" target="_blank" rel="noopener">Berliner Unterwelten · Mythos Germania</a>
-</dialog>
 </body>
 </html>

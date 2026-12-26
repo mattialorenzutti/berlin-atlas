@@ -24,6 +24,12 @@ test('precincts share one finite mesh with a raised lantern',()=>{
   assert.equal(position.count,color.count);
   assert.ok(position.array.every(Number.isFinite));
   assert.equal(new THREE.Box3().setFromObject(mesh).max.y,289);
+  const banners=mesh.getObjectByName('1942 · avenue banners');
+  assert.equal(banners.getObjectsByProperty('name','Drapes').length,7);
+  for(const [year,active] of [[1942,true],[2026,true],[1942,false],[1942,true]]){
+    mesh.setHall(year,active,active);
+    assert.equal(banners.visible,active && year===1942);
+  }
 });
 
 import {addGermaniaFacades} from '../src/germania-facades.js';

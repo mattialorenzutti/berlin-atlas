@@ -20,7 +20,7 @@ export function setupMapControls(){
   function dismiss(event){
     if(open() && !panel.contains(event.target) && !toggle.contains(event.target))close();
   }
-  document.addEventListener('pointerdown',dismiss);
+  document.addEventListener('pointerdown',dismiss,true);
   document.addEventListener('focusin',dismiss);
   panel.addEventListener('click',event=>{
     if(open() && event.target.closest('.tools button,#visitWalk'))close(true);

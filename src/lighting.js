@@ -11,9 +11,9 @@ import * as THREE from 'three';
 
 // Supersample standard-density screens. Bound the total MSAA, depth and
 // post-processing allocation on high-density panels and ultrawide displays.
-export function renderRatio(width,height,dpr,touch,limit){
-  const pixels=touch?1400000:3840*2160;
-  if(touch)dpr=Math.min(dpr,2);
+export function renderRatio(width,height,dpr,touch,limit,detail=false){
+  const pixels=touch?(detail?1900000:1400000):3840*2160;
+  if(touch)dpr=Math.min(dpr,detail?2.5:2);
   return Math.min(Math.max(1.5,dpr),Math.sqrt(pixels/(width*height)),limit/Math.max(width,height));
 }
 
@@ -37,6 +37,11 @@ export const presets={night,
   day:{dir:[.79,.91,.54],sun:0xfff1d5,power:3.45,sky:0xd8e8ff,ground:0xcdb7a4,fill:1.58,horizon:0xe0e8ed,zenith:0x669ed0},
   late:{dir:[-1,.43,.48],sun:0xffbd80,power:3.65,sky:0xadc5ff,ground:0xd5ac9e,fill:1.29,horizon:0xffd7aa,zenith:0x778dc5}
 };
+
+export function isAppleTouch(device){
+  return /iPhone|iPad|iPod/.test(device?.userAgent) ||
+    (/Macintosh/.test(device?.userAgent) && device.maxTouchPoints>1);
+}
 
 export function lighting(scene,renderer,roots,compact,precincts,square){
   const pavement={value:null};
@@ -88,15 +93,18 @@ export function lighting(scene,renderer,roots,compact,precincts,square){
   // Both cascades share one horizontal texture. Leave room for both
   // tiles on GPUs whose texture limit is below the requested width.
   const mobile=compact || globalThis.matchMedia?.('(pointer: coarse)').matches;
-  const size=Math.min(mobile ? 1024 : 3072,Math.floor((renderer.capabilities?.maxTextureSize??8192)/2));
+  // On iOS the hardware comparison sampler can report every sun cascade
+  // as occluded. Read the depth directly in both the scene and shaft pass.
+  const manualDepth=mobile && isAppleTouch(globalThis.navigator);
+  const size=Math.min(manualDepth ? 1536 : mobile ? 1024 : 3072,Math.floor((renderer.capabilities?.maxTextureSize??8192)/2));
   sun.castShadow=true;
   sun.shadow.mapSize.set(size,size);
   sun.shadow.normalBias=mobile ? .075 : .045;
-  sun.shadow.bias=mobile ? -.00007 : -.00004;
+  sun.shadow.bias=manualDepth ? -.00048 : mobile ? -.00007 : -.00004;
   sun.shadow.radius=1.25;
   sun.shadow.camera.near=1;
   sun.shadow.autoUpdate=false;
-  renderer.shadowMap.type=THREE.PCFShadowMap;
+  renderer.shadowMap.type=manualDepth?THREE.BasicShadowMap:THREE.PCFShadowMap;
   scene.add(sun,sky,haze);
   const waterways=waterwayPass(renderer,scene,sun,sky,haze,mobile);
   sun.visible=sky.visible=false;
@@ -192,9 +200,12 @@ export function lighting(scene,renderer,roots,compact,precincts,square){
     sun.shadow.camera.far=reach;
     // During short gestures reuse world-space shadows within a small pose
     // tolerance. Refit on stops, scene changes and larger camera movements.
+    // Map drags translate both camera and focus. Reuse the atlas over a
+    // small fraction of the view, then refit exactly on the settled frame.
+    const tolerance=mobile ? Math.max(1.5,distance*.022) : 1.5;
     const reuse=moving && lastKey && lastSetting===setting &&
       Math.abs(reach-shadowReach)<4 && shadowAspect===camera.aspect &&
-      Math.abs(camera.fov-shadowFov)<1 && shadowPosition.distanceToSquared(camera.position)<2.25 &&
+      Math.abs(camera.fov-shadowFov)<1 && shadowPosition.distanceToSquared(camera.position)<tolerance*tolerance &&
       shadowRotation.angleTo(camera.quaternion)<.035;
     const key=[setting,reach,...camera.position,...camera.quaternion,...camera.projectionMatrix.elements].join('/');
     const saved=[],water=[];

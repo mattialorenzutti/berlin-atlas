@@ -7,7 +7,7 @@ import {wings} from './precincts.js';
 import {southWings} from './court-roofs.js';
 import {gardenWings,palaceBlocks} from './palace.js';
 import {southJoin} from './square.js';
-import {AXIS_ORIGIN,AXIS_LENGTH,AXIS_ANGLE} from './scenario.js';
+import {AXIS_ORIGIN,AXIS_ANGLE} from './scenario.js';
 
 // Repeat a relief bay in its own local frame. +Z faces the street.
 // The darker rear plane is behind the stone reveals, just above the massing.
@@ -371,10 +371,6 @@ export function addGermaniaFacades(project,material,north=null,{tamms=false}={})
     }
   }
   phase=0;
-  if(!north)for(const s of [-1,1]){
-    front(0,AXIS_LENGTH+s*90,s===1?0:Math.PI,800,36);
-    front(s*400,AXIS_LENGTH,s*Math.PI/2,180,36);
-  }
   const levels=[];
   for(const [key,{geometry,far,matrices,finished,secondary,phase}] of batches){
     const mesh=new THREE.InstancedMesh(geometry,material,matrices.length);

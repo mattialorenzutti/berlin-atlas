@@ -1,3 +1,5 @@
+import {mapPosition,touchMap} from './touch-map.js';
+import {stationFront} from './sued-plan.js';
 import {boulevardStreet} from './boulevard-street.js';
 import {waterMotion} from './water-motion.js';
 import {forecourtStudy} from './forecourt.js';
@@ -31,7 +33,7 @@ import {addTrees} from './trees.js';
 import {addLandscape,loadCity} from './geography.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { HALL, HALL_Z, hallPoint, SOUTH, AXIS_ANGLE,pointOnAxis,crossingAt,RUNDER_PLATZ } from './scenario.js';
+import { HALL, HALL_Z, hallPoint, AXIS_ANGLE,pointOnAxis,crossingAt,RUNDER_PLATZ } from './scenario.js';
 const $=s=>document.querySelector(s), viewport=$('#viewport');
 const startup=$('#startup');
 function startupProgress(percent,stage){
@@ -58,7 +60,9 @@ setupMapControls();
 const scene=new THREE.Scene();scene.background=new THREE.Color('#121214');scene.fog=new THREE.Fog('#121214',18000,200000);
 const camera=new THREE.PerspectiveCamera(45,1,5,220000);
 const query=new URLSearchParams(location.search);
+const touch=matchMedia('(pointer: coarse)');
 const engine=preferredEngine(query);
+const mapMode=touch.matches && engine!=='babylon';
 const trial=engine==='babylon'
   ? await import('./babylon.js') : null;
 const requestedGPU=engine==='webgpu';
@@ -100,33 +104,43 @@ if(!trial){
       frames=0;
     }
   };
-  document.body.append(badge);
+  if(mapMode){
+    badge.querySelector('span').hidden=true;
+    $('dialog').append(badge);
+    document.body.classList.add('touch-map');
+    $('.help').textContent='Drag to pan · Pinch or double tap to zoom';
+  }else document.body.append(badge);
   if(gpu)renderer.onDeviceLost=()=>location.replace(url.href);
 }
 if(trial)renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));
 viewport.appendChild(renderer.domElement);
 let dirty=true;
 const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.dampingFactor=.12;controls.maxPolarAngle=Math.PI/2-.015;controls.minDistance=trial ? .45 : 40;controls.maxDistance=155000;controls.zoomToCursor=true;
+const cancelTouch=mapMode?touchMap(renderer.domElement,camera,controls):null;
+if(mapMode){
+  camera.fov=32;
+  const zoom=document.createElement('div');
+  zoom.className='mapZoom';
+  for(const [label,icon,factor] of [['Zoom in','+',.625],['Zoom out','−',1.6]]){
+    const button=document.createElement('button');
+    button.setAttribute('aria-label',label);
+    button.textContent=icon;
+    button.onclick=()=>{
+      cancelTouch();
+      camera.position.lerp(controls.target,1-factor);
+      controls.update();
+    };
+    zoom.append(button);
+  }
+  viewport.after(zoom);
+}
 if(trial)trial.enableFocus(renderer.domElement,scene,camera,controls);
 const base=new THREE.Group(), affected=new THREE.Group(), project=new THREE.Group();scene.add(base,affected,project);
 const faceMaterial=(color)=>{const g=new THREE.BoxGeometry(1,1,1);const shades=[.23,.37,1,.1,.48,.18]; const colors=[];for(let i=0;i<24;i++){const c=new THREE.Color(color).multiplyScalar(shades[Math.floor(i/4)]);colors.push(c.r,c.g,c.b)};g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));return g;};
 const cityGeo=faceMaterial('#98989a');
 const defaultMat=new THREE.MeshBasicMaterial({vertexColors:true}), conflictMat=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide}), compareMat=new THREE.MeshBasicMaterial({color:'#ff644d',side:THREE.DoubleSide});
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(350000,350000),new THREE.MeshBasicMaterial({color:'#19191b',depthWrite:false}));ground.rotation.x=-Math.PI/2;ground.position.y=-.2;ground.renderOrder=-6;scene.add(ground);
-const plannedMat=new THREE.MeshBasicMaterial({vertexColors:true}), edgeMat=new THREE.LineBasicMaterial({color:'#535900',transparent:true,opacity:.55});
-// Bake a limited ink palette into the faces without adding scene lights.
-function addPart(geometry,x,y,z,angle=AXIS_ANGLE){
-  const normal = geometry.getAttribute('normal');
-  const colors = [];
-  const ink = new THREE.Color('#ffffff');
-  for (let i = 0; i < normal.count; i++) {
-    const tone = .55 + .45 * normal.getY(i) - .26 * normal.getX(i) + .14 * normal.getZ(i);
-    const shade = Math.max(.2, Math.min(1, Math.round(tone * 6) / 6));
-    colors.push(ink.r * shade, ink.g * shade, ink.b * shade);
-  }
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  const m=new THREE.Mesh(geometry,plannedMat);m.position.set(x,y,z);m.rotation.y=angle;project.add(m);const e=new THREE.LineSegments(new THREE.EdgesGeometry(geometry,25),edgeMat);e.position.copy(m.position);e.rotation.copy(m.rotation);project.add(e);return m;}
-function box(x,y,z,w,h,d){return addPart(new THREE.BoxGeometry(w,h,d),x,y,z)}
+const plannedMat=new THREE.MeshBasicMaterial({vertexColors:true});
 // Standalone June–July study. Normal year links retain the February footprint.
 const tamms=query.get('variant')==='tamms';
 startupProgress(null,'Preparing the city model');
@@ -175,8 +189,6 @@ if(!trial){
     if(mesh.userData.bays && mesh.boundingSphere.distanceToPoint(poolCentre)<320)civic.reflectors.push(mesh);
   }
 }
-// Approximate southern station envelope. Not an archival facade reconstruction.
-box(SOUTH.x,18,SOUTH.z,800,36,180);
 const roadMaterial=new THREE.MeshBasicMaterial();
 const approach=addAvenue(project,roadMaterial);
 const land=new THREE.Group(),details=new THREE.Group();
@@ -220,7 +232,6 @@ for(const button of document.querySelectorAll('[data-light]')){
   button.onclick=()=>{
     paving.cancel();
     lightSetting=button.dataset.light;
-    printLook.disabled=lightSetting==='flat';
     $('#pavingSun').setAttribute('aria-pressed',String(lightSetting==='late'));
     $('#walkLight').setAttribute('aria-pressed',String(lightSetting==='night'));
     aoButton.setAttribute('aria-pressed',String(occlusion && lightSetting!=='flat'));
@@ -240,26 +251,8 @@ asphalt.repeat.set(.14,.14);
 const roadFinish=new THREE.MeshBasicMaterial({map:asphalt,color:'#85837e'});
 let year=1942;
 const finial=lanternFinial();
-if(!trial)project.add(finial);
-const showFinial=$('#showFinial'),insignia=$('#insignia');
-insignia.onclick=()=>{
-  $('#historyDialog').showModal();
-  showFinial.focus();
-};
-$('#inspectCrown').onclick=()=>{
-  $('#historyDialog').close();
-  if(document.body.classList.contains('walking'))$('#walkExit').click();
-  $('#places').value='historicLantern';
-  $('#places').dispatchEvent(new Event('change'));
-};
-const printLook=$('#printLook');
-$('#historyNote').onclick=()=>$('#historyDialog').showModal();
-$('#showFinial').onchange=()=>updateWalk();
-printLook.onclick=()=>{
-  paving.cancel();
-  printLook.setAttribute('aria-pressed',String(printLook.getAttribute('aria-pressed')!=='true'));
-  dirty=true;
-};
+project.add(finial);
+const printLook=query.get('history')==='print';
 const finishes=$('#finishes');
 const chamberToggle=$('#chamberToggle');
 function sectionView(visible,open){
@@ -281,11 +274,7 @@ function updateWalk(){
   civic.group.visible=active && year===2026;
   const textured=active && finishes.getAttribute('aria-pressed')==='true';
   historic.group.visible=active && year===1942;
-  $('#history').hidden=!historic.group.visible || Boolean(trial);
-  const enabled=!$('#history').hidden && showFinial.checked;
-  finial.visible=enabled;
-  $('#inspectCrown').hidden=!enabled;
-  insignia.classList.toggle('active',enabled);
+  finial.visible=historic.group.visible;
   const hybrid=active && year===2026;
   cityApron.visible=hybrid;
   precincts.setPotsdamer(hybrid);
@@ -294,7 +283,7 @@ function updateWalk(){
   southPark.setMaterials(textured);
   historic.setMaterials(textured);
   civic.setMaterials(textured);
-  precincts.setHall(active ? year : 1942,textured);
+  precincts.setHall(active ? year : 1942,textured,active);
   precincts.setWalk(active ? year : 1942,textured);
   updateFacades.setFinishes(hybrid?2026:1942,textured);
   for(const segment of approach)segment.material=textured ? roadFinish : roadMaterial;
@@ -347,7 +336,14 @@ let westLens=false;
 function adjustLens(){
   camera.zoom=controls.enabled && westLens?Math.min(2.08,.84*camera.aspect):1;
 }
-function view(target,pos,west=false){
+function view(target,pos,west=false,plan=false){
+  cancelTouch?.();
+  if(mapMode && !plan){
+    const distance=Math.hypot(...pos.map((n,i)=>n-target[i]));
+    // Preserve the study framing with the narrower map lens.
+    pos=mapPosition(target,distance*Math.tan(Math.PI/8)/Math.tan(Math.PI*camera.fov/360));
+    west=false;
+  }
   westLens=west;
   adjustLens();
   dirty=true;
@@ -355,14 +351,17 @@ function view(target,pos,west=false){
   camera.position.set(...pos);
   controls.update();
 }
-function reset(){view([-1430,0,190],[400,1330,2000])}
-function focus(){view([-1560,0,1500],[2700,5700,7600])}function overview(){
-  const distance = Math.min(150000, Math.max(54000, 68000 / camera.aspect));
-  view([1350,0,1960],[1350,distance,1961]);
+function reset(){
+  if(mapMode)return view([-1450,0,-220],[-1450,1810,-220]);
+  view([-1430,0,190],[400,1330,2000]);
 }
-function top(){const t=controls.target.clone();const d=controls.getDistance();view([t.x,0,t.z],[t.x,Math.max(800,d),t.z+.01])}
+function focus(){view([-1560,0,1500],[2700,5700,7600])}
+function overview(){
+  const distance = Math.min(150000, Math.max(54000, (mapMode?90000:68000) / camera.aspect));
+  view([1350,0,1960],[1350,distance,1961],false,true);
+}
+function top(){const t=controls.target.clone();const d=controls.getDistance();view([t.x,0,t.z],[t.x,Math.max(800,d),t.z+.01],false,true)}
 $('#focus').onclick=focus;$('#overview').onclick=overview;$('#reset').onclick=reset;$('#top').onclick=top;reset();
-const touch=matchMedia('(pointer: coarse)');
 function resize(){
   dirty=true;
   const w=viewport.clientWidth,h=viewport.clientHeight;
@@ -374,7 +373,7 @@ function resize(){
   else if(gpu){
     renderer.setPixelRatio(renderRatio(w,h,devicePixelRatio,touch.matches,renderer.backend.device.limits.maxTextureDimension2D));
     renderer.setSize(w,h,false);
-  }else renderer.setDrawingBufferSize(w,h,renderRatio(w,h,devicePixelRatio,touch.matches,renderer.capabilities.maxTextureSize));
+  }else renderer.setDrawingBufferSize(w,h,renderRatio(w,h,devicePixelRatio,touch.matches,renderer.capabilities.maxTextureSize,mapMode));
 }
 new ResizeObserver(resize).observe(viewport);
 resize();
@@ -425,6 +424,7 @@ $('#places').onchange=event=>{
     const dx=b.x-a.x,dz=b.z-a.z,k=Math.max(1,42/Math.hypot(dx,dz));
     return {x:a.x+k*dx,z:a.z+k*dz,y:y+k*(h-y),eye:[-k*dx,y,-k*dz],aspect:0};
   };
+  const terminalView=([x,y,z],[u,v,w])=>detailView([x,y,z+stationFront],[u,v,w+stationFront]);
   const hallDetail=([u,y,v],[x,h,z])=>detailView([u,y,v+HALL_Z],[x,h,z+HALL_Z]);
   const pedestrian=(x,z,tx,tz)=>{
     const eye=pointOnAxis(z,x),target=pointOnAxis(tz,tx);
@@ -532,6 +532,8 @@ $('#places').onchange=event=>{
     historicDome:hallDetail([194, 275, 308],[0, 182, 0]),
     historicPalm:hallDetail([6,36.65,173],[4.5,36.25,164]),
     historicQuadriga:hallDetail([173,103,155],[143, 100, 144]),
+    historicBanners:{...hallDetail([0,47,575],[0,48,160]),aspect:1.03},
+    historicTextile:{...hallDetail([130,48,201],[143,52,160]),aspect:.75},
     historicEagle:hallDetail([79, 51, 181],[82, 50.5, 167]),
     historicLantern:hallDetail([58, 296, 75],[0, 278, 0]),
     historicTellus:hallDetail([84,19,189],[96,18.5,168]),
@@ -567,6 +569,15 @@ $('#places').onchange=event=>{
     archWalk:detailView([0,3,bz(956)],[0,1,bz(980)]),
     canalOther:detailView([68,45,1827],[94,0,1854]),
     boulevardRow:detailView([76,5,2370],[76,2,2470]),
+    sued:terminalView([392,341,-294],[-5,13,165]),
+    suedNorth:terminalView([0,23,-318],[0,25,12]),
+    suedEntry:terminalView([68,9,-80],[0,26,0]),
+    suedSouth:terminalView([90,38,785],[0,19,461]),
+    suedPlan:terminalView([0,990,301],[0,0,300]),
+    suedCourt:terminalView([-199,103,533],[-115,16,425]),
+    suedHall:terminalView([8,7,72],[0,5,180]),
+    suedRail:terminalView([59,-5.8,103],[40,-6,164]),
+    suedMap:terminalView([130,13,201],[179,12,220]),
     archGates:detailView([6,14,bz(933)],[0,33,bz(980)]),
     archNorth:detailView([0,4,bz(905)],[0,52,bz(980)]),
     archSouth:detailView([0,5,bz(1095)],[0,52,bz(1020)]),
@@ -642,7 +653,7 @@ for(const button of document.querySelectorAll('[data-ground]')){
   };
 }
 
-let firstFramePending=false;
+let firstFramePending=false,motionPrimed=false;
 async function load(){
   startupProgress(10,'Loading city data');
   await paintStartup();
@@ -678,6 +689,10 @@ async function load(){
       ['canalOther','canalOther'],
       ['boulevardRow','boulevardRow'],
       ['arch-north','archNorth'],['arch-south','archSouth'],['arch-vault','archVault'],
+      ['suedbahnhof','sued'],['sued-north','suedNorth'],['sued-entry','suedEntry'],
+      ['sued-south','suedSouth'],['sued-plan','suedPlan'],['sued-court','suedCourt'],
+      ['sued-hall','suedHall'],['sued-rail','suedRail'],['sued-map','suedMap'],
+      ['sued-walk','suedNorth'],['sued-platform','suedRail'],['sued-bridge','suedHall'],
       ['arch-gates','archGates'],['archNorth','archNorth'],
       ['archSouth','archSouth'],
       ['archVault','archVault'],
@@ -716,6 +731,7 @@ async function load(){
       ['dome','historicDome'],
       ['capitals','historicPalm'],
       ['quadriga','historicQuadriga'],
+      ['banners','historicBanners'],['textile','historicTextile'],
       ['eagle','historicEagle'],
       ['lantern','historicLantern'],
       ['tellus','historicTellus'],
@@ -738,7 +754,7 @@ async function load(){
       if(['day','late','night'].includes(sun))$('[data-light='+sun+']').click();
       if(study.proposal.visible && year===2026 && ['museum-walk','foyer','lift','museum-west','lift-west','foyer-west'].includes(studyView))
         walk.preview(studyView==='museum-walk'?'museum':studyView);
-      if(['arch-north','arch-south','arch-vault'].includes(studyView))walk.preview(studyView);
+      if(['arch-north','arch-south','arch-vault','sued-walk','sued-platform','sued-bridge'].includes(studyView))walk.preview(studyView);
       if(studyView==='tiergarten-walk')walk.preview('tiergartenWalk');
       if(studyView==='sony-forum')walk.preview('sony');
       if(studyView==='tower-walk')walk.preview('towers');
@@ -872,6 +888,7 @@ renderer.setAnimationLoop(time=>{
   const breezeOnly=!dirty;
   if(dirty)lastActivity=time;
   const waves=!trial && lightSetting!=='flat' && !document.hidden && !reduceMotion.matches && !currentTest;
+  if(precincts.bannerWind(camera,waves && historic.group.visible && !moving ? time : 0,compact))dirty=true;
   const waterActive=waves && civic.water.visible && civic.group.visible;
   if(!trial && !dirty && waterways.update(camera,time,false,waves))dirty=true;
   if(animatePool(camera,time,waterActive,dirty,compact))dirty=true;
@@ -950,6 +967,7 @@ renderer.setAnimationLoop(time=>{
   }
   $('.north').style.transform='rotate('+controls.getAzimuthalAngle()*180/Math.PI+'deg)';
   if(project.visible){
+    precincts.updateStation(camera);
     updateFacades(camera);
     north.trees.visible=treeSwitch.getAttribute('aria-pressed')==='true';
     civic.trees.visible=north.trees.visible;
@@ -978,10 +996,17 @@ renderer.setAnimationLoop(time=>{
   applyPortico?.(paving.porticoMode,lightSetting);
   try{
     const draw=(motion,ratio)=>renderLight(camera,controls.target,lightSetting,occlusion,mode==='germania',breezeOnly,civic.group.visible,paving.rays,
-      historic.group.visible && printLook.getAttribute('aria-pressed')==='true',motion,ratio,quality,animate?sceneSeconds:0);
+      historic.group.visible && printLook,motion,ratio,quality,animate?sceneSeconds:0);
     // Compile the reduced resolution pipeline behind the loader. The last
     // draw must still use the actual camera state and full idle effects.
-    if(firstFramePending && adaptive && (!compact || !moving)){
+    if(mapMode && !gpu && !city && adaptive){
+      // Show the partial map without running full post-processing on every
+      // batch of city data. Keep the final full-resolution draw below.
+      draw(true,resolution.scale());
+      motionPrimed=true;
+      return;
+    }
+    if(firstFramePending && adaptive && !motionPrimed && (!compact || !moving)){
       draw(true,compact ? resolution.scale() : .9);
     }
     budget.render(()=>draw(moving,scale),time,adaptive && moving);
@@ -1019,7 +1044,6 @@ if(['reichstag','reichstag-1942'].includes(query.get('view'))){
   walk.preview('plaza-walk');
 }else if(!trial && query.has('history')){
   const look=query.get('history');
-  if(look==='print')printLook.click();
   if(look==='late' || look==='print')$('[data-light=late]').click();
   $('#places').value=look==='lantern'?'historicLantern':'historicView';
   $('#places').dispatchEvent(new Event('change'));

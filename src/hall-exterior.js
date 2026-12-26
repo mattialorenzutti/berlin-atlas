@@ -1,3 +1,4 @@
+import {hallBanners} from './hall-banners.js';
 import {meridian} from './hall-ribs.js';
 import {porticoEagle,roofQuadriga} from './hall-ornament.js';
 import {bronzeMap} from './architectural-finishes.js';
@@ -206,7 +207,7 @@ export function hallExterior(model,bases){
   const shell=new THREE.SphereGeometry(radius,288,72,0,tau,0,Math.PI/2);
   shell.scale(1,height/radius,1).translate(0,spring,0);
   finish(shell,'Seamed dome','#afa698','#70a494',copper(),.23);
-  const bronze=[],cloth=[],shafts=[],ribsGeo=[],stone=[],frames=[],glass=[],additions=[],walls=[];
+  const bronze=[],shafts=[],ribsGeo=[],stone=[],frames=[],glass=[],additions=[],walls=[];
   const box=(list,x,y,z,w,h,d,angle=0)=>list.push(new THREE.BoxGeometry(w,h,d).rotateY(angle).translate(x,y,z));
   function band(list,y,r,h){
     const g=new THREE.CylinderGeometry(r,r,h,144).translate(0,y,0);
@@ -298,7 +299,7 @@ export function hallExterior(model,bases){
       roof.material=textured?galleryRoofFinish(year,true):model;
       if(textured)roof.material.sunlit.userData.nightKind='galleryRoof';
     });
-    hallFront(side,{stone,walls,shafts,bronze,cloth});
+    hallFront(side,{stone,walls,shafts,bronze});
     box(walls,0,73,side*157.55,314,4.8,.06);
     box(walls,side*157.55,72,0,.06,4.8,314);
     for(let i=-11;i<11;i++){
@@ -437,7 +438,7 @@ export function hallExterior(model,bases){
   finish(mergeGeometries(figures),'Globe bearers','#855d3e','#54786e',bronzeMap(),.49);
   finish(mergeGeometries(enamel),'Enamel spheres','#23405b','#264e57',null,.24);
   finish(mergeGeometries(gilt),'Inlaid meridians','#dba64b','#b79058',null,.59);
-  finish(mergeGeometries(cloth),'Drapes','#8f1522','#8f1522',null,0,historic);
+  const banners=hallBanners(historic,model);
   finish(mergeGeometries(bronze),'Bronze trim','#956c43','#506b61',bronzeMap(),.45);
   finish(mergeGeometries(shafts),'Travertine shafts','#d7ad98','#c4aa98',travertine);
   finish(masonry,'Ashlar walls','#ddd1bf','#c5b9a4',ashlar());
@@ -458,12 +459,13 @@ export function hallExterior(model,bases){
       mesh.material=textured?source:model;
     });
   }
-  function update(year,textured){
+  function update(year,textured,active=true){
     modern.visible=year===2026;
-    historic.visible=year===1942 && textured;
+    historic.visible=active && year===1942;
+    banners.finish(historic.visible);
     aged.value=Number(modern.visible);
     for(const change of changes)change(year,textured);
   }
   update(1942,false);
-  return {group,update,installPortico:portico.install};
+  return {group,update,wind:banners.wind,installPortico:portico.install};
 }

@@ -1,3 +1,4 @@
+import {stationFront,stationSite} from './sued-plan.js';
 import {sideStreets} from './boulevard-public-realm.js';
 import {riverMargins} from './river-gardens.js';
 import {boulevardConflict} from './boulevard-plan.js';
@@ -39,7 +40,7 @@ for(const footprint of [...riverMargins,forecourt,...links,...sideStreets,...bou
     {x:193*sign,z:HALL_Z+130,w:76,d:56},{x:237.5*sign,z:HALL_Z,w:13,d:136}
   ]),
   ...hallOutlines,{x:0,z:ARCH_DISTANCE,w:170,d:119},
-  {x:0,z:AXIS_LENGTH,w:800,d:180}]){
+  ...stationSite]){
   const {z,d}=footprint;
   for(let i=Math.floor((z-d/2)/100);i<=Math.floor((z+d/2)/100);i++){
     if(!strips.has(i))strips.set(i,[]);
@@ -59,8 +60,8 @@ export function conflicts(x,z,w,d){
   const dx=x-AXIS_ORIGIN.x,dz=z-AXIS_ORIGIN.z;
   const along=dx*sin+dz*cos,across=dx*cos-dz*sin;
   const a=(Math.abs(sin)*w+cos*d)/2,b=(cos*w+Math.abs(sin)*d)/2;
-  if(along+a < HALL_Z-210 || along-a>AXIS_LENGTH+90 || Math.abs(across)>1250+b)return false;
-  if(along+a>=0 && Math.abs(across)<=60+b)return true;
+  if(along+a < HALL_Z-210 || along-a>stationFront+634 || Math.abs(across)>1250+b)return false;
+  if(along+a>=0 && along-a<=stationFront && Math.abs(across)<=60+b)return true;
   if(runderConflict(across,along,b,a)||boulevardConflict(across,along,b,a))return true;
   if(along+a>=477 && along-a<=490 && across+b>=-360 && across-b<=308)return true;
   if(along+a>=493 && along-a<=640 && across+b>=-360 && across-b<=304){

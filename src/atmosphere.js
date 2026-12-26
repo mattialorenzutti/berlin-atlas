@@ -89,7 +89,11 @@ export function atmosphericSky(background){
 // SunLight packs two orthographic projections into a horizontal shadow atlas.
 // Each matrix already includes its tile's scale and offset.
 const integrate=`
+  #ifdef MANUAL_DEPTH
+  uniform highp sampler2D atlas;
+  #else
   uniform highp sampler2DShadow atlas;
+  #endif
   uniform sampler2D depthMap;
   uniform mat4 inverseProjection,world,nearShadow,farShadow;
   uniform vec3 solar;
@@ -112,7 +116,11 @@ const integrate=`
       vec3 p=origin+dir*t;
       mat4 shadow=(-ray.z*t<split)?nearShadow:farShadow;
       vec3 q=(shadow*vec4(p,1.)).xyz;
+      #ifdef MANUAL_DEPTH
+      float lit=step(q.z,texture2D(atlas,q.xy).r);
+      #else
       float lit=texture(atlas,q);
+      #endif
       float density=exp(-max(p.y-4.,0.)*.032-t*.011);
       sum+=lit*density*2.*u;
     }
@@ -220,6 +228,7 @@ export function lightPass(renderer,sun,compact,rays=true,motion=false){
   const smooth=make(blur,{source:null,delta:new THREE.Vector2()});
   const finish=make(composite,{...common,source:frame.texture,volume:volume?.texture,halo:bright.texture,
     stepUV:new THREE.Vector2(),tint:new THREE.Color(),gain:0,printLook:false});
+  if(rays && renderer.shadowMap.type===THREE.BasicShadowMap)trace.defines.MANUAL_DEPTH=1;
   if(rays)finish.defines.VOLUMETRIC=1;
   if(motion)finish.defines.MOTION=1;
   const quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),finish);

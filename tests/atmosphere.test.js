@@ -104,9 +104,9 @@ test('lit views include sky, rays and bloom by default, with a depth-free compar
   assert.equal(sky.visible,false);
 });
 
-test('the optional historical sculpture sits above the architectural envelope',()=>{
+test('the 1942 sculpture sits above the architectural envelope',()=>{
   const crown=lanternFinial();
-  assert.equal(crown.visible,false);
+  assert.equal(crown.visible,true);
   const box=new THREE.Box3().setFromObject(crown);
   assert.ok(Math.abs(box.min.y-289)<1e-6);
   assert.ok(box.max.y>300);

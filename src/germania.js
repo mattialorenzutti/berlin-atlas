@@ -1,3 +1,5 @@
+import {avenueBanners} from './avenue-banners.js';
+import {southernTerminal} from './suedbahnhof.js';
 import {sideStreets} from './boulevard-public-realm.js';
 import {boulevardArchitecture} from './boulevard-architecture.js';
 import {archApron} from './boulevard-street.js';
@@ -208,12 +210,6 @@ export function buildPrecincts(project,material,{tamms=false}={}){
     const end=z+d/2;
     box(edge,.28,(start+end)/2,2,.56,end-start,.96);
   }
-  // Station cornices and the framing of the main entrance.
-  for(const side of [-1,1]){
-    box(0,37,AXIS_LENGTH+side*89,806,2,8,1.1);
-    box(0,40,AXIS_LENGTH+side*86,166,5,19);
-    for(const x of [-84,84])box(x,20,AXIS_LENGTH+side*90,7,40,10);
-  }
   archApron({box});
   buildOpenings({box,drum});
   buildBoulevardSquares({add,box,drum,tamms});
@@ -263,7 +259,9 @@ export function buildPrecincts(project,material,{tamms=false}={}){
   details.name='Cast bronze';
   const finishes=architecturalFinishes();
   const boulevard=boulevardArchitecture(mesh,shaded,finishes,tamms);
-  mesh.setArchLight=setting=>{arch.light(setting);boulevard.light(setting)};
+  const station=southernTerminal(mesh,finishes,material);
+  mesh.updateStation=station.update;
+  mesh.setArchLight=setting=>{station.light(setting);arch.light(setting);boulevard.light(setting)};
   const roofFinish=courtRoofFinishes();
   const courtRoofs=new THREE.Mesh(mergeGeometries(roofs),roofFinish(1942,false));
   courtRoofs.name='Palace and courtyard metal roofs';
@@ -276,11 +274,13 @@ export function buildPrecincts(project,material,{tamms=false}={}){
   mesh.add(courtRoofs,galleryLinks,galleryRoof);
   // Four blocks across and eight rows per tile, matching the elevation panels.
   stoneUV(mesh.geometry,4*1.8,8*.82);
-  mesh.setHall=(year,textured)=>{
+  mesh.setHall=(year,textured,active=true)=>{
+    station.finish(year,textured);
     arch.finish(year,textured);
     boulevard.finish(year,textured,material);
     parliament.finish(textured,year);
-    hall.update(year,textured);
+    hall.update(year,textured,active);
+    banners.group.visible=active && year===1942;
     finishes.update(year);
     mesh.material=textured?finishes.stone:material;
     details.material=textured?finishes.metal:metal;
@@ -288,6 +288,11 @@ export function buildPrecincts(project,material,{tamms=false}={}){
     galleryLinks.material=textured?finishGallery(year):material;
     galleryRoof.material=textured?galleryRoofFinish(year,true):material;
     if(textured)galleryRoof.material.sunlit.userData.nightKind='galleryRoof';
+  };
+  const banners=avenueBanners(mesh,material);
+  mesh.bannerWind=(camera,time,compact)=>{
+    const changed=hall.wind(camera,time,compact);
+    return banners.wind(camera,time,compact)||changed;
   };
   mesh.installPortico=hall.installPortico;
   mesh.setWalk=setWalk;

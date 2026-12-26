@@ -1,3 +1,4 @@
+import {stationFront,terminalBlocked,terminalFloor} from './sued-plan.js';
 import {sideStreets,squareBases,beds} from './boulevard-public-realm.js';
 import {archGround,streetBarriers} from './boulevard-street.js';
 import {porticoBlocked} from './arch-sculpture.js';
@@ -71,6 +72,9 @@ export function starts(germania,modern,pavilion=true){
     {...axis('Triumphbogen · north',0,ARCH_DISTANCE-244,pi,.19),view:'arch-north'},
     {...axis('Triumphbogen · vault',0,ARCH_DISTANCE+24,0,.74),view:'arch-vault'},
     {...axis('Triumphbogen · south',0,ARCH_DISTANCE+255,0,.2),view:'arch-south'},
+    {...axis('Südbahnhof · entrance',0,stationFront-86,pi,.22),view:'sued-walk'},
+    {...axis('Südbahnhof · concourse',-9,stationFront+89,pi-.13,.17),view:'sued-bridge'},
+    {...axis('Südbahnhof · platform',33,stationFront+167,pi-.12,.09),view:'sued-platform'},
     axis('Apollo fountain',49,1540,-1.37,.17),
     axis('Allianz',94,1530,pi/2,.35),
     axis('Haus des Fremdenverkehrs',-94,1530,-pi/2,.35),
@@ -115,6 +119,7 @@ export function floorAt(x,z,germania,modern=false,pavilion=true){
     const height=museumFloor(u,v);
     if(height!==null)return height;
   }
+  if(v>=stationFront-10)return terminalFloor(u,v-stationFront)??0;
   const localZ=v-HALL_Z;
   const passage=loggiaFloor(u,localZ);
   if(passage!==null)return passage;
@@ -169,7 +174,7 @@ export function barriers(modern,trees=true){
     add(a+(c-a)*t,b+(d-b)*t,.6);
   }
   rects.push(...transversePosts,galleries[0].pavilion,...returnPiers,...returnPosts,...loggiaObstacles().map(post=>({...post,z:post.z+HALL_Z})));
-  add(0,AXIS_LENGTH,800,180);
+
   for(const s of [-1,1]){
     add(s*65,441,46,74);
     add(s*110,HALL_Z+167,46,17);
@@ -214,6 +219,7 @@ export function walkerCollision({germania,modern,cityBlocked,trees,rows=[],tamms
         rows.some(([a,b])=>(u-a)**2+(v-b)**2<.56**2))return true;
       if(Math.hypot(u,v-RUNDER_PLATZ.z)<basinRadius+.33 || Math.hypot(u-parliament.x,v-rotundaZ)<12.33)return true;
       if(v>2400 && contains(beds,u,v) && !(tamms && v>3700))return true;
+      if(v>=stationFront-5 && terminalBlocked(u,v-stationFront))return true;
       if(porticoBlocked(u,v)||openingBarrier(u,v)||archBlocked(u,v)||canalBarrier(u,v))return true;
       if(tamms){
         const {x,z,span,yard}=tammsPlan;
