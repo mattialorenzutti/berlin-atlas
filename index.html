@@ -15,12 +15,16 @@
     #startup progress::-webkit-progress-bar {background:#424240}
     #startup progress::-webkit-progress-value {background:#edff00}
     #startup progress::-moz-progress-bar {background:#edff00}
+    #startup progress:indeterminate::-webkit-progress-value {width:35%;animation:startup-pulse 1.4s ease-in-out infinite alternate}
+    #startup progress:indeterminate::-moz-progress-bar {width:35%;animation:startup-pulse 1.4s ease-in-out infinite alternate}
+    @keyframes startup-pulse {from {transform:translateX(0)} to {transform:translateX(185%)}}
+    @media (prefers-reduced-motion:reduce) {#startup progress:indeterminate::-webkit-progress-value,#startup progress:indeterminate::-moz-progress-bar {animation:none}}
   </style>
 </head>
 <body>
 <div id="startup">
-  <b aria-hidden="true">0%</b><span id="stage">Opening Berlin Atlas</span>
-  <progress aria-labelledby="stage" max="100" value="0"></progress>
+  <b aria-hidden="true" hidden></b><span id="stage">Opening Berlin Atlas</span>
+  <progress aria-labelledby="stage" max="100"></progress>
 </div>
 <header>
   <h1><svg viewBox="0 0 44 40" aria-hidden="true"><path fill="currentColor" stroke="none" d="M0 8 13 0v32L0 40zm16-8 12 8v32l-12-8zm15 8 13-8v32l-13 8z"/></svg>Berlin Atlas</h1>

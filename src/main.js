@@ -33,6 +33,27 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { HALL, HALL_Z, hallPoint, SOUTH, AXIS_ANGLE,pointOnAxis,crossingAt,RUNDER_PLATZ } from './scenario.js';
 const $=s=>document.querySelector(s), viewport=$('#viewport');
+const startup=$('#startup');
+function startupProgress(percent,stage){
+  const bar=startup.querySelector('progress'), label=startup.querySelector('b');
+  if(percent===null){
+    bar.removeAttribute('value');
+    label.hidden=true;
+  }else{
+    const value=Math.floor(percent);
+    bar.value=value;
+    label.textContent=value+'%';
+    label.hidden=false;
+  }
+  $('#stage').textContent=stage;
+}
+// Let the browser paint each stage before synchronous scene construction.
+const paintStartup=()=>new Promise(resolve=>{
+  if(document.hidden)setTimeout(resolve,0);
+  else requestAnimationFrame(()=>setTimeout(resolve,0));
+});
+startupProgress(null,'Preparing the 3D view');
+await paintStartup();
 setupMapControls();
 const scene=new THREE.Scene();scene.background=new THREE.Color('#121214');scene.fog=new THREE.Fog('#121214',18000,200000);
 const camera=new THREE.PerspectiveCamera(45,1,5,220000);
@@ -108,6 +129,8 @@ function addPart(geometry,x,y,z,angle=AXIS_ANGLE){
 function box(x,y,z,w,h,d){return addPart(new THREE.BoxGeometry(w,h,d),x,y,z)}
 // Standalone June–July study. Normal year links retain the February footprint.
 const tamms=query.get('variant')==='tamms';
+startupProgress(null,'Preparing the city model');
+await paintStartup();
 const precincts=buildPrecincts(project,plannedMat,{tamms});
 const compact=matchMedia('(max-width: 700px), (pointer: coarse)').matches;
 const southPark=southApproach(precincts);
@@ -131,6 +154,8 @@ pavilionToggle.onclick=()=>{
 const updatePatrol=historicPatrol(historic.group,compact);
 civic.group.add(historic.civicPaving);
 precincts.add(civic.group,historic.group);
+startupProgress(null,'Building the scene');
+await paintStartup();
 const north=buildNorth(project,plannedMat);
 const waterways=waterMotion(compact);
 waterways.add(project);
@@ -617,17 +642,10 @@ for(const button of document.querySelectorAll('[data-ground]')){
   };
 }
 
-const startup=$('#startup');
-function startupProgress(percent,stage){
-  const value=Math.floor(percent);
-  if(value===startup.querySelector('progress').value && $('#stage').textContent===stage)return;
-  startup.querySelector('progress').value=value;
-  startup.querySelector('b').textContent=value+'%';
-  $('#stage').textContent=stage;
-}
 let firstFramePending=false;
 async function load(){
   startupProgress(10,'Loading city data');
+  await paintStartup();
   setMode(mode);
   addTrees(details,()=>{dirty=true},warn,southPark.setRows,!!trial).then(update=>{trees=update;refreshView()}).catch(warn);
   addLandscape(land,touch.matches).then(()=>{
