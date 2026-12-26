@@ -9,28 +9,41 @@ const complexions=['#dfac86','#a66a4a','#764537','#c78a63','#f0c39e','#965838'];
 const haircuts=['#302624','#50362a','#ad7445','#292425','#d3b17c','#797472','#452d23'];
 
 // All face details use the head's local axes so they follow its turn.
-function portrait(loft,oval,shade,skin,hair,accent,style){
+function portrait(loft,oval,shade,skin,hair,accent,style,id){
   const feature=(color,x,y,z,w,h,d,n=8)=>oval(color,x,y,z,w,h,d,true,n);
+  const jaw=.94+.13*Math.cos(id*5.2),eye=.032+.002*Math.sin(id*4);
   const brow=shade(hair,.46),lip=new THREE.Color(skin).lerp(new THREE.Color('#853e38'),.52);
   loft(skin,[
-    [0,-.114,.054,.023,.027,0,.63],[0,-.104,.039,.044,.057],
-    [0,-.083,.02,.062,.074],[0,-.055,.008,.073,.089],
+    [0,-.114,.054,.024*jaw,.027,0,.73],[0,-.104,.039,.044*jaw,.057],
+    [0,-.083,.02,.062*jaw,.074],[0,-.055,.008,.073*jaw,.089],
     [0,-.024,.001,.082,.099],[0,-.009,0,.084,.099],
-    [0,.008,0,.082,.095,0,.73],[0,.023,0,.084,.102],
+    [0,.008,0,.082,.096,0,.91],[0,.023,0,.084,.102],
     [0,.061,0,.085,.101],[0,.094,0,.077,.09],[0,.12,0,.052,.064]
   ],20,true);
   for(const side of [-1,1]){
     feature(skin,side*.082,-.012,-.003,.014,.032,.02);
     feature(shade(skin,.61),side*.092,-.009,0,.006,.018,.01);
-    feature(brow,side*.035,.021,.092,.022,.004,.007);
-    feature('#d1bba5',side*.033,.004,.087,.014,.005,.006);
-    feature('#382824',side*.032,.004,.092,.005,.005,.003);
-    feature(brow,side*.034,.009,.089,.015,.002,.005);
+    // Follow the curved cheek from the inner eye to the temple.
+    const x=side*eye;
+    feature(shade(skin,.72),x,.006,.086,.019,.009,.006);
+    feature('#e2d1bc',x,.004,.089,.014,.005,.005);
+    feature(id%3?'#52392c':'#53645a',x,.004,.093,.005,.005,.0025);
+    feature('#241e1c',x,.004,.095,.003,.0035,.0014,5);
+    feature('#fff5db',x-.0015,.006,.096,.0012,.0012,.001,4);
+    feature(brow,x,.009,.09,.015,.0016,.005);
+    loft(brow,[[side*.016,.017,.099,.003,.002],
+      [side*.031,.021,.094,.017,.007],[side*.044,.025,.086,.011,.006],
+      [side*.051,.021,.079,.004,.002]],7,true);
     if(style===4)feature('#262933',side*.04,.003,.098,.039,.024,.013);
   }
-  loft(skin,[[0,-.039,.099,.014,.01,0,.55],[0,-.03,.111,.016,.014],
+  loft(skin,[[0,-.037,.1,.012,.01,0,.66],[0,-.03,.109,.012,.014],
     [0,-.019,.107,.012,.015],[0,.022,.093,.008,.01]],10,true);
-  feature(lip,0,-.065,.094,.022,.006,.006);
+  for(const side of [-1,1]){
+    feature(skin,side*.011,-.031,.105,.008,.006,.009);
+    feature(shade(skin,.36),side*.009,-.035,.111,.004,.002,.003,5);
+    feature(lip,side*.009,-.062,.096,.013,.0038,.005);
+  }
+  feature(lip,0,-.068,.095,.018,.004,.006);
   feature(shade(lip,.47),0,-.064,.1,.021,.0018,.002);
   if(style===4)feature('#262933',0,.007,.105,.024,.005,.005);
   if(style===0)loft(hair,[[0,-.121,.047,.035,.043],[0,-.104,.039,.052,.063],
@@ -43,6 +56,17 @@ function portrait(loft,oval,shade,skin,hair,accent,style){
     const drop=style===1?.226:.122;
     loft(hair,[[0,-drop,-.071,.082,.057],[0,-drop*.78,-.065,.103,.068],
       [0,-.025,-.054,.101,.081],[0,.066,-.036,.094,.082]],14,true);
+  }
+  if(style<3 || style===5){
+    // Overlapping swept locks break up the silhouette of the crown.
+    for(let i=-2;i<=2;i++){
+      const x=i*.031,z=.099-.007*i*i;
+      loft(shade(hair,1.06+.13*Math.sin(i*4)),[
+        [x-.012,.061+.004*i*i+.005*Math.sin(i+id),z-.004,.004,.004],
+        [x,.083,z-.002,.023,.016],
+        [x*.79+.014,.119-.004*i*i,z-.023,.025,.02],
+        [x*.54+.019,.14-.004*i*i,z-.062,.012,.013]],7,true);
+    }
   }
   if(style===2)feature(hair,0,.103,-.102,.067,.063,.069,12);
   if(style===3||style===6){
@@ -162,6 +186,16 @@ function figure(person,id,close,route){
     [0,hip+.486,lean,.162,.094],[0,hip+.51,lean,.087,.078,0,.65]
   ]:[[0,hip+hem,0,.203,.14],[0,hip+.18,lean*.25,waist,.114],
     [0,hip+.415,lean,.197,.133],[0,hip+.49,lean,.185,.104],[0,hip+.527,lean,.076,.083]];
+  const tailored=id%4===0,quilted=id%4===3;
+  if(close && quilted){
+    // Stitch padded horizontal channels into the jacket contour.
+    for(const i of [8,7,6,2]){
+      const [x,y,z,w,d]=jacket[i],next=jacket[i+1];
+      jacket.splice(i,1,[x,y-.012,z,w+.007,d+.009],
+        [x,y,z,w-.002,d-.003,0,.62],
+        [x,y+.015,z+(next[2]-z)*.2,w+.006,d+.008]);
+    }
+  }
   loft(coat,jacket,close?16:6);
   loft(shade(skin,.73),[[0,hip+.48,lean,.068,.065],[0,hip+.645,lean+.026,.055,.06]],N);
   for(const sign of [-1,1]){
@@ -195,6 +229,7 @@ function figure(person,id,close,route){
       oval(skin,hx-sign*.035,wrist+dy*.74,hand+dz+.012,.014,.025,.021);
     }else oval(skin,hx,wrist-.035,hand,.039,.071,.045,false,4);
     if(close&&bent)loft('#20262b',[[hx,wrist-.02,hand+.066,.049,.016],[hx,wrist+.124,hand+.112,.048,.015]],4);
+    limb=0; // Backpack straps stay on the torso as the arms swing.
     if(close&&bag)loft('#393435',[[sign*.145,hip+.15,lean+.075,.022,.018],[sign*.138,hip+.41,lean+.105,.026,.026],[sign*.124,hip+.512,lean,.033,.125]],5);
   }
   limb=0;
@@ -208,26 +243,45 @@ function figure(person,id,close,route){
   }
   if(scarf)oval(accent,0,hip+.522,lean,.122,.055,.129);
   if(close){
-    loft(seam,jacket.map(([x,y,z,w,d,t=0])=>[x,y-d*Math.sin(t),z+d*Math.cos(t),.006,.004]),6);
-    if(id%2){
+    if(!tailored)loft(seam,jacket.map(([x,y,z,w,d,t=0])=>[x,y-d*Math.sin(t),z+d*Math.cos(t),.006,.004]),6);
+    if(tailored){
+      loft(trim,[[0,hip+.483,lean,.105,.092],[0,hip+.518,lean,.093,.081]]);
+      loft(shade(accent,1.12),[[0,hip+.284,lean+.136,.008,.006],
+        [0,hip+.426,lean+.113,.075,.022],[0,hip+.5,lean+.046,.074,.037]],12);
+      for(const side of [-1,1]){
+        loft(shade(coat,1.34),[[0,hip+.239,lean+.127,.008,.007],
+          [side*.071,hip+.397,lean+.122,.043,.016],
+          [side*.127,hip+.445,lean+.083,.02,.014],
+          [side*.089,hip+.451,lean+.103,.027,.015],
+          [side*.111,hip+.467,lean+.079,.035,.014],
+          [side*.073,hip+.52,lean+.044,.019,.016]],8);
+      }
+    }else if(id%2){
       // Folded hood and two cords.
       loft(trim,[[0,hip+.304,lean-.122,.052,.041],[0,hip+.433,lean-.131,.154,.083],
         [0,hip+.514,lean-.044,.151,.143],[0,hip+.55,lean-.04,.125,.112]]);
       for(const side of [-1,1]){
         const x=side*.046;
-        loft('#d6c9aa',[[x,hip+.31+side*.022,lean+.133,.004,.004],
-          [x,hip+.41,lean+.132,.004,.004],[x,hip+.505,lean+.086,.005,.005]],5);
+        oval('#a58c6a',x,hip+.31+side*.022,lean+.149,.006,.014,.006);
+        loft('#d6c9aa',[[x,hip+.31+side*.022,lean+.149,.004,.004],
+          [x,hip+.41,lean+.145,.004,.004],[x,hip+.48,lean+.119,.005,.005],[x,hip+.51,lean+.087,.005,.005]],5);
       }
     }else loft(trim,[[0,hip+.484,lean,.106,.099],[0,hip+.535,lean,.096,.089],[0,hip+.55,lean,.087,.082]]);
     for(const side of [-1,1]){
       loft(trim,[[side*.14,hip+.021,.094,.009,.01],[side*.092,hip+.142,lean*.25+.099,.009,.009]],6);
-      if(id%4===0)for(const i of [2,6,7,8]){
+      if(tailored)for(const i of [2,6,7]){
         const [,y,z,,d]=jacket[i];
         oval('#57473e',side*.044,y,z+d-.001,.011,.011,.007);
       }
     }
-    if(scarf)loft(accent,[[-.058,hip+.245,lean+.122,.041,.02],[-.052,hip+.49,lean+.118,.05,.025]],8);
-    portrait(loft,oval,shade,skin,hair,accent,style);
+    if(scarf){
+      loft(accent,[[-.074,hip+.232,lean+.116,.041,.018],[-.07,hip+.251,lean+.117,.042,.02,0,.57],
+        [-.052,hip+.368,lean+.134,.049,.022],[-.032,hip+.51,lean+.118,.054,.027]],10);
+      loft(accent,[[0,hip+.458,lean,.12,.145,.18, .63],
+        [0,hip+.492,lean,.135,.157,.18],[0,hip+.518,lean,.123,.14,.13,.76],
+        [0,hip+.555,lean,.116,.135,.08]],16);
+    }
+    portrait(loft,oval,shade,skin,hair,accent,style,id);
     return {pos,colors,indices,limbs,height,stride};
   }
   // Chin, cheeks, temples, crown and a separately turned hairline.
@@ -259,7 +313,7 @@ export function visitors(parent,people,compact){
       vertices+=pos.length/3;
       count+=indices.length;
       if(!close)bounds.setFromArray(pos);
-      const range={start,end:count};
+      const range={start,end:count,detailed:close};
       if(route){
         range.offset=parts.at(-1).offset;
         range.rest=parts.at(-1).pos;
@@ -293,7 +347,7 @@ export function visitors(parent,people,compact){
     }
   }
   const all=geometry.index;
-  const near=compact?23:38,far=compact?290:500;
+  const near=compact?18:38,far=compact?290:500;
   // A crowd can gather anywhere. Reserve room for the busiest fixed
   // neighbourhood plus every moving figure, independent of initial poses.
   let extra=0;
@@ -328,7 +382,9 @@ export function visitors(parent,people,compact){
       const {x,z}=time!==undefined && item.route?item.route:item.person;
       const base=item.person.base;
       const d2=(x-camera.x)**2+(z-camera.z)**2+(base+1-camera.y)**2;
-      const level=d2>far*far?0:d2<near*near?2:1;
+      // Hysteresis prevents repeated buffer swaps at the edge of the close view.
+      const threshold=item.level===2?near:near-2;
+      const level=d2>far*far?0:d2<threshold*threshold?2:1;
       if(item.level!==level){item.level=level;changed=true}
       if(!item.route)continue;
       const part=level===2?item.near:item.far;

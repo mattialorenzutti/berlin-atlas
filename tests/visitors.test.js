@@ -89,3 +89,21 @@ test('promenade animation updates the visible LOD only and restores the original
   assert.equal(update(camera),false);
   assert.deepEqual(p.array,rest);
 });
+
+test('phone portrait detail stays stable when moving around the distance threshold',()=>{
+  const group=new THREE.Group();
+  const update=visitors(group,[{pose:'stand',base:.54,x:0,z:281,angle:0}],true);
+  const g=group.children[0].geometry;
+  const at=x=>update(new THREE.Vector3(x,1.54,281));
+  at(2);
+  const close=g.drawRange.count;
+  at(17);
+  assert.equal(g.drawRange.count,close);
+  at(19);
+  const distant=g.drawRange.count;
+  assert.ok(distant<close);
+  at(17);
+  assert.equal(g.drawRange.count,distant);
+  at(15);
+  assert.equal(g.drawRange.count,close);
+});
