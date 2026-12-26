@@ -1,3 +1,5 @@
+import {startupLayer} from './startup-map.js';
+import {boxInstances} from './city-overview.js';
 import {mapPosition,touchMap} from './touch-map.js';
 import {stationFront} from './sued-plan.js';
 import {boulevardStreet} from './boulevard-street.js';
@@ -23,14 +25,14 @@ import {palaceFront} from './square.js';
 import {buildNorth} from './north.js';
 import {northPoint,northBlocks,river} from './north-plan.js';
 import {addGermaniaFacades} from './germania-facades.js';
-import {buildPrecincts,addAvenue} from './germania.js';
+import {precinctStages,addAvenue} from './germania.js';
 import {boulevardBlocks,bz,eastAxes} from './boulevard-plan.js';
 import {precinctCount,circle} from './precincts.js';
 import './style.css';
 import {keyboardPan} from './keyboard.js';
 import {landmarks,places} from './landmarks.js';
 import {addTrees} from './trees.js';
-import {addLandscape,loadCity} from './geography.js';
+import {centralView,addLandscape,loadCity} from './geography.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { HALL, HALL_Z, hallPoint, AXIS_ANGLE,pointOnAxis,crossingAt,RUNDER_PLATZ } from './scenario.js';
@@ -63,6 +65,17 @@ const query=new URLSearchParams(location.search);
 const touch=matchMedia('(pointer: coarse)');
 const engine=preferredEngine(query);
 const mapMode=touch.matches && engine!=='babylon';
+// Only the default map opens over the government quarter. Direct study
+// links may start anywhere along the axis and need their district immediately.
+const progressive=mapMode && !['view','history','atmosphere','pool','paving','portico','steps','variant'].some(key=>query.has(key));
+// Fetch in parallel with renderer initialization. Older browsers can use
+// the ordinary city loader when the streaming gzip decoder is unavailable.
+const mapBytes=progressive && import.meta.env.PROD && typeof DecompressionStream==='function'
+  ? fetch(import.meta.env.BASE_URL+'data/startup.pack').then(response=>{
+      if(!response.ok)throw Error('Initial map unavailable');
+      return new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+    }).catch(error=>{console.warn(error);return null})
+  : null;
 const trial=engine==='babylon'
   ? await import('./babylon.js') : null;
 const requestedGPU=engine==='webgpu';
@@ -145,13 +158,117 @@ const plannedMat=new THREE.MeshBasicMaterial({vertexColors:true});
 const tamms=query.get('variant')==='tamms';
 startupProgress(null,'Preparing the city model');
 await paintStartup();
-const precincts=buildPrecincts(project,plannedMat,{tamms});
 const compact=matchMedia('(max-width: 700px), (pointer: coarse)').matches;
+const mobileDetail=compact && !trial;
+let pendingDistrict,streamTimer,westLens=false,mode='germania';
+async function prepareDistrict(){
+  const stages=precinctStages(project,plannedMat,{tamms,compact:mobileDetail,progressive,redraw:refreshView});
+  for(let stage=stages.next();;stage=stages.next()){
+    if(stage.done)return stage.value;
+    if(stage.value.precincts){
+      pendingDistrict=stages;
+      return stage.value.precincts;
+    }
+    if(mobileDetail){
+      startupProgress(null,stage.value);
+      await paintStartup();
+    }
+  }
+}
+// Render the same scene, controls and camera during the initial geometry pass.
+// Heavy lighting and secondary layers wait while a map gesture is in progress.
+async function openMap(overview){
+  let frame,lastMove=-Infinity;
+  const contacts=new Set();
+  const canvas=renderer.domElement;
+  const down=event=>{if(event.target===canvas)contacts.add(event.pointerId)};
+  const up=event=>contacts.delete(event.pointerId);
+  const clear=()=>contacts.clear();
+  const events=[[window,'pointerdown',down],[window,'pointerup',up],
+    [window,'pointercancel',up],[window,'lostpointercapture',up],[window,'blur',clear],[window,'resize',clear]];
+  function draw(){
+    frame=undefined;
+    const distance=controls.getDistance();
+    camera.near=Math.max(2,distance/300,(camera.position.y-400)*.12);
+    camera.far=19000+distance*1.65;
+    camera.updateProjectionMatrix();
+    overview?.update(camera,controls,false,true,null,'germania',false,0);
+    const central=centralView(camera);
+    for(const part of land.children){
+      if(part.userData.centreCount!==undefined)
+        part.geometry.setDrawRange(0,central?part.userData.centreCount:Infinity);
+    }
+    north.update(camera);
+    renderer.render(scene,camera);
+    if(lastMove!==-Infinity && !performance.getEntriesByName('atlas-map-moved').length)
+      performance.mark('atlas-map-moved');
+  }
+  function change(){
+    lastMove=performance.now();
+    frame??=requestAnimationFrame(draw);
+  }
+  async function yieldFrame(){
+    do{await paintStartup()}while(!document.hidden && (contacts.size || performance.now()-lastMove<160));
+  }
+  draw();
+  for(const [target,type,fn] of events)target.addEventListener(type,fn,true);
+  controls.addEventListener('change',change);
+  document.body.classList.add('loading-details');
+  await paintStartup();
+  performance.mark('atlas-map-interactive');
+  await yieldFrame();
+  return {yieldFrame,stop(){
+    for(const [target,type,fn] of events)target.removeEventListener(type,fn,true);
+    controls.removeEventListener('change',change);
+    cancelAnimationFrame(frame);
+  }};
+}
+const land=new THREE.Group(),details=new THREE.Group();
+scene.add(land,details);
+function cityData(){
+  return loadCity({progress:startupProgress,compact:mobileDetail,
+    scene,base,affected,material:conflictMat,makeBoxes,warn,
+    redraw:streamRedraw,compareMaterial:()=>mode==='compare'?compareMat:conflictMat
+  });
+}
+// Keep the city-wide downloads off the first frame's network path. The
+// regular loader remains the fallback in development or with an old cache.
+const firstLayer=mapBytes?.then(bytes=>bytes?startupLayer(bytes,makeBoxes):null)
+  .catch(error=>{console.warn(error);return null});
+const earlyCity=progressive && !firstLayer?cityData().catch(error=>error):null;
+const terrain=progressive && !firstLayer?addLandscape(land,true).catch(warn):null;
+const precincts=await prepareDistrict();
+const north=buildNorth(project,plannedMat);
+const proposedCount=precinctCount+3+northBlocks.length+1;
+let initialMap;
+const initialLayer=await firstLayer;
+if(progressive){
+  const overview=await earlyCity;
+  await terrain;
+  resize();
+  reset();
+  if(initialLayer || (overview && !(overview instanceof Error))){
+    if(initialLayer)scene.add(initialLayer.layer);
+    $('#count').textContent=((initialLayer?.count??(overview.count-overview.removed))+proposedCount).toLocaleString('en-US');
+    affected.visible=north.trace.visible=false;
+    plannedMat.color.set('#ede4cf');
+    overview?.setPotsdamer('germania',false);
+    initialMap=await openMap(overview);
+  }
+}
+// Start the full map in parallel with the remaining landmark construction.
+const fullCity=earlyCity??(progressive?cityData().catch(error=>error):null);
+const fullTerrain=terrain??(progressive?addLandscape(land,true).catch(warn):null);
+if(initialLayer)base.visible=land.visible=false;
 const southPark=southApproach(precincts);
+if(initialMap)await initialMap.yieldFrame();
 const updateStreet=boulevardStreet(precincts);
 const civic=civicSquare(compact);
+if(initialMap)await initialMap.yieldFrame();
 const historic=historicSquare();
+if(initialMap)await initialMap.yieldFrame();
 const study=forecourtStudy(historic.group,civic.group);
+if(initialMap)await initialMap.yieldFrame();
 civic.water=study.water;
 civic.reflectors.push(...study.reflectors);
 const pavilionToggle=$('#pavilionToggle');
@@ -168,12 +285,13 @@ pavilionToggle.onclick=()=>{
 const updatePatrol=historicPatrol(historic.group,compact);
 civic.group.add(historic.civicPaving);
 precincts.add(civic.group,historic.group);
+if(initialMap)civic.group.visible=false;
 startupProgress(null,'Building the scene');
 await paintStartup();
-const north=buildNorth(project,plannedMat);
+
 const waterways=waterMotion(compact);
 waterways.add(project);
-const proposedCount=precinctCount+3+northBlocks.length+1;
+
 function traceRiver(enabled){
   north.trace.visible=enabled;
   $('#river').setAttribute('aria-pressed',String(enabled));
@@ -191,8 +309,7 @@ if(!trial){
 }
 const roadMaterial=new THREE.MeshBasicMaterial();
 const approach=addAvenue(project,roadMaterial);
-const land=new THREE.Group(),details=new THREE.Group();
-scene.add(land,details);
+
 // Carry the paving tone under the existing city streets, then taper it
 // back to the atlas ground beyond the adjoining blocks. Keep aerial clear.
 const cityFloor=new THREE.PlaneGeometry(1550,1850,68,80).rotateX(-Math.PI/2);
@@ -211,6 +328,7 @@ cityApron.position.set(middle.x,-.18,middle.z);
 cityApron.renderOrder=-5.9;
 cityApron.userData.noSunCast=true;
 land.add(cityApron);
+if(initialMap)await initialMap.yieldFrame();
 const renderLight=gpu ? gpu.lighting(scene,renderer,civic.water,compact,precincts,civic.reflectors) :
   trial ? renderer.draw.bind(null,scene) : lighting(scene,renderer,[project,base,affected,details,land,ground],compact,precincts,civic);
 let lightSetting='day',occlusion=true;
@@ -245,7 +363,7 @@ const modes = {
   compare: ['Compare', 'Yellow shows the proposed structures. Coral marks existing buildings that intersect the estimated plan.'],
   germania: ['Germania', 'The proposed buildings replace the existing volumes that overlap the plan.']
 };
-let mode = 'germania', count = 0, removed = 0;
+let count = 0, removed = 0;
 const asphalt=surface('asphalt');
 asphalt.repeat.set(.14,.14);
 const roadFinish=new THREE.MeshBasicMaterial({map:asphalt,color:'#85837e'});
@@ -332,7 +450,7 @@ function setMode(next) {
 }
 $('#info').onclick = () => $('dialog').showModal();
 document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
-let westLens=false;
+
 function adjustLens(){
   camera.zoom=controls.enabled && westLens?Math.min(2.08,.84*camera.aspect):1;
 }
@@ -361,7 +479,7 @@ function overview(){
   view([1350,0,1960],[1350,distance,1961],false,true);
 }
 function top(){const t=controls.target.clone();const d=controls.getDistance();view([t.x,0,t.z],[t.x,Math.max(800,d),t.z+.01],false,true)}
-$('#focus').onclick=focus;$('#overview').onclick=overview;$('#reset').onclick=reset;$('#top').onclick=top;reset();
+$('#focus').onclick=focus;$('#overview').onclick=overview;$('#reset').onclick=reset;$('#top').onclick=top;if(!progressive)reset();
 function resize(){
   dirty=true;
   const w=viewport.clientWidth,h=viewport.clientHeight;
@@ -377,19 +495,9 @@ function resize(){
 }
 new ResizeObserver(resize).observe(viewport);
 resize();
-const instance=new THREE.Object3D();
 function makeBoxes(arr,parent){
-  if(!arr.length) return null;
-  const mesh=new THREE.InstancedMesh(cityGeo,defaultMat,arr.length/5);
-  for(let i=0;i<arr.length;i+=5){
-    const h=arr[i+4];
-    instance.position.set(arr[i],h/2,arr[i+1]);
-    instance.scale.set(arr[i+2],h,arr[i+3]);
-    instance.updateMatrix();
-    mesh.setMatrixAt(i/5,instance.matrix);
-  }
-  mesh.computeBoundingSphere();
-  parent.add(mesh);
+  const mesh=boxInstances(cityGeo,defaultMat,arr);
+  if(mesh)parent.add(mesh);
   return mesh;
 }
 
@@ -632,7 +740,10 @@ $('#places').onchange=event=>{
   if(!place)return;
   const {x,z,y,eye}=place;
   const scale=Math.max(1,(place.aspect ?? (event.target.value==='reichstag' ? 1.15 : event.target.value==='gate' ? .82 : .6))/camera.aspect);
-  view([x,y,z],[x+eye[0]*scale,y+(eye[1]-y)*scale,z+eye[2]*scale],event.target.value==='civicReichWest');
+  // A map orbit would put the camera above the station roof. Preserve the
+  // interior study viewpoint for these explicit links only.
+  const interior=['suedRail','suedHall','suedMap'].includes(event.target.value);
+  view([x,y,z],[x+eye[0]*scale,y+(eye[1]-y)*scale,z+eye[2]*scale],event.target.value==='civicReichWest',interior);
   event.target.value='';
   viewport.focus({preventScroll:true});
 };
@@ -654,21 +765,26 @@ for(const button of document.querySelectorAll('[data-ground]')){
 }
 
 let firstFramePending=false,motionPrimed=false;
+
+// Coalesce partial layers. A drag still marks the scene dirty immediately.
+function streamRedraw(){
+  if(!mobileDetail){dirty=true;return}
+  streamTimer??=setTimeout(()=>{streamTimer=undefined;dirty=true},95);
+}
 async function load(){
   startupProgress(10,'Loading city data');
   await paintStartup();
   setMode(mode);
-  addTrees(details,()=>{dirty=true},warn,southPark.setRows,!!trial).then(update=>{trees=update;refreshView()}).catch(warn);
-  addLandscape(land,touch.matches).then(()=>{
+  addTrees(details,streamRedraw,warn,southPark.setRows,!!trial,mapMode).then(update=>{trees=update;refreshView()}).catch(warn);
+  (fullTerrain??addLandscape(land,touch.matches)).then(()=>{
     waterways.add(land);
     refreshView();
   }).catch(warn);
   try{
-    city=await loadCity({progress:startupProgress,
-      scene,base,affected,material:conflictMat,makeBoxes,warn,
-      redraw:()=>{dirty=true},
-      compareMaterial:()=>mode==='compare'?compareMat:conflictMat
-    });
+    const loaded=await (fullCity??cityData());
+    if(initialLayer)await fullTerrain;
+    if(loaded instanceof Error)throw loaded;
+    city=loaded;
     count=city.count;
     removed=city.removed;
     setMode(mode);
@@ -768,10 +884,20 @@ async function load(){
       if(preview==='dome')$('[data-light=late]').click();
     }
     startupProgress(98,'Rendering Berlin');
+    if(initialMap)await initialMap.yieldFrame();
+    initialMap?.stop();
+    initialMap=null;
+    if(initialLayer){
+      initialLayer.dispose();
+      base.visible=land.visible=true;
+    }
     firstFramePending=true;
     dirty=true;
-    window.__atlasStats={count,removed,tiles:city.tiles};
+    window.__atlasStats={count,removed,tiles:city.tiles,
+      performance:()=>({city:city.detailStats?.(),...precincts.districtStats()})};
   } catch(error){
+    if(!initialLayer)initialMap?.stop();
+    document.body.classList.remove('loading-details');
     startup.remove();
     $('#status').classList.remove('ready');
     $('#status').textContent='City data unavailable. Reload to retry.';
@@ -880,7 +1006,29 @@ reduceMotion.addEventListener('change',refreshView);
 const still=matchMedia('(prefers-reduced-motion: reduce), (max-width: 700px)');
 let nearGrove=false,lastWind=0,lastActivity=0,sceneSeconds=0,lastSceneTime;
 const moveWithKeys=keyboardPan(controls);
+function completeDistrict(){
+  const step=()=>{
+    try{
+      if(!moving){
+        const {done}=pendingDistrict.next();
+        refreshView();
+        if(done){
+          pendingDistrict=null;
+          performance.mark('atlas-district-ready');
+          return;
+        }
+      }
+      schedule();
+    }catch(error){warn(error)}
+  };
+  function schedule(){
+    if(window.requestIdleCallback)window.requestIdleCallback(step,{timeout:600});
+    else setTimeout(step,60);
+  }
+  schedule();
+}
 renderer.setAnimationLoop(time=>{
+  if(progressive && (!city || initialMap))return;
   const walking=walk.frame(time);
   const progress=paving.frame(time);
   if(walk.replay(progress))markMoving();
@@ -946,11 +1094,6 @@ renderer.setAnimationLoop(time=>{
     camera.far=THREE.MathUtils.lerp(1450+distance*2,camera.far,fade);
     scene.fog.far=Math.min(scene.fog.far,camera.far-50);
   }
-  const centreOnly=Math.hypot(camera.position.x,camera.position.z)+camera.far<4000;
-  for(const part of land.children){
-    if(part.userData.centreCount!==undefined)
-      part.geometry.setDrawRange(0,centreOnly?part.userData.centreCount:Infinity);
-  }
   // Above the skyline, gain depth precision for the centimetres between
   // paving and turf in the high portrait overview.
   const altitude=camera.position.y;
@@ -962,12 +1105,11 @@ renderer.setAnimationLoop(time=>{
   if(refresh)updatePlaces(camera,mode==='germania' && year===1942,
     mode==='germania' && finishes.getAttribute('aria-pressed')==='true');
   if(refresh && city){
-    city.update(camera,controls,photo,moving,trees,mode,treeSwitch.getAttribute('aria-pressed')==='true');
+    city.update(camera,controls,photo,moving,trees,mode,treeSwitch.getAttribute('aria-pressed')==='true',moving?quality:1);
     refresh=false;
   }
   $('.north').style.transform='rotate('+controls.getAzimuthalAngle()*180/Math.PI+'deg)';
   if(project.visible){
-    precincts.updateStation(camera);
     updateFacades(camera);
     north.trees.visible=treeSwitch.getAttribute('aria-pressed')==='true';
     civic.trees.visible=north.trees.visible;
@@ -982,6 +1124,16 @@ renderer.setAnimationLoop(time=>{
       scene.fog.far=horizon-50;
       camera.updateProjectionMatrix();
     }
+  }
+  const centreOnly=touch.matches && centralView(camera);
+  for(const part of land.children){
+    if(part.userData.centreCount!==undefined)
+      part.geometry.setDrawRange(0,centreOnly?part.userData.centreCount:Infinity);
+  }
+  if(project.visible){
+    precincts.updateStation(camera,moving);
+    precincts.updateBoulevard(camera,compact);
+    precincts.updateOrnaments?.(camera,moving?quality:1);
   }
   if(project.visible && historic.group.visible)updatePatrol(camera,walkers?sceneSeconds:undefined);
   study.light(lightSetting);
@@ -1006,7 +1158,7 @@ renderer.setAnimationLoop(time=>{
       motionPrimed=true;
       return;
     }
-    if(firstFramePending && adaptive && !motionPrimed && (!compact || !moving)){
+    if(!progressive && firstFramePending && adaptive && !motionPrimed && (!compact || !moving)){
       draw(true,compact ? resolution.scale() : .9);
     }
     budget.render(()=>draw(moving,scale),time,adaptive && moving);
@@ -1021,13 +1173,23 @@ renderer.setAnimationLoop(time=>{
   if(firstFramePending){
     firstFramePending=false;
     startupProgress(100,'Berlin Atlas ready');
+    if(progressive)startup.remove();
+    document.body.classList.remove('loading-details');
+    performance.mark('atlas-ready');
     window.__atlasReady=true;
-    setTimeout(()=>startup.remove(),180);
+    if(pendingDistrict)requestAnimationFrame(()=>{
+      completeDistrict();
+      preparePaving();
+      preparePortico();
+    });
+    if(!progressive)setTimeout(()=>startup.remove(),180);
   }
 });
 load();
-preparePaving();
-if(!trial)preparePortico();
+if(!progressive){
+  preparePaving();
+  if(!trial)preparePortico();
+}
 const preview=(trial?['paving']:['portico','steps','paving']).find(key=>query.has(key));
 if(['reichstag','reichstag-1942'].includes(query.get('view'))){
   if(query.get('view')==='reichstag')$('[data-year="2026"]').click();

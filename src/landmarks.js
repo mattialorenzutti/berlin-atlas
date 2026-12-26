@@ -16,12 +16,18 @@ const reichstagRecords=[
   [-1183,40.4,101,139.8],[-1232.8,38.8,8.3,32.1],
   [-1155.4,10.4,6.6,17.2],[-1157.2,72.3,6.5,17.1]
 ];
+const reichstagRadiusX=55,reichstagRadiusZ=40,landmarkRadius=1;
+export function mayContainCustomBuilding(x,z,w,d){
+  return Math.abs(x-places.reichstag.x)<w/2+reichstagRadiusX && Math.abs(z-places.reichstag.z)<d/2+reichstagRadiusZ ||
+    Math.abs(x-places.tower.x)<w/2+landmarkRadius && Math.abs(z-places.tower.z)<d/2+landmarkRadius ||
+    Math.abs(x-places.gate.x)<w/2+landmarkRadius && Math.abs(z-places.gate.z)<d/2+landmarkRadius;
+}
 export function customBuilding(x,z,w,d){
-  if(Math.abs(x-places.reichstag.x)<55 && Math.abs(z-places.reichstag.z)<40 &&
+  if(Math.abs(x-places.reichstag.x)<reichstagRadiusX && Math.abs(z-places.reichstag.z)<reichstagRadiusZ &&
     reichstagRecords.some(([a,b,c,e])=>Math.abs(x-a)<.3 && Math.abs(z-b)<.3 && Math.abs(w-c)<.3 && Math.abs(d-e)<.3))return true;
-  if(Math.abs(x-places.tower.x)<1 && Math.abs(z-places.tower.z)<1)
+  if(Math.abs(x-places.tower.x)<landmarkRadius && Math.abs(z-places.tower.z)<landmarkRadius)
     return Math.abs(w-36)<1 && Math.abs(d-36)<1;
-  return Math.abs(x-places.gate.x)<1 && Math.abs(z-places.gate.z)<1 &&
+  return Math.abs(x-places.gate.x)<landmarkRadius && Math.abs(z-places.gate.z)<landmarkRadius &&
     Math.abs(w-14.3)<1 && Math.abs(d-33.2)<1;
 }
 

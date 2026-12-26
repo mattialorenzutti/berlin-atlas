@@ -46,8 +46,11 @@ export const district={left:-464,right:464,front:36,back:-1610};
 export const oldBend=[[-1050,-44],[-1120,-101],[-1154,-166],[-1164,-245],
   [-1199,-329],[-1316,-425],[-1438,-462],[-1557,-439],[-1634,-390],
   [-1693,-309],[-1759,-220],[-1826,-171],[-1929,-121]];
+export function mayNorthConflict(x,z,w,d){
+  return !(z-d/2>50 || z+d/2< -2300+northShift.z || x+w/2< -2700 || x-w/2> -800);
+}
 export function northConflict(x,z,w,d){
-  if(z-d/2>50 || z+d/2< -2300+northShift.z || x+w/2< -2700 || x-w/2> -800)return false;
+  if(!mayNorthConflict(x,z,w,d))return false;
   const dx=x-basin.x,dz=z-basin.z,u=c*dx-s*dz,v=s*dx+c*dz;
   const a=(c*w+s*d)/2,b=(s*w+c*d)/2;
   if(u+a>=district.left && u-a<=district.right && v+b>=district.back && v-b<=district.front)return true;

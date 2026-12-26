@@ -334,7 +334,48 @@ function figure(person,id,close,route){
 
 // A shared draw and a compact index list. Only swap indices when someone
 // crosses a detail threshold. Shadow baking always uses the simpler silhouette.
-export function visitors(parent,people,compact,flow=plazaFlow(people)){
+export function visitors(parent,people,compact,flow=plazaFlow(people),defer=false){
+  const mesh=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshBasicMaterial({vertexColors:true}));
+  mesh.name='Großer Platz · visitors';
+  mesh.userData.visitors=true;
+  parent.add(mesh);
+  const far=compact?290:500;
+  if(!defer){
+    const update=packVisitors(mesh,people,compact,flow,far);
+    update({x:0,y:1,z:281});
+    return update;
+  }
+
+  // Keep the same object in the reflection layers. WebGPU reads the position
+  // version even when the square is hidden and the crowd has no vertices.
+  mesh.visible=false;
+  mesh.geometry.setAttribute('position',new THREE.BufferAttribute(new Float32Array(0),3));
+  mesh.userData.closestWalker=Infinity;
+  const bounds=new THREE.Box3();
+  for(const {x,z,base} of people)bounds.expandByPoint(new THREE.Vector3(x,base+1,z));
+  // Include the walking routes beyond the initial market positions.
+  bounds.expandByScalar(50);
+  let update;
+  function prepare(){
+    mesh.geometry.boundingSphere=mesh.geometry.boundingBox=null;
+    delete mesh.userData.lampCaster;
+    update=packVisitors(mesh,people,compact,flow,far);
+  }
+  // Night lighting can bake the shadow map before the first close view.
+  Object.defineProperty(mesh.userData,'lampCaster',{configurable:true,get(){
+    prepare();
+    return mesh.userData.lampCaster;
+  }});
+  return (camera,time,night,frustum)=>{
+    if(!update){
+      if(bounds.distanceToPoint(camera)>far)return false;
+      prepare();
+    }
+    return update(camera,time,night,frustum);
+  };
+}
+
+function packVisitors(mesh,people,compact,flow,far){
   // Pack each figure as we go to avoid growing multi-million-element JS arrays.
 
   const parts=[],ranges=[],casters=[];
@@ -361,7 +402,7 @@ export function visitors(parent,people,compact,flow=plazaFlow(people)){
     casters.push({start:far.start,end:far.end,bounds,walker:!!route});
     ranges.push({person,route,far,near:append(true),level:-1});
   }
-  const geometry=new THREE.BufferGeometry();
+  const geometry=mesh.geometry;
   const positions=new Float32Array(vertices*3),colors=new Uint8Array(vertices*3),triangles=new Uint32Array(count);
   for(const part of parts){
     positions.set(part.pos,part.offset);
@@ -383,7 +424,7 @@ export function visitors(parent,people,compact,flow=plazaFlow(people)){
     }
   }
   const all=geometry.index;
-  const near=compact?18:38,far=compact?290:500;
+  const near=compact?18:38;
   // A crowd can gather anywhere. Reserve room for the busiest fixed
   // neighbourhood plus every moving figure, independent of initial poses.
   let extra=0;
@@ -398,12 +439,8 @@ export function visitors(parent,people,compact,flow=plazaFlow(people)){
   const capacity=extra+ranges.reduce((sum,r)=>sum+r.far.end-r.far.start,0);
   const active=new THREE.BufferAttribute(new Uint32Array(capacity),1).setUsage(THREE.DynamicDrawUsage);
   geometry.setIndex(active);
-  const mesh=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({vertexColors:true}));
-  mesh.name='Großer Platz · visitors';
-  mesh.userData.visitors=true;
   mesh.userData.lampCaster=casters;
   mesh.userData.lampIndex=all;
-  parent.add(mesh);
   const attribute=geometry.attributes.position;
   function upload(part){
     attribute.addUpdateRange(part.offset,part.rest.length);
@@ -468,6 +505,5 @@ export function visitors(parent,people,compact,flow=plazaFlow(people)){
     mesh.visible=count>0;
     return animated;
   }
-  update({x:0,y:1,z:281});
   return update;
 }

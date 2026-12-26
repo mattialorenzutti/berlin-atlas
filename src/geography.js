@@ -1,18 +1,20 @@
+import {mobileOverview,overviewRecords} from './city-overview.js';
 import {sonyRecords} from './sony-records.js';
 import {facadeWalls,facadeMesh} from './facades.js';
 import {shopFront,shopArcades} from './potsdamer-shops.js';
 import * as THREE from 'three';
 import {aerialLayer,location,nearest,pool} from './stream.js';
-import {customBuilding} from './landmarks.js';
-import {conflicts,potsdamerRecord} from './scenario.js';
+import {cityDetailPool,mobileDetailTiles} from './city-detail.js';
+import {customBuilding,mayContainCustomBuilding} from './landmarks.js';
+import {conflicts,mayConflict,potsdamerRecord} from './scenario.js';
 import {markWater,waterBounds} from './water-geometry.js';
 
 // Match the three records in potsdamer-towers.glb by the same decimetre
 // bounds as the LoD2 tiles. Only split them out for drawing, never for walking.
 const photographic=new Set(['-1280.5,1031.95','-1287.05,1110','-1257.1,1146.6']);
 
-async function binary(name) {
-  const response = await fetch(import.meta.env.BASE_URL + 'data/' + name + '.bin');
+async function binary(name,signal) {
+  const response = await fetch(import.meta.env.BASE_URL + 'data/' + name + '.bin',{signal});
   if (!response.ok) throw new Error(name);
   return response.arrayBuffer();
 }
@@ -26,15 +28,32 @@ const flowAngles=Array.from({length:256},(_,i)=>{
   return [Math.cos(angle),Math.sin(angle)];
 });
 
-export function landscapeVertices(xy,y,partition,angles){
+// Test the four rays through the viewport against the ground, taking the
+// far clip into account for walks close to the horizon. The whole segment
+// must fit inside the central square before we drop any remote triangles.
+export const centralExtent=6500;
+const direction=new THREE.Vector3();
+export function centralView(camera,extent=centralExtent){
+  const {x,y,z}=camera.position;
+  if(Math.max(Math.abs(x),Math.abs(z))>=extent)return false;
+  const v=Math.tan(camera.fov*Math.PI/360)/camera.zoom;
+  for(const sx of [-1,1])for(const sy of [-1,1]){
+    direction.set(sx*v*camera.aspect,sy*v,-1).applyQuaternion(camera.quaternion);
+    const depth=direction.y<0 && y>0?Math.min(camera.far,(y+1)/-direction.y):camera.far;
+    if(Math.max(Math.abs(x+depth*direction.x),Math.abs(z+depth*direction.z))>=extent)return false;
+  }
+  return true;
+}
+
+export function landscapeVertices(xy,y,partition,angles,extent=4000){
   const vertices=new Float32Array(xy.length/2*3);
   const flow=angles && new Float32Array(xy.length);
   let front=0,back=vertices.length;
   for(let j=0;j<xy.length;j+=6){
-    const remote=partition && (Math.min(xy[j],xy[j+2],xy[j+4])>4000 ||
-      Math.max(xy[j],xy[j+2],xy[j+4])< -4000 ||
-      Math.min(xy[j+1],xy[j+3],xy[j+5])>4000 ||
-      Math.max(xy[j+1],xy[j+3],xy[j+5])< -4000);
+    const remote=partition && (Math.min(xy[j],xy[j+2],xy[j+4])>extent ||
+      Math.max(xy[j],xy[j+2],xy[j+4])< -extent ||
+      Math.min(xy[j+1],xy[j+3],xy[j+5])>extent ||
+      Math.max(xy[j+1],xy[j+3],xy[j+5])< -extent);
     let k=remote?(back-=9):front;
     if(!remote)front+=9;
     for(let i=j;i<j+6;i+=2){
@@ -46,15 +65,15 @@ export function landscapeVertices(xy,y,partition,angles){
   }
   return {vertices,centreCount:front/3,flow};
 }
+export const landscapePalette={green:0x305342,roads:0x525258,water:0x207eaa,bridges:0x85858a};
 export async function addLandscape(scene,partition=false) {
-  const palette = {green:0x305342, roads:0x525258, water:0x207eaa, bridges:0x85858a};
-  await Promise.all(Object.entries(palette).map(async ([name,color],i)=>{
+  await Promise.all(Object.entries(landscapePalette).map(async ([name,color],i)=>{
     const [data,flowData]=await Promise.all([
       binary(name),name==='water'?binary('water-flow').catch(()=>null):null
     ]);
     const xy=new Int16Array(data);
     const angles=flowData?.byteLength===xy.length/2?new Uint8Array(flowData):null;
-    const {vertices,centreCount,flow}=landscapeVertices(xy,-.15+.04*i,partition,angles);
+    const {vertices,centreCount,flow}=landscapeVertices(xy,-.15+.04*i,partition,angles,centralExtent);
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position',new THREE.BufferAttribute(vertices,3));
     const material = new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide,depthWrite:false});
@@ -162,7 +181,38 @@ function shadedMesh(points,material) {
   return new THREE.Mesh(geometry,material);
 }
 
-export async function loadCity({progress=()=>{},scene,base,affected,material,makeBoxes,redraw,warn,compareMaterial}){
+function detailBytes(meshes,facades,potsdamer){
+  let bytes=0;
+  for(const root of [...meshes,facades,potsdamer]){
+    root?.traverse(mesh=>{
+      if(!mesh.isMesh)return;
+      const {attributes,index}=mesh.geometry;
+      for(const {array} of Object.values(attributes))bytes+=array.byteLength;
+      bytes+=(index?.array.byteLength??0)+(mesh.instanceMatrix?.array.byteLength??0)+
+        (mesh.instanceColor?.array.byteLength??0);
+      const map=mesh.material.map;
+      if(map?.image)bytes+=Math.ceil(map.image.width*map.image.height*(map.generateMipmaps?16/3:4));
+    });
+  }
+  return bytes;
+}
+
+export function needsOverviewClassification(packed,start,end,east,north){
+  let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
+  for(let i=start;i<end;i+=5){
+    left=Math.min(left,packed[i]);
+    top=Math.min(top,packed[i+1]);
+    right=Math.max(right,packed[i+2]);
+    bottom=Math.max(bottom,packed[i+3]);
+  }
+  if(start===end)return false;
+  const x=east+(left+right)/20,z=north+(top+bottom)/20;
+  // Round outwards to preserve buildings right on a classification boundary.
+  const w=(right-left)/10+.001,d=(bottom-top)/10+.001;
+  return mayConflict(x,z,w,d) || mayContainCustomBuilding(x,z,w,d);
+}
+
+export async function loadCity({progress=()=>{},scene,base,affected,material,makeBoxes,redraw,warn,compareMaterial,compact=false}){
   const [index,response]=await Promise.all([
     fetch(import.meta.env.BASE_URL+'data/city.json').then(r=>r.json()),
     fetch(import.meta.env.BASE_URL+'data/overview.bin')
@@ -184,47 +234,70 @@ export async function loadCity({progress=()=>{},scene,base,affected,material,mak
   if(packed.length!==index.count*5) throw Error('Invalid overview');
   const tiles=[];
   // A single roof pass for the top-down overview. Reuse the same building bounds.
-  const roof=new THREE.PlaneGeometry().rotateX(-Math.PI/2);
-  const plan=new THREE.InstancedMesh(roof,new THREE.MeshBasicMaterial({color:0x98989a}),index.count);
-  plan.count=0;
+  const overview=compact?mobileOverview(base,makeBoxes):null;
+  const plan=compact?null:new THREE.InstancedMesh(new THREE.PlaneGeometry().rotateX(-Math.PI/2),
+    new THREE.MeshBasicMaterial({color:0x98989a}),index.count);
   const matrixBox=new THREE.Matrix4();
-  base.add(plan);
+  if(plan){
+    plan.count=0;
+    plan.visible=false;
+    base.add(plan);
+  }
   const retained=new THREE.Group();
   base.add(retained);
   let offset=0,removed=0,restored=0,hybrid=false;
   const footprints=new Set();
+  const noExtraRoofs=new Float32Array();
   let lastYield=performance.now();
   for(const [x,y,n] of index.tiles){
     const tile=location(x,y,1);
-    const normal=[],hits=[],potsdamer=[];
-    for(let i=0;i<n;i++,offset+=5){
-      const left=packed[offset],top=packed[offset+1],right=packed[offset+2],bottom=packed[offset+3];
-      const cx=(x-391)*1000+(left+right)/20,cz=(5820-y)*1000+(top+bottom)/20;
-      const w=(right-left)/10,d=(bottom-top)/10;
-      const custom=customBuilding(cx,cz,w,d);
-      const isHit=!custom && conflicts(cx,cz,w,d);
-      if(isHit) removed++;
-      else {
-        plan.setMatrixAt(plan.count++,matrixBox.makeScale(w,1,d).setPosition(cx,packed[offset+4]/10,cz));
-        if(custom)continue;
+    const east=(x-391)*1000,north=(5820-y)*1000,end=offset+5*n;
+    if(compact && !needsOverviewClassification(packed,offset,end,east,north)){
+      // Ordinary tiles stay packed until they are needed for drawing or walking.
+      tile.packedBoxes=packed.subarray(offset,end);
+      tile.extraRoofs=noExtraRoofs;
+      tile.low=[];
+      offset=end;
+    }else{
+      const normal=[],hits=[],potsdamer=[],extra=[];
+      for(let i=0;i<n;i++,offset+=5){
+        const left=packed[offset],top=packed[offset+1],right=packed[offset+2],bottom=packed[offset+3];
+        const cx=east+(left+right)/20,cz=north+(top+bottom)/20;
+        const w=(right-left)/10,d=(bottom-top)/10;
+        const custom=customBuilding(cx,cz,w,d);
+        const isHit=!custom && conflicts(cx,cz,w,d);
+        if(isHit) removed++;
+        else {
+          if(plan)plan.setMatrixAt(plan.count++,matrixBox.makeScale(w,1,d).setPosition(cx,packed[offset+4]/10,cz));
+          if(custom){
+            if(compact)extra.push(cx,cz,w,d,packed[offset+4]/10);
+            continue;
+          }
+        }
+        (isHit?(potsdamerRecord(cx,cz)?potsdamer:hits):normal).push(cx,cz,w,d,packed[offset+4]/10);
       }
-      (isHit?(potsdamerRecord(cx,cz)?potsdamer:hits):normal).push(cx,cz,w,d,packed[offset+4]/10);
+      restored+=potsdamer.length/5;
+      if(compact){
+        tile.boxes=Float32Array.from(normal);
+        tile.extraRoofs=Float32Array.from(extra);
+      }
+      tile.low=[!compact && makeBoxes(normal,base),makeBoxes(hits,affected),makeBoxes(potsdamer,retained)].filter(Boolean);
     }
-    restored+=potsdamer.length/5;
-    tile.low=[makeBoxes(normal,base),makeBoxes(hits,affected),makeBoxes(potsdamer,retained)].filter(Boolean);
     tiles.push(tile);
-    if(performance.now()-lastYield>40){
+    if(performance.now()-lastYield>(compact?14:40)){
       progress(75+22*offset/packed.length,'Building the city');
-      await new Promise(resolve=>setTimeout(resolve,0));
+      if(compact && globalThis.scheduler?.yield)await globalThis.scheduler.yield();
+      else await new Promise(resolve=>setTimeout(resolve,0));
       lastYield=performance.now();
     }
   }
   // The Forum straddles the tile seam. Load a single model for both halves.
   const sony={asset:'sony-center'};
   const sonyTiles=tiles.filter(t=>t.x===389 && (t.y===5818 || t.y===5819));
-  const updateDetail=pool(async tile=>{
+  async function loadDetail(tile,signal){
     const {x,y}=tile;
-    const data=await binary('detail/'+x+'_'+y);
+    const data=await binary('detail/'+x+'_'+y,signal);
+    signal?.throwIfAborted();
     const {buckets,walls,potsdamerWalls,towerRanges,sonyWalls,sonyRoof}=decode(data,(x-391)*1000,(5820-y)*1000);
     const meshes=[];
     if(buckets[2].length || sonyWalls.length){
@@ -269,7 +342,7 @@ export async function loadCity({progress=()=>{},scene,base,affected,material,mak
     }
     tile.high=meshes;
     showTile(tile);
-    return ()=>{
+    function release(){
       for(const mesh of meshes){
         mesh.removeFromParent();
         mesh.geometry.dispose();
@@ -304,8 +377,11 @@ export async function loadCity({progress=()=>{},scene,base,affected,material,mak
       tile.plainSony=null;
       tile.high=null;
       showTile(tile);
-    };
-  },redraw,warn);
+    }
+    return {release,bytes:compact?detailBytes(meshes,tile.facades,tile.potsdamer):0};
+  }
+  const mobileDetail=compact?cityDetailPool(loadDetail,redraw,warn):null;
+  const updateDetail=mobileDetail?.update ?? pool(async tile=>(await loadDetail(tile)).release,redraw,warn);
   const updatePhotos=pool(async tile=>{
     const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');
     const {scene:group}=await new GLTFLoader().loadAsync(import.meta.env.BASE_URL+'data/'+(tile.asset??'potsdamer-towers')+'.glb');
@@ -341,7 +417,7 @@ export async function loadCity({progress=()=>{},scene,base,affected,material,mak
   },redraw,warn);
   const updateAerial=aerialLayer(scene,index.aerial,redraw,warn);
   const frustum=new THREE.Frustum(),matrix=new THREE.Matrix4();
-  let flat=false;
+  let flat=false,previousActive=new Set();
   function showSony(){
     // Switch both halves atomically, independent of fetch completion order.
     const ready=!!sony.photos && hybrid && sonyTiles.every(t=>t.plainSony && t.useDetail);
@@ -362,28 +438,35 @@ export async function loadCity({progress=()=>{},scene,base,affected,material,mak
       tile.plainTowers.visible=!!detailed && !tiled;
       tile.plainWindows.visible=!tiled;
     }
+    if(tile.overview)tile.overview.visible=!detailed;
     for(const mesh of tile.low)mesh.visible=!detailed && (!flat || mesh.parent!==base);
   }
-  function update(camera,controls,photo,moving,trees,mode,enabled){
+  function update(camera,controls,photo,moving,trees,mode,enabled,quality){
     camera.updateMatrixWorld();
-    frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),
+      camera.coordinateSystem,camera.reversedDepth);
     const distance=controls.getDistance();
+    const wasFlat=flat;
     flat=distance>13000 && controls.getPolarAngle()<.45;
-    plan.visible=flat;
-    const selected=distance<13000?nearest(tiles,frustum,controls.target,30):[];
-    const active=new Set(moving?selected.slice(0,8):selected);
+    if(plan)plan.visible=flat;
+    overview?.update(tiles,frustum,flat);
+    const selected=compact?mobileDetailTiles(tiles,frustum,camera.position,controls.target,distance,moving,quality):
+      distance<13000?nearest(tiles,frustum,controls.target,30):[];
+    const active=new Set(moving && !compact?selected.slice(0,8):selected);
     const nearSony=hybrid && Math.hypot(camera.position.x+1400,camera.position.z-995,camera.position.y)<1050
       && sonyTiles.some(t=>active.has(t));
     if(nearSony)for(const t of sonyTiles){
       active.add(t);
       if(!selected.includes(t))selected.push(t);
     }
-    for(const tile of tiles){
+    const changed=compact && flat===wasFlat?new Set([...previousActive,...active]):tiles;
+    for(const tile of changed){
       tile.useDetail=active.has(tile);
       if(tile.x===392 && tile.y===5820 || tile.x===389 && (tile.y===5818||tile.y===5819))tile.close=tile.box.distanceToPoint(camera.position)<1100;
       showTile(tile);
     }
-    if(!moving) updateDetail(selected);
+    previousActive=active;
+    if(compact || !moving) updateDetail(selected);
     const photos=hybrid?selected.filter(t=>t.close && t.x===389 && t.y===5818):[];
     if(nearSony)photos.push(sony);
     updatePhotos(photos);
@@ -407,6 +490,13 @@ export async function loadCity({progress=()=>{},scene,base,affected,material,mak
       cx=x;cz=z;scenario=germania;nearby.length=0;
       for(const tile of tiles){
         if(Math.abs(tile.center.x-x)>650 || Math.abs(tile.center.z-z)>650)continue;
+        if(compact){
+          const a=overviewRecords(tile);
+          for(let i=0;i<a.length;i+=5){
+            const u=a[i],v=a[i+1],w=a[i+2]/2+.32,d=a[i+3]/2+.32;
+            if(Math.abs(u-x)<w+22 && Math.abs(v-z)<d+22)nearby.push({u,v,w,d});
+          }
+        }
         for(const mesh of tile.low){
           if(germania && (mesh.parent===affected || mesh.parent===retained && (!retained.visible||tile.footprint)))continue;
           const m=mesh.instanceMatrix.array;
@@ -419,5 +509,5 @@ export async function loadCity({progress=()=>{},scene,base,affected,material,mak
     }
     return nearby.some(r=>Math.abs(x-r.u)<r.w && Math.abs(z-r.v)<r.d);
   }
-  return {count:index.count,removed,restored,tiles:tiles.length,update,blocked,setPotsdamer};
+  return {count:index.count,removed,restored,tiles:tiles.length,update,blocked,setPotsdamer,detailStats:()=>({...mobileDetail?.stats(),...overview?.stats()})};
 }

@@ -5,6 +5,8 @@ import {conflicts} from './scenario.js';
 import {AXIS_ANGLE,AXIS_ORIGIN} from './alignment.js';
 import {pool} from './stream.js';
 
+export const treePack=(x,z)=>`${Math.floor(x/8)}_${Math.floor(z/8)}`;
+
 export function treeIndex(buffer){
   const index=new Map();
   const data=new DataView(buffer);
@@ -52,13 +54,38 @@ export function parkRows(index,data){
   return {positions,records};
 }
 
-export async function addTrees(scene,redraw,warn,onPark,detailed=false){
-  const response=await fetch(import.meta.env.BASE_URL+'data/trees.bin');
-  if(!response.ok) throw Error('Tree layer unavailable');
-  const buffer=await response.arrayBuffer(), data=new DataView(buffer);
-  const index=treeIndex(buffer);
-  const {positions,records}=parkRows(index,data);
-  onPark(positions);
+async function treeResponse(url){
+  const response=await fetch(url);
+  if(!response.ok)throw Error('Tree layer unavailable');
+  return response;
+}
+
+async function treeData(url){
+  const buffer=await (await treeResponse(url)).arrayBuffer();
+  const data=new DataView(buffer),index=treeIndex(buffer);
+  return {data,index,...parkRows(index,data)};
+}
+
+export async function addTrees(scene,redraw,warn,onPark,detailed=false,mobile=false){
+  const root=(import.meta.env?.BASE_URL ?? '/')+'data/';
+  let all;
+  const legacy=()=>all ??=treeData(root+'trees.bin');
+  const manifest=await treeResponse(root+'trees/index.json').then(response=>response.json()).catch(async()=>{
+    const {index,positions}=await legacy();
+    return {tiles:[...index.values()].map(({x,z})=>[x,z]),rows:positions};
+  });
+  const index=new Map(manifest.tiles.map(([x,z])=>[x*1000+z,{x,z}]));
+  onPark(manifest.rows);
+  const packs=new Map();
+  function loadPack(key){
+    if(all)return all;
+    const cached=packs.get(key);
+    packs.delete(key);
+    const request=cached ?? treeData(root+'trees/'+key+'.bin').catch(legacy);
+    packs.set(key,request);
+    if(packs.size>12)packs.delete(packs.keys().next().value);
+    return request;
+  }
   const trunk=colorFaces(new THREE.CylinderGeometry(.035,.05,.5,5,1,true).translate(0,.25,0),'#897961');
   const crown=colorFaces(new THREE.IcosahedronGeometry(1).scale(.5,.36,.5).translate(0,.64,0),'#70a466');
   const full=mergeGeometries([trunk,crown]);
@@ -66,30 +93,44 @@ export async function addTrees(scene,redraw,warn,onPark,detailed=false){
   const material=new THREE.MeshBasicMaterial({vertexColors:true});
   const streets=detailed?streetGrove(scene):null;
   const open=new Map(),matrix=new THREE.Matrix4(),tint=new THREE.Color();
+  const sphere=new THREE.Sphere(new THREE.Vector3(),190);
+  const range=mobile?420:900,limit=64;
+  let wanted=new Set();
   let mode='berlin',hybrid=false;
   const count=(tile,kept,rows)=>mode==='berlin'?tile.n:kept+(hybrid?0:rows);
   let eye;
   const update=pool(async tile=>{
-    const mesh=new THREE.InstancedMesh(simple,material,tile.n);
-    let kept=0,removed=tile.n;
+    const pack=await loadPack(treePack(tile.x,tile.z));
+    let source=pack.index.get(tile.x*1000+tile.z), {data,records}=pack;
+    if(!source){
+      const fallback=await legacy();
+      source=fallback.index.get(tile.x*1000+tile.z);
+      ({data,records}=fallback);
+    }
+    if(!source)throw Error('Tree tile unavailable');
+    // Limit mobile mesh construction to the pool's three concurrent jobs per frame.
+    if(mobile)await new Promise(resolve=>requestAnimationFrame(resolve));
+    if(!wanted.has(tile))return ()=>{};
+    const mesh=new THREE.InstancedMesh(simple,material,source.n);
+    let kept=0,removed=source.n;
     const rows=[];
     function place(j,slot,[x,z,h,d]){
       mesh.setMatrixAt(slot,matrix.makeScale(d,h,d).setPosition(x,0,z));
       mesh.setColorAt(slot,tint.setScalar(.72+((j*17)%31)/70));
     }
-    for(let j=0;j<tile.n;j++){
-      const i=tile.start+j*6;
+    for(let j=0;j<source.n;j++){
+      const i=source.start+j*6;
       if(records.has(i)){rows.push(j);continue}
-      const tree=treeAt(data,tile,i),[x,z,,d]=tree;
+      const tree=treeAt(data,source,i),[x,z,,d]=tree;
       place(j,conflicts(x,z,d,d)?--removed:kept++,tree);
     }
     // Instance order allows switching year without reloading or doubling trunks.
-    rows.forEach((j,k)=>place(j,kept+k,treeAt(data,tile,tile.start+j*6)));
+    rows.forEach((j,k)=>place(j,kept+k,treeAt(data,source,source.start+j*6)));
     mesh.computeBoundingSphere();
-    mesh.count=count(tile,kept,rows.length);
+    mesh.count=count(source,kept,rows.length);
     mesh.geometry=tile.near?full:simple;
     scene.add(mesh);
-    open.set(tile,{mesh,kept,rows:rows.length});
+    open.set(tile,{mesh,source,kept,rows:rows.length});
     if(streets)streets(open,eye);
     return ()=>{scene.remove(mesh);mesh.dispose();open.delete(tile)};
   },redraw,warn);
@@ -103,17 +144,19 @@ export async function addTrees(scene,redraw,warn,onPark,detailed=false){
       for(let x=a-6;x<=a+6;x++)for(let z=b-6;z<=b+6;z++){
         const tile=index.get(x*1000+z);
         if(!tile)continue;
-        const center=new THREE.Vector3(x*250+125,10,z*250+125);
-        if(!frustum.intersectsSphere(new THREE.Sphere(center,190)))continue;
-        tile.range=center.distanceToSquared(target);
-        tile.near=center.distanceToSquared(camera.position)<900**2;
+        sphere.center.set(x*250+125,10,z*250+125);
+        if(!frustum.intersectsSphere(sphere))continue;
+        tile.range=sphere.center.distanceToSquared(target);
+        tile.near=sphere.center.distanceToSquared(camera.position)<range**2;
         candidates.push(tile);
       }
     }
-    update(candidates.sort((a,b)=>a.range-b.range).slice(0,64));
-    for(const [tile,{mesh,kept,rows}] of open){
+    const selected=candidates.sort((a,b)=>a.range-b.range).slice(0,limit);
+    wanted=new Set(selected);
+    update(selected);
+    for(const [tile,{mesh,source,kept,rows}] of open){
       mesh.geometry=tile.near?full:simple;
-      mesh.count=count(tile,kept,rows);
+      mesh.count=count(source,kept,rows);
     }
     if(streets)streets(open,eye);
   };

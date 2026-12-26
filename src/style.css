@@ -208,3 +208,7 @@ body.walking {grid-template-rows:1fr;overscroll-behavior:none;user-select:none;-
   .touch-map .mapZoom {bottom:12px}
   .touch-map .north {display:none}
 }
+
+/* While detail layers load, keep the map and its zoom controls available. */
+.loading-details #startup,.loading-details .dock,.loading-details header {visibility:hidden}
+.loading-details .mapZoom {visibility:visible}

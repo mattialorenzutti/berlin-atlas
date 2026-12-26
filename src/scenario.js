@@ -6,7 +6,7 @@ import {boulevardAprons,boulevardPads} from './boulevard-paving.js';
 import {runderConflict} from './runder-plan.js';
 import {surfaces} from './tiergarten-plan.js';
 import {hallOutlines,forecourt,eastLinks,eastPassage} from './square.js';
-import {northConflict} from './north-plan.js';
+import {mayNorthConflict,northConflict} from './north-plan.js';
 import {wings,courts,circle,sidewalks} from './precincts.js';
 import {HALL_Z,AXIS_ORIGIN,AXIS_ANGLE,AXIS_LENGTH,ARCH_DISTANCE,RUNDER_PLATZ,crossingAt} from './alignment.js';
 export * from './alignment.js';
@@ -55,12 +55,25 @@ export function potsdamerRecord(x,z){
   return u<345 && ((v>980 && v<1290 && u>43) || (v>=1290 && v<1465 && u>105));
 }
 
+function withinAxisDistrict(along,across,a,b){
+  return !(along+a < HALL_Z-210 || along-a>stationFront+634 || Math.abs(across)>1250+b);
+}
+
+// Projection is linear, so the projection of a containing box also contains
+// every projected building footprint within it.
+export function mayConflict(x,z,w,d){
+  if(mayNorthConflict(x,z,w,d))return true;
+  const dx=x-AXIS_ORIGIN.x,dz=z-AXIS_ORIGIN.z;
+  return withinAxisDistrict(dx*sin+dz*cos,dx*cos-dz*sin,
+    (Math.abs(sin)*w+cos*d)/2,(cos*w+Math.abs(sin)*d)/2);
+}
+
 export function conflicts(x,z,w,d){
   if(northConflict(x,z,w,d))return true;
   const dx=x-AXIS_ORIGIN.x,dz=z-AXIS_ORIGIN.z;
   const along=dx*sin+dz*cos,across=dx*cos-dz*sin;
   const a=(Math.abs(sin)*w+cos*d)/2,b=(cos*w+Math.abs(sin)*d)/2;
-  if(along+a < HALL_Z-210 || along-a>stationFront+634 || Math.abs(across)>1250+b)return false;
+  if(!withinAxisDistrict(along,across,a,b))return false;
   if(along+a>=0 && along-a<=stationFront && Math.abs(across)<=60+b)return true;
   if(runderConflict(across,along,b,a)||boulevardConflict(across,along,b,a))return true;
   if(along+a>=477 && along-a<=490 && across+b>=-360 && across-b<=308)return true;

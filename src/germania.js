@@ -1,3 +1,5 @@
+import {ornamentLevels} from './ornament-lod.js';
+import {archEnvelope,stationEnvelope,districtModel} from './district-lod.js';
 import {avenueBanners} from './avenue-banners.js';
 import {southernTerminal} from './suedbahnhof.js';
 import {sideStreets} from './boulevard-public-realm.js';
@@ -131,7 +133,16 @@ export function buildHallCore({box,drum,add,plinth=add}){
   drum(0,286.5,0,19,3);
 }
 
-export function buildPrecincts(project,material,{tamms=false}={}){
+// Keep the synchronous path for exports, tests and standalone studies.
+export function buildPrecincts(...args){
+  const stages=precinctStages(...args);
+  let result=stages.next();
+  while(!result.done)result=stages.next();
+  return result.value;
+}
+
+export function* precinctStages(project,material,{tamms=false,compact=false,progressive=false,redraw=()=>{}}={}){
+
   const parts=[],panels=[],metals=[];
   function shaded(geometry,x,y,z,brightness=1){
     const geo=geometry.index?geometry.toNonIndexed():geometry;
@@ -147,74 +158,92 @@ export function buildPrecincts(project,material,{tamms=false}={}){
   const add=(...args)=>parts.push(shaded(...args));
   const box=(x,y,z,w,h,d,t)=>add(new THREE.BoxGeometry(w,h,d),x,y,z,t);
   const drum=(x,y,z,r,h,t,n=64)=>add(new THREE.CylinderGeometry(r,r,h,n),x,y,z,t);
-  armyCommand({add,box});
-  for(const {x,z,w,d,h,round,custom} of wings){
-    if(custom)continue;
-    if(round){
-      add(new THREE.CylinderGeometry(1,1,h,32).scale(w/2,1,d/2),x,h/2,z);
-      for(let i=0;i<48;i++){
-        const a=i*Math.PI/24;
-        drum(x+w*.5*Math.sin(a),h/2,z+d*.5*Math.cos(a),1.6,h-6,1.25,6);
+  function buildWings(entries){
+    for(const {x,z,w,d,h,round,custom} of entries){
+      if(custom)continue;
+      if(round){
+        add(new THREE.CylinderGeometry(1,1,h,32).scale(w/2,1,d/2),x,h/2,z);
+        for(let i=0;i<48;i++){
+          const a=i*Math.PI/24;
+          drum(x+w*.5*Math.sin(a),h/2,z+d*.5*Math.cos(a),1.6,h-6,1.25,6);
+        }
+        add(new THREE.CylinderGeometry(1,1,3,48).scale(w/2+3,1,d/2+3),x,h,z,1.12);
+        add(new THREE.SphereGeometry(1,32,10,0,Math.PI*2,0,Math.PI/2).scale(w/2,19,d/2),x,h,z);
+      }else{
+        box(x,h/2,z,w,h,d);
+        box(x,h+.8,z,w+1.4,1.6,d+1.4,1.08);
+        box(x,h+2.6,z,w-3,2,d-3,.76);
+        box(x,h-1.3,z,w+.2,.66,d+.2,.77);
+        box(x,1.1,z,w+.2,2.2,d+.2,.82);
       }
-      add(new THREE.CylinderGeometry(1,1,3,48).scale(w/2+3,1,d/2+3),x,h,z,1.12);
-      add(new THREE.SphereGeometry(1,32,10,0,Math.PI*2,0,Math.PI/2).scale(w/2,19,d/2),x,h,z);
-    }else{
-      box(x,h/2,z,w,h,d);
-      box(x,h+.8,z,w+1.4,1.6,d+1.4,1.08);
-      box(x,h+2.6,z,w-3,2,d-3,.76);
-      box(x,h-1.3,z,w+.2,.66,d+.2,.77);
-      box(x,1.1,z,w+.2,2.2,d+.2,.82);
     }
   }
-  // Extrude the actual outlines, keeping the yards open through the roof.
-  const path=ring=>ring.map(([x,z])=>new THREE.Vector2(x,-z));
+  function buildCourts(entries){
+    // Compare uses a single massing slab. Germania supplies its own paving.
+    for(const court of entries){
+      if(court===square)continue;
+      const {x,z,w,d}=court;
+      box(x,.25,z,w,.5,d,.59);
+    }
+  }
   const context=[],oldContext=[],oldRange=[],newCorner=[];
-  for(const block of [...parcels,...boulevardBlocks]){
-    if(tamms && block.name==='E11')continue;
-    if(block.name==='West crescent'){buildTourism(block,add);continue;}
-    if(block.arcade){buildAllianz(block,add);continue;}
-    const {outer,holes,h}=block;
-    const shape=new THREE.Shape(path(outer));
-    for(const ring of holes)shape.holes.push(new THREE.Path(path(ring)));
-    const solid=new THREE.ExtrudeGeometry(shape,{depth:h,bevelEnabled:false});
-    solid.rotateX(-Math.PI/2);
-    if(runderContext.includes(block)){
-      (block.year?oldContext:context).push(shaded(solid,0,0,0));
-      continue;
+  const inGovernmentQuarter=({z})=>z<1000;
+  function* buildBoulevard(courtEntries){
+    yield 'Building the boulevard';
+    // Extrude the actual outlines, keeping the yards open through the roof.
+    const path=ring=>ring.map(([x,z])=>new THREE.Vector2(x,-z));
+    for(const block of [...parcels,...boulevardBlocks]){
+      if(tamms && block.name==='E11')continue;
+      if(block.name==='West crescent'){buildTourism(block,add);continue;}
+      if(block.arcade){buildAllianz(block,add);continue;}
+      const {outer,holes,h}=block;
+      const shape=new THREE.Shape(path(outer));
+      for(const ring of holes)shape.holes.push(new THREE.Path(path(ring)));
+      const solid=new THREE.ExtrudeGeometry(shape,{depth:h,bevelEnabled:false});
+      solid.rotateX(-Math.PI/2);
+      if(runderContext.includes(block)){
+        (block.year?oldContext:context).push(shaded(solid,0,0,0));
+        continue;
+      }
+      const target=block.year===1942?oldRange:block.year===2026?newCorner:parts;
+      target.push(shaded(solid,0,0,0));
+      for(const ring of [outer,...holes])for(let i=0;i<ring.length;i++){
+        const [x,z]=ring[i],[u,v]=ring[(i+1)%ring.length];
+        const cornice=new THREE.BoxGeometry(Math.hypot(u-x,v-z)+.5,1.6,1.5);
+        target.push(shaded(cornice.rotateY(Math.atan2(z-v,u-x)),(x+u)/2,h+.6,(z+v)/2,1.1));
+      }
     }
-    const target=block.year===1942?oldRange:block.year===2026?newCorner:parts;
-    target.push(shaded(solid,0,0,0));
-    for(const ring of [outer,...holes])for(let i=0;i<ring.length;i++){
-      const [x,z]=ring[i],[u,v]=ring[(i+1)%ring.length];
-      const cornice=new THREE.BoxGeometry(Math.hypot(u-x,v-z)+.5,1.6,1.5);
-      target.push(shaded(cornice.rotateY(Math.atan2(z-v,u-x)),(x+u)/2,h+.6,(z+v)/2,1.1));
+    buildCourts(courtEntries);
+    for(const {x,z,w,d} of sidewalks){
+      box(x,.23,z,w,.46,d,.55);
+      // Flush openings in the kerb where the transverse walks meet the avenue.
+      let start=z-d/2;
+      const edge=Math.sign(x)*61;
+      const gaps=[...boulevardPads,...sideStreets].filter(p=>Math.abs(p.x-x)<p.w/2+16.01).sort((a,b)=>a.z-b.z);
+      for(const p of gaps){
+        const end=p.z-p.d/2;
+        if(end>start)box(edge,.28,(start+end)/2,2,.56,end-start,.96);
+        start=Math.max(start,p.z+p.d/2);
+      }
+      const end=z+d/2;
+      box(edge,.28,(start+end)/2,2,.56,end-start,.96);
     }
+    archApron({box});
+    buildOpenings({box,drum});
+    buildBoulevardSquares({add,box,drum,tamms});
+    buildBoulevardPaving({add,box});
+    buildBoulevardCanal({add,box});
   }
-  // Compare uses a single massing slab. Germania supplies its own paving.
-  for(const court of courts){
-    if(court===square)continue;
-    const {x,z,w,d}=court;
-    box(x,.25,z,w,.5,d,.59);
+
+  if(progressive){
+    buildWings(wings.filter(inGovernmentQuarter));
+    buildCourts(courts.filter(inGovernmentQuarter));
+  }else{
+    armyCommand({add,box});
+    buildWings(wings);
+    yield* buildBoulevard(courts);
   }
-  for(const {x,z,w,d} of sidewalks){
-    box(x,.23,z,w,.46,d,.55);
-    // Flush openings in the kerb where the transverse walks meet the avenue.
-    let start=z-d/2;
-    const edge=Math.sign(x)*61;
-    const gaps=[...boulevardPads,...sideStreets].filter(p=>Math.abs(p.x-x)<p.w/2+16.01).sort((a,b)=>a.z-b.z);
-    for(const p of gaps){
-      const end=p.z-p.d/2;
-      if(end>start)box(edge,.28,(start+end)/2,2,.56,end-start,.96);
-      start=Math.max(start,p.z+p.d/2);
-    }
-    const end=z+d/2;
-    box(edge,.28,(start+end)/2,2,.56,end-start,.96);
-  }
-  archApron({box});
-  buildOpenings({box,drum});
-  buildBoulevardSquares({add,box,drum,tamms});
-  buildBoulevardPaving({add,box});
-  buildBoulevardCanal({add,box});
+  yield 'Building the government quarter';
   const bases=[],roofs=[],galleries=[],galleryRoofs=[];
   const addRoof=(...args)=>roofs.push(shaded(...args));
   const addGallery=(...args)=>galleries.push(shaded(...args));
@@ -234,18 +263,24 @@ export function buildPrecincts(project,material,{tamms=false}={}){
   const root=new THREE.Group();
   const setWalk=promenade(root,material,{box,drum,add});
   const mesh=new THREE.Mesh(mergeGeometries(parts),material);
-  const arch=archFinish(mesh,shaded,material);
+  parts.length=0;
+  yield 'Preparing the central square';
+  const arch=compact?districtModel(mesh,material,archEnvelope(),root=>archFinish(root,shaded,material),redraw)
+    :archFinish(mesh,shaded,material);
 
-  const hall=hallExterior(material,mergeGeometries(bases));
+  const hall=hallExterior(material,mergeGeometries(bases),progressive);
   hall.group.position.z=HALL_Z;
-  mesh.context=new THREE.Mesh(mergeGeometries(context),new THREE.MeshBasicMaterial({vertexColors:true,color:0xb3aba0}));
-  const historic=new THREE.Mesh(mergeGeometries(oldRange),material);
-  const corner=new THREE.Mesh(mergeGeometries(newCorner),material);
-  const historicContext=new THREE.Mesh(mergeGeometries(oldContext),mesh.context.material);
+  const districtGeometry=pieces=>pieces.length?mergeGeometries(pieces):new THREE.BufferGeometry();
+  mesh.context=new THREE.Mesh(districtGeometry(context),new THREE.MeshBasicMaterial({vertexColors:true,color:0xb3aba0}));
+  const historic=new THREE.Mesh(districtGeometry(oldRange),material);
+  const corner=new THREE.Mesh(districtGeometry(newCorner),material);
+  const historicContext=new THREE.Mesh(districtGeometry(oldContext),mesh.context.material);
   mesh.context.add(historicContext);
+  yield 'Building the parliamentary quarter';
   const parliament=newReichstag(material);
   mesh.cutawayParliament=parliament.cutaway;
-  mesh.add(parliament.group,apolloFountain(),root,hall.group,mesh.context,historic,corner);
+  mesh.add(parliament.group,apolloFountain(),root,hall.group);
+  if(!progressive)mesh.add(mesh.context,historic,corner);
   mesh.setPotsdamer=modern=>{
     historic.visible=historicContext.visible=!modern;
     corner.visible=modern;
@@ -258,10 +293,28 @@ export function buildPrecincts(project,material,{tamms=false}={}){
   const details=new THREE.Mesh(mergeGeometries(metals),metal);
   details.name='Cast bronze';
   const finishes=architecturalFinishes();
-  const boulevard=boulevardArchitecture(mesh,shaded,finishes,tamms);
-  const station=southernTerminal(mesh,finishes,material);
-  mesh.updateStation=station.update;
-  mesh.setArchLight=setting=>{station.light(setting);arch.light(setting);boulevard.light(setting)};
+  let boulevard,boulevardBase;
+  let boulevardYear=1942,boulevardTextured=false,boulevardLight='day';
+  if(!progressive){
+    yield 'Preparing street details';
+    boulevard=boulevardArchitecture(mesh,shaded,finishes,tamms);
+  }
+  yield 'Preparing the southern district';
+  const station=compact?districtModel(mesh,material,stationEnvelope(),root=>southernTerminal(root,finishes,material),redraw)
+    :southernTerminal(mesh,finishes,material);
+  mesh.updateStation=(camera,moving)=>{
+    arch.update?.(camera,moving);
+    station.update(camera,moving);
+  };
+  mesh.updateBoulevard=(...args)=>boulevard?.update(...args);
+  if(compact && !progressive)mesh.updateOrnaments=ornamentLevels(hall.group);
+  mesh.districtStats=()=>({arch:arch.state?.()??'detail',station:station.state?.()??'detail'});
+  mesh.setArchLight=setting=>{
+    station.light(setting);
+    arch.light(setting);
+    boulevardLight=setting;
+    boulevard?.light(setting);
+  };
   const roofFinish=courtRoofFinishes();
   const courtRoofs=new THREE.Mesh(mergeGeometries(roofs),roofFinish(1942,false));
   courtRoofs.name='Palace and courtyard metal roofs';
@@ -277,7 +330,10 @@ export function buildPrecincts(project,material,{tamms=false}={}){
   mesh.setHall=(year,textured,active=true)=>{
     station.finish(year,textured);
     arch.finish(year,textured);
-    boulevard.finish(year,textured,material);
+    boulevardYear=year;
+    boulevardTextured=textured;
+    boulevard?.finish(year,textured,material);
+    if(boulevardBase)boulevardBase.material=textured?finishes.stone:material;
     parliament.finish(textured,year);
     hall.update(year,textured,active);
     banners.group.visible=active && year===1942;
@@ -300,6 +356,33 @@ export function buildPrecincts(project,material,{tamms=false}={}){
   mesh.rotation.y=AXIS_ANGLE;
   mesh.add(details,new THREE.Mesh(mergeGeometries(panels),metal));
   project.add(mesh);
+  if(progressive){
+    // The application can render the square while the southern axis is built.
+    yield {precincts:mesh};
+    for(const install of hall.pendingOrnaments.splice(0)){
+      install();
+      yield 'Preparing hall ornaments';
+    }
+    if(compact)mesh.updateOrnaments=ornamentLevels(hall.group);
+    armyCommand({add,box});
+    buildWings(wings.filter(wing=>!inGovernmentQuarter(wing)));
+    yield* buildBoulevard(courts.filter(court=>!inGovernmentQuarter(court)));
+    boulevardBase=new THREE.Mesh(mergeGeometries(parts),boulevardTextured?finishes.stone:material);
+    boulevardBase.name='Boulevard · massing';
+    stoneUV(boulevardBase.geometry,4*1.8,8*.82);
+    parts.length=0;
+    mesh.add(boulevardBase);
+    for(const [district,pieces] of [[mesh.context,context],[historic,oldRange],[corner,newCorner],[historicContext,oldContext]]){
+      district.geometry.dispose();
+      district.geometry=districtGeometry(pieces);
+      pieces.length=0;
+    }
+    mesh.add(mesh.context,historic,corner);
+    yield 'Preparing street details';
+    boulevard=boulevardArchitecture(mesh,shaded,finishes,tamms);
+    boulevard.finish(boulevardYear,boulevardTextured,material);
+    boulevard.light(boulevardLight);
+  }
   return mesh;
 }
 

@@ -50,10 +50,11 @@ function localSurface(x,z,angle,add,metal,glass){
   return {place,box,drum,metal,glass};
 }
 
-function frontage(block,face,design,sinks){
+function frontage(block,face,design,sinks,relief){
   const {x,z,angle,length,h,role,entry}=face;
   if(length<9)return;
-  const {box,drum,place,metal}=localSurface(x,z,angle,sinks.add,sinks.metal,sinks.glass);
+  const {box,place,metal}=localSurface(x,z,angle,sinks.add,sinks.metal,sinks.glass);
+  const {box:course,drum:shaft}=localSurface(x,z,angle,relief.add,relief.metal,relief.glass);
   const {order,datum,tone}=design;
   const profile=boulevardProfile(block);
   const floors=Math.max(3,Math.round((h-10)/5));
@@ -67,8 +68,8 @@ function frontage(block,face,design,sinks){
 
   // The shaft intervals coincide with the stone between the existing bays.
   // The horizontal bands pass through the spandrels, above or below glazing.
-  box(0,h-5.03*scale,.51,length-.9,datum,1.1,tone);
-  box(0,h+1.58,.14,length-.85,.42,1.94,tone);
+  course(0,h-5.03*scale,.51,length-.9,datum,1.1,tone);
+  course(0,h+1.58,.14,length-.85,.42,1.94,tone);
   if(order==='belt' || order==='rustic' || order==='canopy'){
     for(let i=0;i<floors-1;i++){
       box(0,(10+5*i)*scale,.39,length-.85,datum*.7,.8,tone);
@@ -84,8 +85,8 @@ function frontage(block,face,design,sinks){
     }
   }
   if(order==='canopy'){
-    box(0,8.82*scale,.84,run*.84,.63,2,tone);
-    box(0,9.19*scale,.84,run*.84,.18,2.12,.98);
+    course(0,8.82*scale,.84,run*.84,.63,2,tone);
+    course(0,9.19*scale,.84,run*.84,.18,2.12,.98);
     for(let i=1;i<count;i+=2)box((i-count/2)*step,8.22*scale,.77,.43,.76,1.75,1.07);
   }
   if(order==='arcades'){
@@ -104,7 +105,7 @@ function frontage(block,face,design,sinks){
     if(order==='paired' && i%3===0){
       for(const side of [-1,1]){
         const q=u+side*Math.min(.38,step*.065);
-        drum(q,18.9*scale,.86,.25,17.8*scale,tone);
+        shaft(q,18.9*scale,.86,.25,17.8*scale,tone);
         box(q,9.74*scale,.78,.52,.48,1.08,tone);
         box(q,28.05*scale,.78,.57,.62,1.16,tone);
       }
@@ -116,8 +117,8 @@ function frontage(block,face,design,sinks){
       const start=low?1.45:9.65*scale;
       const end=low?8.62*scale:tall?h-3.5:h-5;
       const width=Math.min(thin?.37:tall?1.02:.81,step*.16);
-      if(low)drum(u,(start+end)/2,.9,width*.53,end-start,tone);
-      else box(u,(start+end)/2,.4+width/3,width,end-start,width+.23,tone);
+      if(low)shaft(u,(start+end)/2,.9,width*.53,end-start,tone);
+      else course(u,(start+end)/2,.4+width/3,width,end-start,width+.23,tone);
       if(!thin){
         const depth=low?1.9:1.2;
         box(u,start,.62,width+.25,.43,depth,.98);
@@ -247,7 +248,7 @@ function fitYard(block,box,drum){
   }
 }
 
-function gatePavilions({add,metal,glass,box}){
+function gatePavilions({add,metal,glass},structure){
   for(const {name,start,end} of eastPavilions){
     const {h}=boulevardBlocks.find(block=>block.name===name);
     const z=bz((start+end)/2),w=bz(end)-bz(start);
@@ -273,7 +274,7 @@ function gatePavilions({add,metal,glass,box}){
     for(const y of [7.67,h-2.95,h+.36])panel(0,y,.36,w,.82,1.5,1.12);
     for(const s of [-1,1])panel(s*(w/2-.87),h/2,.43,1.48,h,1.06,1.07);
     // A tall arcaded attic, a separate projecting cornice and a low hip.
-    box(x,h+4.2,z,d-.86,8.4,w-.86,1.04);
+    structure.box(x,h+4.2,z,d-.86,8.4,w-.86,1.04);
     for(const a of [0,Math.PI/2,Math.PI,Math.PI*1.5]){
       const wide=Math.abs(Math.sin(a))>.5;
       const run=(wide?w:d)-.86,offset=((wide?d:w)-.86)/2;
@@ -283,31 +284,31 @@ function gatePavilions({add,metal,glass,box}){
         face.box(u,h+4,.1,2.04,4.95,.29,.32,glass);
         face.box(u,h+1.5,.24,2.54,.38,.58,1.1);
       }
-      for(const y of [h+1,h+7.72,h+8.48])face.box(0,y,.1,run+.7,.43,1.12,1.12);
+      for(const y of [h+1,h+7.72,h+8.48])face.box(0,y,.1,run+.7,.43,1.12,1.12,structure.add);
     }
-    metal(taperedRoof(d-.32,4.85,w-.32,.13,.18),x,h+11.1,z,.65);
+    structure.metal(taperedRoof(d-.32,4.85,w-.32,.13,.18),x,h+11.1,z,.65);
     for(const s of [-1,1])for(const t of [-1,1]){
       const u=x+s*(d/2-1.6),v=z+t*(w/2-1.6);
-      box(u,h+9.4,v,1.53,2.85,1.53,1.15);
-      metal(new THREE.CylinderGeometry(.12,.23,7,8),u,h+14.14,v,.66);
+      structure.box(u,h+9.4,v,1.53,2.85,1.53,1.15);
+      structure.metal(new THREE.CylinderGeometry(.12,.23,7,8),u,h+14.14,v,.66);
     }
   }
 }
 
-export function buildWest({add,box,drum,metal=add,glass=add}){
+export function buildWest({add,box,drum,metal=add,glass=add,structure,relief}){
   const sinks={add,box,drum,metal,glass};
-  gatePavilions(sinks);
+  gatePavilions(relief??sinks,structure??sinks);
   for(const block of boulevardBlocks){
     const design=designs[block.name];
     if(!design)continue;
     fitYard(block,box,drum);
-    for(const roof of design.roofs)roofRange(roof,block.h,design.tone,sinks);
+    for(const roof of design.roofs)roofRange(roof,block.h,design.tone,structure??sinks);
     const generic=boulevardFronts(block);
     for(const index of design.edges){
       if(rimplFront(block.name,index) || openingFronts.some(front=>front.name===block.name && front.edge===index))continue;
       const [x,z]=block.outer[index],[u,v]=block.outer[(index+1)%block.outer.length];
       const face=generic.find(f=>f.role!=='court' && Math.hypot(f.x-(x+u)/2,f.z-(z+v)/2)<.005);
-      if(face)frontage(block,face,design,sinks);
+      if(face)frontage(block,face,design,sinks,relief??sinks);
     }
   }
 }

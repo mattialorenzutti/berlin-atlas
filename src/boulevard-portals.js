@@ -12,7 +12,7 @@ export const portals={
   E06:['397',3],E07:['386',3],E08:['386',5],E09:['296',3],E10:['397',5],
   E11:['296',5],E12:['296',3],E13:['397',3],E14:['386',5],E15:['296',3],E16:['397',5]
 };
-export function buildPortals({add,metal,tamms}){
+export function buildPortals({add,metal,tamms,detail={add,metal}}){
   for(const block of boulevardBlocks){
     if(!portals[block.name] || (tamms && block.name==='E11'))continue;
     const [family,bays]=portals[block.name];
@@ -32,8 +32,8 @@ export function buildPortals({add,metal,tamms}){
       const edge=k===0 || k===bays;
       if(family==='386'||edge){
         bar(u,4.68,.76,edge?1.38:.77,8.31,1.28,1.04);
-        bar(u,.96,.81,edge?1.66:1,.89,1.52,.91);
-        bar(u,8.33,.8,edge?1.74:1.09,.62,1.6,1.14);
+        bar(u,.96,.81,edge?1.66:1,.89,1.52,.91,detail.add);
+        bar(u,8.33,.8,edge?1.74:1.09,.62,1.6,1.14,detail.add);
       }else if(family==='296'){
         bar(u,4.66,.62,.62,8.34,1.18,1.07);
       }
@@ -42,7 +42,7 @@ export function buildPortals({add,metal,tamms}){
       if(family==='386'){
         const radius=step*.322;
         place(new T.TorusGeometry(radius,.23,5,16,Math.PI),mid,6.35,1.08,1.13);
-        bar(mid,6.35+radius,1.14,.59,.84,.46,1.11);
+        bar(mid,6.35+radius,1.14,.59,.84,.46,1.11,detail.add);
       }else if(family==='397'){
         bar(mid,8.28,1.34,step-.4,.22,2.67,.72,metal);
         bar(mid,8.12,2.63,step-.4,.25,.19,.79,metal);
@@ -51,8 +51,8 @@ export function buildPortals({add,metal,tamms}){
       }
     }
     for(const t of [-1,1]){
-      bar(t*step*.23,2.55,.22,.09,4.1,.15,.84,metal);
-      bar(t*step*.065,2.37,.27,.12,1.47,.21,1.14,metal);
+      bar(t*step*.23,2.55,.22,.09,4.1,.15,.84,detail.metal);
+      bar(t*step*.065,2.37,.27,.12,1.47,.21,1.14,detail.metal);
     }
   }
 }

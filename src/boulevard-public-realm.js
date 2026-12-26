@@ -37,7 +37,7 @@ for(const x of [bx(417),bx(457)]){
 }
 lawn(bx(437),bz(906),192,11);
 
-export function drawPublicRealm({box,add,metal,garden,tamms}){
+export function drawPublicRealm({box,add,metal,garden,tamms,sculpture=metal}){
   // Shallow granite thresholds join the existing axial ribbon, preserving
   // the unobstructed centre. Do not continue the curbs across the plazas.
   const min=bz(228),max=bz(940);
@@ -86,7 +86,7 @@ export function drawPublicRealm({box,add,metal,garden,tamms}){
       box(px,1,v,5,1.08,5,.74);
       box(px,2.8,v,3.75,2.6,3.75,1.05);
       box(px,4.23,v,4.27,.43,4.27,1.18);
-      standingStudy(metal,[px,4.45,v],5.6,t*Math.PI/2,(s+1)+(t+1)/2);
+      standingStudy(sculpture,[px,4.45,v],5.6,t*Math.PI/2,(s+1)+(t+1)/2);
     }
   }
   box(x,22.42,z,21,2,25,.93);

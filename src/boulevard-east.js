@@ -144,7 +144,7 @@ export function eastFacade(block,[side,line,along]){
   });
 }
 
-function decorateFacade(block,face,kind,{add,metal}){
+function decorateFacade(block,face,kind,{add,metal},relief){
   const {x,z,angle,length,h,role,entry}=face;
   const sin=Math.sin(angle),cos=Math.cos(angle);
   const profile=boulevardProfile(block);
@@ -160,13 +160,13 @@ function decorateFacade(block,face,kind,{add,metal}){
   const centre=(q0+(Math.min(count,bays)-count)/2)*step;
   const set=(geometry,u,y,offset,tone,finish=add)=>finish(geometry.rotateY(angle),
     x+cos*u+sin*offset,y,z-sin*u+cos*offset,tone);
-  const trim=(u,y,offset,w,h,d,tone)=>set(new THREE.BoxGeometry(w,h,d),u,y,offset,tone);
+  const trim=(u,y,offset,w,h,d,tone,finish)=>set(new THREE.BoxGeometry(w,h,d),u,y,offset,tone,finish);
 
   // The top lip stays above the original cornice. The lower string courses
   // run between the generic windows, which remain in the scene.
-  trim(centre,h+1.12,.36,span+.6,.58,1.65,1.15);
-  trim(centre,h+1.65,.30,span,.72,.97,.9);
-  trim(centre,clearance*scale,depth*.27,span,kind==='ledge'?.93:.46,depth,1.12);
+  trim(centre,h+1.12,.36,span+.6,.58,1.65,1.15,relief.add);
+  trim(centre,h+1.65,.30,span,.72,.97,.9,relief.add);
+  trim(centre,clearance*scale,depth*.27,span,kind==='ledge'?.93:.46,depth,1.12,relief.add);
   if(['ledge','sills','gallery','stair'].includes(kind)){
     for(let i=1;i<storeys;i++){
       trim(centre,(10+5*i)*scale,.25,span,.46,1.0,i%2?.92:1.1);
@@ -182,15 +182,15 @@ function decorateFacade(block,face,kind,{add,metal}){
     const start=pillared?9.65*scale:.56;
     const top=h-.75;
     if(kind==='arcade'){
-      trim(u,4.9*scale,.33,width,8.7*scale,1.0,.93);
+      trim(u,4.9*scale,.33,width,8.7*scale,1.0,.93,relief.add);
       trim(u,8.25*scale,.52,width*1.4,.59,1.26,1.1);
     }else if(pillared){
       const offset=depth*.52;
-      set(new THREE.CylinderGeometry(width*.43,width*.53,top-start,9),u,(top+start)/2,offset,1.16);
+      set(new THREE.CylinderGeometry(width*.43,width*.53,top-start,9),u,(top+start)/2,offset,1.16,relief.add);
       trim(u,start+.23,offset,width*1.36,.46,depth*.76,1.12);
       trim(u,top+.1,offset,width*1.48,.47,depth*.75,1.12);
     }else{
-      trim(u,(top+start)/2,.34,width,top-start,depth*.7,.94);
+      trim(u,(top+start)/2,.34,width,top-start,depth*.7,.94,relief.add);
       trim(u,top-.45,.42,width*1.42,.74,depth*.83,1.13);
     }
   }
@@ -217,7 +217,7 @@ function decorateFacade(block,face,kind,{add,metal}){
     profile.lineTo(0,crown);
     profile.closePath();
     const g=new THREE.ExtrudeGeometry(profile,{depth:1.6,bevelEnabled:false});
-    set(g,centre,h+1.95,-.72,1.05);
+    set(g,centre,h+1.95,-.72,1.05,relief.add);
     trim(centre,h+2.5,.92,crestWidth*.26,.31,.23,1.14);
     if(kind==='order'){
       trim(centre,h+3,.95,1.35,.9,.28,.8);
@@ -228,12 +228,12 @@ function decorateFacade(block,face,kind,{add,metal}){
     for(const side of [-1,1]){
       const u=centre+side*span*.36;
       const width=Math.min(8,span*.18);
-      trim(u,h+2.24,.17,width,1.88,1.72,1.05);
+      trim(u,h+2.24,.17,width,1.88,1.72,1.05,relief.add);
       trim(u,h+3.3,.18,width-.8,.53,1.8,1.15);
     }
   }else if(kind==='library' || kind==='forum' || kind==='loggia'){
     const width=Math.min(span*.61,34);
-    trim(centre,h+1.75+crown/2,.22,width,crown,1.3,1.05);
+    trim(centre,h+1.75+crown/2,.22,width,crown,1.3,1.05,relief.add);
     trim(centre,h+1.8+crown,.31,width+.7,.48,1.72,1.17);
     for(let i=-2;i<=2;i++){
       const u=centre+i*width/6;
@@ -273,15 +273,15 @@ function innerCourt(ring,kind,{box,drum}){
   }
 }
 
-export function buildEast({add,box,drum,metal=add,glass=add,tamms=false}){
+export function buildEast({add,box,drum,metal=add,glass=add,tamms=false,structure,relief}){
   const render={add,box,drum,metal,glass};
   for(const block of boulevardBlocks){
     const study=eastStudies[block.name];
     if(!study || (tamms && block.name==='E11'))continue;
-    for(const roof of study.roofs)buildRoof(roof,block.h,render);
+    for(const roof of study.roofs)buildRoof(roof,block.h,structure??render);
     for(const front of study.fronts){
       const face=eastFacade(block,front);
-      if(face)decorateFacade(block,face,front[3],render);
+      if(face)decorateFacade(block,face,front[3],render,relief??render);
     }
     for(const [i,court] of block.holes.entries())innerCourt(court,study.courts[i],render);
   }

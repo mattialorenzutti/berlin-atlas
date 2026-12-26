@@ -17,7 +17,7 @@ function prism(ring,height){
   return new THREE.ExtrudeGeometry(shape,{depth:height,bevelEnabled:false}).rotateX(-Math.PI/2);
 }
 
-function elevation({add,glass,metal},block,ring,isCourt,profile){
+function elevation({add,glass,metal},block,ring,isCourt,profile,relief){
   const {h,name}=block;
   const portal=openingFronts.find(front=>front.name===name);
   const {pitch,tiers,width,head,pier,stone,band}=profile;
@@ -33,8 +33,8 @@ function elevation({add,glass,metal},block,ring,isCourt,profile){
         x+tx*u+nx*out,y,z+tz*u+nz*out,tone);
     const end=name==='ET4' && !isCourt && edge===9;
     const gallery=name==='ET5' && !isCourt && edge===3;
-    strip(length/2,1.63,.23,length,2.42,.47,band);
-    strip(length/2,h-2.02,.18,length,.46,.49,band);
+    strip(length/2,1.63,.23,length,2.42,.47,band,relief.add);
+    strip(length/2,h-2.02,.18,length,.46,.49,band,relief.add);
     if(isCourt){
       strip(length/2,h*.51,.12,length,.31,.39,stone);
     }
@@ -51,14 +51,14 @@ function elevation({add,glass,metal},block,ring,isCourt,profile){
       for(const tier of panes){
         const y=h*tier;
         strip(u,y,.11,lightWidth+.63,lightHeight+.73,.18,stone*.9);
-        strip(u,y,.29,lightWidth,lightHeight,.22,isCourt?.58:.81,glass);
+        strip(u,y,.29,lightWidth,lightHeight,.22,isCourt?.58:.81,isCourt?glass:relief.glass);
         strip(u,y,.467,.18,lightHeight,.18,.87,metal);
         if(end || gallery || name==='ET2')strip(u,y-lightHeight*.14,.465,lightWidth,.19,.18,.87,metal);
         if(!isCourt)strip(u,y-lightHeight/2-.24,.32,lightWidth+.74,.35,.77,stone);
       }
       if(door){
         strip(u,6.1,.41,lightWidth+.97,9.7,.80,stone);
-        strip(u,6.1,.89,lightWidth,8.7,.22,.75,glass);
+        strip(u,6.1,.89,lightWidth,8.7,.22,.75,relief.glass);
         strip(u,6.1,1.03,.19,8.7,.15,.84,metal);
       }
       if(!isCourt && i>0 && spacing>3){
@@ -69,7 +69,7 @@ function elevation({add,glass,metal},block,ring,isCourt,profile){
 
     if(end || gallery){
       const canopyLength=Math.min(length-3,(end?3.8:4.7)*spacing);
-      strip(length/2,11.72,.95,canopyLength,.82,2.14,stone);
+      strip(length/2,11.72,.95,canopyLength,.82,2.14,stone,relief.add);
       strip(length/2,12.17,.94,canopyLength,.14,2.24,.75,metal);
     }
   }
@@ -194,14 +194,14 @@ function roofs({add,box,metal,glass},block){
   }
 }
 
-export function buildCultural({add,box,metal=add,glass=add}){
+export function buildCultural({add,box,metal=add,glass=add,structure,relief}){
+  const palette={add,box,glass,metal};
   for(const block of culturalBlocks){
-    const palette={add,glass,metal};
-    elevation(palette,block,block.outer,false,profiles[block.name]);
+    elevation(palette,block,block.outer,false,profiles[block.name],relief??palette);
     for(const court of block.holes){
-      elevation(palette,block,court,true,profiles[block.name]);
-      courtPaving({add,box},court);
+      elevation(palette,block,court,true,profiles[block.name],palette);
+      courtPaving(palette,court);
     }
-    roofs({add,box,metal,glass},block);
+    roofs(structure??palette,block);
   }
 }

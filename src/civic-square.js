@@ -264,7 +264,7 @@ export function civicSquare(compact=false){
     ledFinish.color.set(spill.visible?0xffe1ae:0xa69d8f);
     ledFinish.sunlit.emissiveIntensity=night?2.25:spill.visible?1.1:0;
   }
-  const updateVisitors=visitors(group,people,compact);
+  const updateVisitors=visitors(group,people,compact,undefined,compact);
   const plants=new THREE.Group();
   trees.add(plants);
   batch(trees,new THREE.BoxGeometry(),beds);

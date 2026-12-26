@@ -159,26 +159,39 @@ function weathering(material,aged,roof){
   };
 }
 
-export function hallExterior(model,bases){
+export function hallExterior(model,bases,deferOrnaments=false){
   const portico=porticoFinishes();
   const group=new THREE.Group(),modern=new THREE.Group();
   group.name='Große Halle · exterior';
   modern.name='2026 · exterior adaptations';
   group.add(modern);
-  const changes=[],aged={value:0};
+  const changes=[],pendingOrnaments=[],aged={value:0};
   const paving=galleryStone??=stairStone(),pavingDetail=relief(paving,.04);
   const galleryRoofFinish=courtRoofFinishes();
   function finish(geometry,name,early,late,map=null,metalness=0,parent=group){
-    const normal=geometry.attributes.normal;
-    const shades=new Float32Array(normal.count*3);
-    for(let i=0;i<normal.count;i++){
-      const shade=name.endsWith('gallery soffit') ? .72+.12*normal.getY(i)
-        : .68+.3*normal.getY(i)+.16*normal.getZ(i)-.17*normal.getX(i);
-      shades.fill(shade,i*3,i*3+3);
+    if(typeof geometry==='function' && !deferOrnaments)geometry=geometry();
+    const deferred=typeof geometry==='function';
+    function shade(geometry){
+      const normal=geometry.attributes.normal;
+      const shades=new Float32Array(normal.count*3);
+      for(let i=0;i<normal.count;i++){
+        const shade=name.endsWith('gallery soffit') ? .72+.12*normal.getY(i)
+          : .68+.3*normal.getY(i)+.16*normal.getZ(i)-.17*normal.getX(i);
+        shades.fill(shade,i*3,i*3+3);
+      }
+      geometry.setAttribute('color',new THREE.BufferAttribute(shades,3));
+      return geometry;
     }
-    geometry.setAttribute('color',new THREE.BufferAttribute(shades,3));
-    const mesh=new THREE.Mesh(geometry,model);
+    const mesh=new THREE.Mesh(deferred?new THREE.BufferGeometry():shade(geometry),model);
     mesh.name=name;
+    if(deferred){
+      mesh.visible=false;
+      pendingOrnaments.push(()=>{
+        mesh.geometry.dispose();
+        mesh.geometry=shade(geometry());
+        mesh.visible=true;
+      });
+    }
     parent.add(mesh);
     const material=new THREE.MeshBasicMaterial({map,vertexColors:true});
     const copper=name==='Seamed dome' || name==='Copper ribs';
@@ -392,22 +405,28 @@ export function hallExterior(model,bases){
     rail.rotateX(Math.atan2(rise,run)).translate(x,4.23,(steps.foot+end)/2);
     additions.push(rail);
   }
-  const eagle=porticoEagle(),birds=[];
   for(const side of [-1,1]){
     box(stone,side*78.62,48.16,167,1.3,2.14,2.12);
     box(stone,side*82,47.62,167,7.6,1.04,5);
     box(stone,side*82,48.29,167,6.74,.32,4.36);
-    birds.push(eagle.clone().scale(1.28,1.37,1.28).rotateY(-side*.38).translate(side*82,48.45,167));
   }
-  finish(mergeGeometries(birds),'Portico eagles','#825b38','#50796a',bronzeMap(),.52);
-  const cast=roofQuadriga(),corners=[];
+  finish(()=>{
+    const eagle=porticoEagle();
+    return mergeGeometries([-1,1].map(side=>eagle.clone().scale(1.28,1.37,1.28)
+      .rotateY(-side*.38).translate(side*82,48.45,167)));
+  },'Portico eagles','#825b38','#50796a',bronzeMap(),.52);
   for(const sx of [-1,1])for(const sz of [-1,1]){
     const angle=Math.atan2(-sz,sx),x=sx*143,z=sz*144;
     stone.push(new THREE.CylinderGeometry(8.22,8.46,.54,8).rotateY(Math.PI/8).translate(x,95.83,z));
     stone.push(new THREE.BoxGeometry(11,.68,12).rotateY(angle).translate(x,96.34,z));
-    corners.push(cast.clone().rotateY(angle).translate(x,96.68,z));
   }
-  finish(mergeGeometries(corners),'Corner quadrigas','#78563c','#52756a',bronzeMap(),.5);
+  finish(()=>{
+    const cast=roofQuadriga(),corners=[];
+    for(const sx of [-1,1])for(const sz of [-1,1]){
+      corners.push(cast.clone().rotateY(Math.atan2(-sz,sx)).translate(sx*143,96.68,sz*144));
+    }
+    return mergeGeometries(corners);
+  },'Corner quadrigas','#78563c','#52756a',bronzeMap(),.5);
   const figures=[],enamel=[],gilt=[];
   globeBearers(stone,figures,enamel,gilt);
   const masonry=mergeGeometries(walls);
@@ -467,5 +486,5 @@ export function hallExterior(model,bases){
     for(const change of changes)change(year,textured);
   }
   update(1942,false);
-  return {group,update,wind:banners.wind,installPortico:portico.install};
+  return {group,update,wind:banners.wind,installPortico:portico.install,pendingOrnaments};
 }
