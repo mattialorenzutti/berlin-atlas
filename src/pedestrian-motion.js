@@ -13,7 +13,7 @@ export function walkingPose(actor,time){
   const stance=actor.stride*Math.asin(Math.sin(cycle))/(2*Math.PI);
   const step=stance*.84+.16*.26*Math.sin(cycle);
   return {
-    x:actor.x,z:actor.z,base:Math.abs(actor.z-281)<9.5 ? .54 : .52,
+    x:actor.x,z:actor.z,base:actor.base??(Math.abs(actor.z-281)<9.5 ? .54 : .52),
     cosine:Math.cos(actor.angle),sine:Math.sin(actor.angle),
     step:step*weight+.033*(1-weight),
     gazeSin:Math.sin(gaze),gazeCos:Math.cos(gaze),

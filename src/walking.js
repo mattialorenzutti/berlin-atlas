@@ -27,6 +27,7 @@ export function starts(germania,modern){
     axis('Großer Platz',-12,345,.035,.28),
     axis('Große Halle',-16,219,.11,.42),
     ...(!modern?[{...axis('Hall · 1942',0,398,0,.285),view:'historicView',wideFov:55}]:[]),
+    ...(!modern?[{...axis('Patrol · 1942',-11.1,195.9,-.22,-.17),view:'patrol',wideFov:65}]:[]),
     {...axis('Paving test',2.25,steps.foot+16,-.2,-.4),test:'paving'},
     {...axis('Portico test',3.9,170.6,1.06,.34),test:'portico'},
     {...axis('Steps test',2.7,178.7,-.95,.09),test:'steps'},

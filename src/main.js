@@ -1,3 +1,4 @@
+import {historicPatrol} from './historic-patrol.js';
 import {frameBudget} from './frame-budget.js';
 import {preferredEngine} from './renderer-choice.js';
 import {poolMotion} from './reflecting-pool.js';
@@ -106,6 +107,7 @@ const compact=matchMedia('(max-width: 700px), (pointer: coarse)').matches;
 const southPark=southApproach(precincts);
 const civic=civicSquare(compact);
 const historic=historicSquare();
+const updatePatrol=historicPatrol(historic.group,compact);
 civic.group.add(historic.civicPaving);
 precincts.add(civic.group,historic.group);
 const north=buildNorth(project,plannedMat);
@@ -652,10 +654,11 @@ renderer.setAnimationLoop(time=>{
   // Throttle ambient motion independently from the navigation loop.
   // Keep visible pedestrians moving while the viewer stands still.
   const animate=gpu && !reduceMotion.matches && !document.hidden && lightSetting!=='flat' && !currentTest;
-  const walkers=animate && project.visible && civic.group.visible;
-  const people=walkers && civic.group.userData.walkers;
-  if(animate && !moving && (people || (walkers && civic.group.userData.flowInView) || time-lastActivity<15000)){
-    const range=civic.group.userData.closestWalker;
+  const square=historic.group.visible?historic.group:civic.group;
+  const walkers=animate && project.visible && square.visible;
+  const people=walkers && square.userData.walkers;
+  if(animate && !moving && (people || (walkers && square.userData.flowInView) || time-lastActivity<15000)){
+    const range=square.userData.closestWalker;
     const interval=people?(range<35?15:range<75?32:85):time-lastActivity<320?32:nearGrove?90:180;
     if(time-lastWind>=interval){
       lastWind=time;
@@ -731,6 +734,7 @@ renderer.setAnimationLoop(time=>{
       camera.updateProjectionMatrix();
     }
   }
+  if(project.visible && historic.group.visible)updatePatrol(camera,walkers?sceneSeconds:undefined);
   civic.setLighting(lightSetting);
   nearGrove=project.visible && civic.updateTrees(camera,walkers?sceneSeconds:undefined,lightSetting==='night');
   if(project.visible && southPark.update(camera,north.trees.visible,civic.wind.value))nearGrove=true;
@@ -768,6 +772,11 @@ if(['reichstag','reichstag-1942'].includes(query.get('view'))){
   if(query.get('view')==='reichstag')$('[data-year="2026"]').click();
   $('[data-light=late]').click();
   walk.preview('reichstag');
+}else if(!trial && query.get('view')==='patrol'){
+  if(mode!=='germania')setMode('germania');
+  $('[data-year="1942"]').click();
+  $('[data-light=late]').click();
+  walk.preview('patrol');
 }else if(!trial && query.get('view')==='plaza-walk'){
   $('[data-year="2026"]').click();
   $('[data-light=late]').click();

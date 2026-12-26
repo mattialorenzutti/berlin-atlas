@@ -77,7 +77,7 @@ function portrait(loft,oval,shade,skin,hair,accent,style,id){
     for(const side of [-1,1])
       loft(hair,[[side*.081,-.118,0,.013,.018],[side*.086,-.026,.012,.017,.038],
         [side*.076,.056,.038,.022,.042],[side*.048,.106,.047,.029,.039]],8,true);
-  }else if(style!==0){
+  }else if(style!==0 && style!==7){
     loft(hair,[[-.032,.057,.081,.037,.023],[-.015,.082,.074,.076,.038],
       [0,.108,.06,.074,.044],[.014,.136,.036,.049,.035]],12,true);
   }
@@ -92,9 +92,16 @@ function figure(person,id,close,route){
   const seated=person.pose==='sit',walking=person.pose==='walk',phone=person.pose==='phone';
   const height=seated?1:.89+random()*.21;
   const broad=.86+.28*random(),slim=random()<.44;
-  const coat=pick(coats),trousers=pick(pants),skin=pick(complexions),hair=pick(haircuts);
-  const shoes=pick(['#282527','#ded6c9','#533b2f']),accent=pick(coats);
-  const style=id%7,bag=!seated && id%4===1,scarf=id%5===2;
+  const military=person.uniform;
+  let coat=pick(coats),trousers=pick(pants),skin=pick(complexions),hair=pick(haircuts);
+  let shoes=pick(['#282527','#ded6c9','#533b2f']),accent=pick(coats);
+  if(military){
+    coat=['#596156','#626954','#646c62'][id%3];
+    trousers=new THREE.Color(coat).multiplyScalar(.82);
+    shoes='#282523';
+    accent=coat;
+  }
+  const style=military?7:id%7,bag=!military&&!seated && id%4===1,scarf=!military&&id%5===2;
   const stride=walking?(random()>.5?1:-1)*(.14+random()*.14):.035;
   const hip=seated?.58:.94,lean=seated?(id%2?.138:.07):walking?.046:phone?.058:.019;
   const shift=walking||seated?0:(id%2?-.043:.047);
@@ -167,15 +174,19 @@ function figure(person,id,close,route){
       [sign*.084,hip,0,.098,.112,seated?-1.57:0,.65]
     ]:[[x,.085,foot,.052,.063],[x,.45,knee,.069,.075,seated?-.59:0],[sign*.078,hip+.025,0,.087,.091,seated?-1.36:0]];
     loft(trousers,leg);
+    if(military){
+      loft(shoes,[[x,.087,foot,.068,.079],[x,.2,foot*.74+knee*.26,.068,.081],
+        [x,.37,calf*.6+knee*.4,.079,.088],[x,.39,calf*.6+knee*.4,.081,.09,0,.72]]);
+    }
     if(close){
       loft(shoes,[[x,.024,foot+.052,.06,.133],[x,.059,foot+.05,.06,.132],
         [x,.076,foot+.043,.056,.12],[x,.104,foot+.015,.055,.083],[x,.136,foot,.052,.065]]);
       loft(shoes==='#ded6c9'?'#f4eee1':'#292627',[[x,.001,foot+.052,.058,.132],[x,.012,foot+.052,.063,.136],[x,.03,foot+.052,.062,.135]]);
-      for(let i=0;i<3;i++)oval('#a69d90',x,.087+.009*i,foot+.122-.017*i,.034,.004,.006);
+      if(!military)for(let i=0;i<3;i++)oval('#a69d90',x,.087+.009*i,foot+.122-.017*i,.034,.004,.006);
     }else loft(shoes,[[x,0,foot+.052,.064,.133],[x,.073,foot+.047,.061,.124],[x,.128,foot,.049,.06]],4);
   }
   limb=0;
-  const hem=seated?-.046:id%4===0?-.197:-.06;
+  const hem=military?-.111:seated?-.046:id%4===0?-.197:-.06;
   // Shared contour for the cloth and its zipper, with compression near the waist.
   const jacket=close?[
     [0,hip+hem,0,.197,.14,0,.62],[0,hip+hem+.015,0,.202,.145],
@@ -186,7 +197,7 @@ function figure(person,id,close,route){
     [0,hip+.486,lean,.162,.094],[0,hip+.51,lean,.087,.078,0,.65]
   ]:[[0,hip+hem,0,.203,.14],[0,hip+.18,lean*.25,waist,.114],
     [0,hip+.415,lean,.197,.133],[0,hip+.49,lean,.185,.104],[0,hip+.527,lean,.076,.083]];
-  const tailored=id%4===0,quilted=id%4===3;
+  const tailored=!military&&id%4===0,quilted=!military&&id%4===3;
   if(close && quilted){
     // Stitch padded horizontal channels into the jacket contour.
     for(const i of [8,7,6,2]){
@@ -241,6 +252,31 @@ function figure(person,id,close,route){
       oval('#af9062',0,hip+.286,-.276,.035,.021,.006);
     }
   }
+  if(military){
+    const leather='#292724',metal='#969688';
+    loft(leather,[[0,hip+.115,lean*.2,.196,.144],[0,hip+.17,lean*.3,.193,.135]],close?16:6);
+    // Folded field cap, with a slightly raised front.
+    loft(coat,[[0,.043,0,.103,.118],[0,.084,0,.105,.121,-.06],
+      [0,.145,0,.076,.11,-.13],[0,.157,0,.035,.097,-.13]],close?14:6,true);
+    if(close){
+      loft(trim,[[0,.044,0,.104,.12],[0,.085,0,.106,.122,.08]],14,true);
+      loft(trim,[[0,hip+.47,lean,.119,.104],[0,hip+.534,lean,.085,.083]]);
+      loft(metal,[[0,hip+.12,lean*.2+.144,.042,.01],[0,hip+.165,lean*.3+.135,.042,.01]],8);
+      for(const side of [-1,1]){
+        oval(trim,side*.147,hip+.48,lean,.065,.012,.036);
+        for(const [y,z] of [[.007,.119],[.29,lean*.8+.117]]){
+          const x=side*.093;
+          loft(coat,[[x,hip+y-.064,z,.06,.023,0,.65],[x,hip+y+.048,z,.061,.022]],8);
+          loft(trim,[[x,hip+y+.019,z+.02,.054,.008],[x,hip+y+.056,z+.005,.064,.023]],8);
+          oval(metal,x,hip+y+.033,z+.03,.008,.008,.004);
+        }
+      }
+      for(const i of [2,6,7,8,9]){
+        const [,y,z,,d]=jacket[i];
+        oval(metal,0,y,z+d,.009,.009,.006);
+      }
+    }
+  }
   if(scarf)oval(accent,0,hip+.522,lean,.122,.055,.129);
   if(close){
     if(!tailored)loft(seam,jacket.map(([x,y,z,w,d,t=0])=>[x,y-d*Math.sin(t),z+d*Math.cos(t),.006,.004]),6);
@@ -256,7 +292,7 @@ function figure(person,id,close,route){
           [side*.111,hip+.467,lean+.079,.035,.014],
           [side*.073,hip+.52,lean+.044,.019,.016]],8);
       }
-    }else if(id%2){
+    }else if(!military && id%2){
       // Folded hood and two cords.
       loft(trim,[[0,hip+.304,lean-.122,.052,.041],[0,hip+.433,lean-.131,.154,.083],
         [0,hip+.514,lean-.044,.151,.143],[0,hip+.55,lean-.04,.125,.112]]);
@@ -266,9 +302,9 @@ function figure(person,id,close,route){
         loft('#d6c9aa',[[x,hip+.31+side*.022,lean+.149,.004,.004],
           [x,hip+.41,lean+.145,.004,.004],[x,hip+.48,lean+.119,.005,.005],[x,hip+.51,lean+.087,.005,.005]],5);
       }
-    }else loft(trim,[[0,hip+.484,lean,.106,.099],[0,hip+.535,lean,.096,.089],[0,hip+.55,lean,.087,.082]]);
+    }else if(!military)loft(trim,[[0,hip+.484,lean,.106,.099],[0,hip+.535,lean,.096,.089],[0,hip+.55,lean,.087,.082]]);
     for(const side of [-1,1]){
-      loft(trim,[[side*.14,hip+.021,.094,.009,.01],[side*.092,hip+.142,lean*.25+.099,.009,.009]],6);
+      if(!military)loft(trim,[[side*.14,hip+.021,.094,.009,.01],[side*.092,hip+.142,lean*.25+.099,.009,.009]],6);
       if(tailored)for(const i of [2,6,7]){
         const [,y,z,,d]=jacket[i];
         oval('#57473e',side*.044,y,z+d-.001,.011,.011,.007);
@@ -298,9 +334,9 @@ function figure(person,id,close,route){
 
 // A shared draw and a compact index list. Only swap indices when someone
 // crosses a detail threshold. Shadow baking always uses the simpler silhouette.
-export function visitors(parent,people,compact){
+export function visitors(parent,people,compact,flow=plazaFlow(people)){
   // Pack each figure as we go to avoid growing multi-million-element JS arrays.
-  const flow=plazaFlow(people);
+
   const parts=[],ranges=[],casters=[];
   let vertices=0,count=0;
   for(const [id,person] of people.entries()){
@@ -390,7 +426,7 @@ export function visitors(parent,people,compact){
       const part=level===2?item.near:item.far;
       sphere.center.set(x,base+1,z);
       const visible=!frustum || frustum.intersectsSphere(sphere);
-      const active=time!==undefined && level!==0;
+      const active=time!==undefined && level!==0 && (!item.route.stationary || level===2);
       const rate=!visible?4:level===2?60:d2<65**2?24:10;
       const tick=active?Math.floor(time*rate):-1;
       if(active && visible){
