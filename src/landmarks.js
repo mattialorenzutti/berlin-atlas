@@ -1,3 +1,4 @@
+import {WALLOT} from './alignment.js';
 import {masonryUV,loadSandstone} from './reichstag-stone.js';
 import {reichstagBody,wallotRoof} from './reichstag.js';
 import * as THREE from 'three';
@@ -6,7 +7,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 export const places={
   alexanderplatz:{x:1313,z:-387,eye:[-60,127,221],y:58},
   gate:{x:-1082.15,z:301.3,eye:[56,16,15],y:10},
-  reichstag:{x:-1181,z:40,eye:[-199,69,75],y:19},
+  reichstag:{...WALLOT,eye:[-199,69,75],y:19},
   tower:{x:1080.5,z:-156.9,eye:[415,285,375],y:174},
 };
 
@@ -27,7 +28,16 @@ export function customBuilding(x,z,w,d){
 // The existing mesh palette identifies panes (1), metal (2) and masonry (0).
 function parliamentFinish(color,modernRoof){
   if(['#3e5560','#84969a','#98adbb'].includes(color))return 1;
-  return modernRoof || ['#50605c','#829087','#687579','#b7bfba','#443d35'].includes(color) ? 2 : 0;
+  return modernRoof || ['#50605c','#829087','#989a94','#687579','#b7bfba','#443d35'].includes(color) ? 2 : 0;
+}
+
+function windowOccupancy(x,y,z){
+  // Quantized positions keep room occupancy independent of mesh merge order.
+  let key=Math.imul(Math.round(x*4),0x8da6b343)^
+    Math.imul(Math.round(y*4),0xd8163841)^Math.imul(Math.round(z*4),0xcb1ab31f);
+  key=Math.imul(key^(key>>>16),0x7feb352d);
+  key=Math.imul(key^(key>>>15),0x846ca68b);
+  return ((key^(key>>>16))>>>8)/0x1000000;
 }
 
 function parliamentMaterial(maps={}){
@@ -92,7 +102,10 @@ function parliamentMaterial(maps={}){
 function model(build,place,angle=0){
   const parts=[];
   const parliament=build===reichstagBody || build===dome || build===wallotRoof;
-  function part(g,x,y,z,color){
+  // wallotLight packs the room occupancy threshold and the body or roof role.
+  const roofRole=build===wallotRoof ? 1 : build===dome ? 2 : 0;
+  let bayOccupancy=1;
+  function part(g,x,y,z,color,role=roofRole){
     const geo=g.index?g.toNonIndexed():g;
     const normal=geo.attributes.normal,c=new THREE.Color(color),colors=[];
     for(let j=0;j<normal.count;j++){
@@ -104,11 +117,25 @@ function model(build,place,angle=0){
       // Preserve unshaded colour and finish per part for the single merged draw.
       const surface=new Float32Array(normal.count*4);
       const type=parliamentFinish(color,build===dome);
+      const lighting=new Float32Array(normal.count*4);
+      let occupancy=1;
+      if(role===0 && type===1){
+        // The semicircular fanlight is emitted after the rectangular pane.
+        if(g.type!=='CircleGeometry'){
+          // Both doors in an entrance bay light the same room.
+          const porticoDoor=x < -45 && y===8.68;
+          bayOccupancy=windowOccupancy(x,y,porticoDoor ? Math.round(z/6)*6 : z);
+        }
+        occupancy=bayOccupancy;
+      }
       for(let i=0;i<normal.count;i++){
         c.toArray(surface,4*i);
         surface[4*i+3]=type;
+        lighting[4*i]=occupancy;
+        lighting[4*i+1]=role;
       }
       geo.setAttribute('parliamentSurface',new THREE.BufferAttribute(surface,4));
+      geo.setAttribute('wallotLight',new THREE.BufferAttribute(lighting,4));
     }
     geo.translate(x,y,z);
     if(build===reichstagBody){
@@ -161,7 +188,8 @@ function dome(add){
   const ring=(r,y,t)=>add(new THREE.TorusGeometry(r,t,6,56).rotateX(Math.PI/2),0,y,0,steel);
   const base=24.15;
   add(new THREE.CylinderGeometry(20,21,1,48),0,base+.5,0,'#72797a');
-  add(new THREE.CylinderGeometry(6,1,21,28),0,base+11,0,'#98adbb');
+  // The inverted cone is the mirror above the chamber, separate from dome glazing.
+  add(new THREE.CylinderGeometry(6,1,21,28),0,base+11,0,'#98adbb',3);
   for(let j=0;j<17;j++){
     const t=j*1.318/16;
     ring(20*Math.cos(t),base+1+22.5*Math.sin(t),.18);
@@ -234,7 +262,7 @@ function tower(add){
 }
 
 export function landmarks(scene,redraw){
-  const reichstag=model(reichstagBody,places.reichstag,-.0292);
+  const reichstag=model(reichstagBody,places.reichstag,WALLOT.angle);
   const roof=model(dome,{x:0,z:0});
   const current=roof.geometry;
   const historic=model(wallotRoof,{x:0,z:0}).geometry;

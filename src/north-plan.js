@@ -1,6 +1,8 @@
 // Local coordinates at the southern waterline. Negative z points to the station.
 // Registration and sources are in docs/alignment.md.
-export const basin={x:-1385,z:-636,angle:.51,width:400,length:1200};
+import {HALL,AXIS_ORIGIN} from './alignment.js';
+export const northShift={x:HALL.x-AXIS_ORIGIN.x,z:HALL.z-AXIS_ORIGIN.z};
+export const basin={x:-1385+northShift.x,z:-636+northShift.z,angle:.51,width:400,length:1200};
 const c=Math.cos(basin.angle),s=Math.sin(basin.angle);
 export function northPoint(x,z){
   return {x:basin.x+c*x+s*z,z:basin.z-s*x+c*z};
@@ -45,12 +47,12 @@ export const oldBend=[[-1050,-44],[-1120,-101],[-1154,-166],[-1164,-245],
   [-1199,-329],[-1316,-425],[-1438,-462],[-1557,-439],[-1634,-390],
   [-1693,-309],[-1759,-220],[-1826,-171],[-1929,-121]];
 export function northConflict(x,z,w,d){
-  if(z-d/2>50 || z+d/2< -2300 || x+w/2< -2700 || x-w/2> -800)return false;
+  if(z-d/2>50 || z+d/2< -2300+northShift.z || x+w/2< -2700 || x-w/2> -800)return false;
   const dx=x-basin.x,dz=z-basin.z,u=c*dx-s*dz,v=s*dx+c*dz;
   const a=(c*w+s*d)/2,b=(s*w+c*d)/2;
   if(u+a>=district.left && u-a<=district.right && v+b>=district.back && v-b<=district.front)return true;
   // Quays joining the southern end to the rear of the hall.
-  if(x+w/2>=-1650 && x-w/2<=-1200 && z+d/2>=-760 && z-d/2<=-390)return true;
+  if(x+w/2>=-1650+northShift.x && x-w/2<=-1200+northShift.x && z+d/2>=-760+northShift.z && z-d/2<=-390+northShift.z)return true;
   // Clip each bank segment to the building's X range before testing Z.
   // Do not remove modern blocks on the dry side of a tapered quay.
   const half=w/2+5,depth=d/2+5;

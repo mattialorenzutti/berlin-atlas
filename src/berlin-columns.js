@@ -3,12 +3,11 @@ import {lamps} from './promenade.js';
 import {mergeGeometries,mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Selux Lif at Bebelplatz, adapted to the 2026 walks. Local metres.
-// The two missing south-east bays keep the market roofs clear.
+// Keep the fixtures in the gaps between groups of market bays.
 export const columns=[];
 for(const side of [-1,1]){
-  for(const x of [65,93,121,149,177]){
-    columns.push([side*x,272,0]);
-    if(side<0 || x>95)columns.push([side*x,290,Math.PI]);
+  for(const x of [82,129,182,side<0?222:195]){
+    columns.push([side*x,272,0],[side*x,290,Math.PI]);
   }
   for(const z of [215,241,332,358])columns.push([side*191,z,side*Math.PI/2]);
 }
@@ -98,6 +97,15 @@ export function berlinColumns(parent){
   pool.visible=false;
   // Small, depth-tested halos. Keep the actual light sources on the meshes.
   const centres=[...columns.map(([x,z])=>[x,6.13,z]),...lamps.map(([x,z])=>[x,7.32,z])];
+  const halos=lampHalos(centres);
+  group.add(halos);
+  return setting=>{
+    halos.visible=setting==='night';
+    pool.visible=setting==='late';
+    optics.sunlit.emissiveIntensity=pool.visible || halos.visible?2.4:0;
+  };
+}
+export function lampHalos(centres){
   const halos=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),new THREE.ShaderMaterial({
     transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
     vertexShader:`
@@ -119,11 +127,5 @@ export function berlinColumns(parent){
   }),centres.length);
   centres.forEach(([x,y,z],i)=>halos.setMatrixAt(i,new THREE.Matrix4().makeTranslation(x,y,z)));
   halos.userData.lampHalo=true;
-  halos.visible=false;
-  group.add(halos);
-  return setting=>{
-    halos.visible=setting==='night';
-    pool.visible=setting==='late';
-    optics.sunlit.emissiveIntensity=pool.visible || halos.visible?2.4:0;
-  };
+  return halos;
 }

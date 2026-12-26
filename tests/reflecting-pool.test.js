@@ -2,24 +2,55 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {pool,poolMotion,mirroredView,reflectingPool,poolPass} from '../src/reflecting-pool.js';
-import {civicSquare,crossing,fountain} from '../src/civic-square.js';
-import {historicSquare} from '../src/historic-square.js';
+import {forecourtStudy,gardens} from '../src/forecourt.js';
 
-test('the axial pool is flush and limited to 2026, with clear routes around it',()=>{
-  const civic=civicSquare(true),historic=historicSquare();
-  assert.equal(pool.x,0);
-  assert.equal(pool.y,historic.civicPaving.position.y);
-  assert.equal(crossing.z-crossing.d/2-pool.z-pool.d/2,10);
-  assert.ok(fountain.x-fountain.w/2>pool.w/2);
-  const ray=new THREE.Raycaster(new THREE.Vector3(pool.x,5,pool.z),new THREE.Vector3(0,-1,0));
-  for(const m of [historic.civicPaving,civic.water,historic.group])m.updateMatrixWorld();
-  assert.equal(ray.intersectObject(historic.civicPaving).length,0);
-  assert.ok(ray.intersectObject(civic.water).length);
-  assert.ok(ray.intersectObject(historic.group).length);
-  const visitors=civic.group.getObjectByName('Großer Platz · visitors');
-  const area=new THREE.Box3().setFromObject(civic.water);
-  area.max.y=3;
-  for(const {bounds} of visitors.userData.lampCaster)assert.ok(!area.intersectsBox(bounds));
+test('four open basins share one surface, each with local border coordinates',()=>{
+  const historic=new THREE.Group(),civic=new THREE.Group();
+  const {water,proposal}=forecourtStudy(historic,civic);
+  const {uv,position}=water.geometry.attributes;
+  assert.equal(water.parent,civic);
+  assert.equal(historic.getObjectByName(water.name),undefined);
+  assert.equal(water.position.y,.71);
+  assert.equal(water.userData.poolBounds.length,4);
+  assert.deepEqual(water.userData.poolExtent.toArray(),[78,52]);
+  assert.equal(uv.count,16);
+  for(let i=0;i<4;i++){
+    const corners=[0,1,2,3].map(j=>[uv.getX(i*4+j),uv.getY(i*4+j)]);
+    assert.deepEqual(corners,[[0,1],[1,1],[0,0],[1,0]]);
+    const basin=water.userData.poolBounds[i],garden=gardens[i];
+    assert.equal(water.position.x+basin.min.x+39,garden.x);
+    assert.equal(water.position.z+basin.min.z+26,garden.z);
+  }
+  for(let i=0;i<position.count;i++)assert.ok(Math.abs(position.getY(i))<1e-8);
+  civic.updateMatrixWorld();
+  const rayAt=(x,z)=>new THREE.Raycaster(new THREE.Vector3(x,5,z),new THREE.Vector3(0,-1,0));
+  assert.equal(rayAt(0,water.position.z).intersectObject(water).length,0);
+  for(const {x,z,w} of gardens){
+    assert.ok(rayAt(x,z).intersectObject(water).length);
+    const rim=rayAt(x-w/2+.5,z);
+    assert.equal(rim.intersectObject(water).length,0);
+    assert.ok(rim.intersectObject(proposal,true).length);
+  }
+});
+
+test('island trees use the grove LOD and obey Trees and Pavilion visibility',()=>{
+  const study=forecourtStudy(new THREE.Group(),new THREE.Group());
+  const trees=study.proposal.getObjectByName('Water gardens · island trees');
+  const camera=new THREE.PerspectiveCamera();
+  camera.position.set(131,4,gardens[1].z);
+  assert.ok(study.update(camera,1,true,true));
+  assert.ok(trees.children.some(child=>child.isInstancedMesh && child.count>0));
+  assert.ok(study.reflectors.includes(trees.children[0]));
+  const liveTrunk=trees.children.find(child=>child.count && child.name.includes('trunk'));
+  const matrix=new THREE.Matrix4(),base=new THREE.Vector3();
+  liveTrunk.getMatrixAt(0,matrix);
+  base.setFromMatrixPosition(matrix);
+  assert.ok(Math.abs(trees.localToWorld(base).y-1.17)<1e-6);
+  assert.equal(study.update(camera,1,false,true),false);
+  assert.equal(trees.visible,false);
+  study.proposal.visible=false;
+  assert.equal(study.update(camera,1,true,true),false);
+  assert.equal(trees.visible,false);
 });
 
 test('mirror projection matches the horizontal plane at oblique and vertical angles',()=>{
@@ -28,27 +59,30 @@ test('mirror projection matches the horizontal plane at oblique and vertical ang
   const mirror=new THREE.PerspectiveCamera();
   for(const pitch of [-.3,-Math.PI/2]){
     source.rotation.set(pitch,.18,0,'YXZ');
-    mirroredView(source,mirror);
-    assert.ok(Math.abs(mirror.position.y+source.position.y-2*pool.y)<1e-6);
-    const p=new THREE.Vector3(12,pool.y,241);
+    const waterY=.71;
+    mirroredView(source,mirror,waterY);
+    assert.ok(Math.abs(mirror.position.y+source.position.y-2*waterY)<1e-6);
+    const p=new THREE.Vector3(12,waterY,241);
     const a=p.clone().project(source),b=p.clone().project(mirror);
     assert.ok(Math.abs(a.x-b.x)<1e-6 && Math.abs(a.y+b.y)<1e-6);
   }
 });
 
 test('only visible close water renders, reusing a static view and restoring the target',()=>{
-  const scene=new THREE.Scene(),water=reflectingPool(),plain=water.material;
-  const hall=new THREE.Mesh();
+  const scene=new THREE.Scene(),civic=new THREE.Group();
+  const {water}=forecourtStudy(new THREE.Group(),civic);
+  const plain=water.material,hall=new THREE.Mesh();
   hall.receiveShadow=true;
-  scene.add(water,hall);
+  scene.add(civic,hall);
   const camera=new THREE.PerspectiveCamera(65,1.6,.3,2000);
-  camera.position.set(0,2,266);
+  camera.position.set(gardens[1].x,2,gardens[1].z+28);
   const original={},preset={horizon:0xddddff};
   let output=original,count=0;
   const renderer={capabilities:{maxSamples:4},shadowMap:{enabled:true},getDrawingBufferSize:v=>v.set(2400,1500),
     getRenderTarget:()=>output,setRenderTarget:target=>{output=target},
     render(world,mirror){
       assert.equal(world,scene);
+      assert.ok(Math.abs(mirror.position.y+camera.position.y-2*water.position.y)<1e-6);
       assert.equal(output.width,2400);
       assert.equal(output.height,1500);
       assert.equal(output.samples,4);
@@ -70,6 +104,9 @@ test('only visible close water renders, reusing a static view and restoring the 
   assert.equal(water.material.uniforms.waveTime.value,2);
   assert.ok(!render());
   assert.ok(render('late'));
+  water.visible=false;
+  assert.ok(!render('day'));
+  water.visible=true;
   camera.rotation.y=Math.PI;
   assert.ok(!render());
   camera.position.y=400;

@@ -242,7 +242,7 @@ export function reichstagBody(add){
     front.shape(new THREE.BoxGeometry(18.95,.78,10.1).rotateZ(-s*.356),8.75*s,31.85,4.7,light);
     // Low-relief study of the grouped figures, wreath and shield.
     const relief=(x,y,w,h,tilt=0,c=stone)=>{
-      const g=new THREE.IcosahedronGeometry(1,0).scale(w,h,.36).rotateZ(s*tilt);
+      const g=new THREE.IcosahedronGeometry(1,1).scale(w,h,.36).rotateZ(s*tilt);
       front.shape(g,s*x,y,9.23,c);
     };
     for(const [x,y,k] of [[2.43,30.3,1],[4.58,29.57,.79],[6.39,29.31,.62],[8.28,29.03,.47]]){
@@ -251,15 +251,24 @@ export function reichstagBody(add){
       relief(x+.88*k,y-.69*k,1.36*k,.52*k,.31);
       relief(x+1.68*k,y-.84*k,1.04*k,.32*k,-.24);
       relief(x-.72*k,y+.31*k,.97*k,.23*k,.82,light);
+      for(const offset of [-.23,0,.23]){
+        const fold=new THREE.IcosahedronGeometry(1,1).scale(.078*k,.69*k,.095).rotateZ(s*.38);
+        front.shape(fold,s*(x+offset*k),y,9.55,light);
+      }
       relief(x+.66*k,y+.2*k,.26*k,.88*k,.62,light);
     }
-    for(let i=0;i<9;i++)relief(1.48*Math.sin(.36*i),31.03+1.96*Math.cos(.36*i),.23,.39,-.36*i,light);
+    for(let i=0;i<16;i++){
+      const a=Math.PI*(i+.5)/16;
+      relief(1.48*Math.sin(a),31.03+1.96*Math.cos(a),.15,.33,Math.PI/2-a+(i%2?.37:-.37),light);
+    }
     for(let i=0;i<14;i++)f(s*(.88+i*1.15),34.48-i*.43,9.21,.46,.32,.53,light);
   }
   const shield=new THREE.Shape();
   shield.moveTo(-1.03,1.27);shield.lineTo(1.03,1.27);shield.lineTo(.91,-.57);
   shield.lineTo(0,-1.4);shield.lineTo(-.91,-.57);shield.closePath();
   front.shape(new THREE.ExtrudeGeometry(shield,{depth:.48,bevelThickness:.1,bevelSize:.12,bevelSegments:1}),0,30.94,9.01,stone);
+  const inset=new THREE.ExtrudeGeometry(shield,{depth:.07,bevelEnabled:false}).scale(.88,.88,1);
+  front.shape(inset,0,30.94,9.6,base);
   f(0,26.95,9.05,16.4,1.69,.2,light);
   // Raised metal strokes in a 4 by 6 grid. Read from the western approach.
   const glyphs={

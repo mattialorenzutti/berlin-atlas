@@ -2,7 +2,7 @@
 import {execFileSync} from 'node:child_process';
 import {local,markers,register} from './fig5-registration.mjs';
 import {AXIS_ANGLE,RUNDER_PLATZ} from '../src/alignment.js';
-import {square,entrance,galleries,southJoin} from '../src/square.js';
+import {palaceReturn,hallOutlines,square,entrance,galleries,southJoin} from '../src/square.js';
 import {palaceBlocks} from '../src/palace.js';
 import {river,reaches,waterOutline,basin,northPoint,northWings} from '../src/north-plan.js';
 import {wings} from '../src/precincts.js';
@@ -21,7 +21,7 @@ const rect=({x,z,w,d})=>`<rect x="${x-w/2}" y="${z-d/2}" width="${w}" height="${
 const line=pts=>pts.map(p=>local(p).join(',')).join(' ');
 const north=([x,z])=>{const p=northPoint(x,z);return [p.x,p.z]};
 const corners=({x,z,w,d})=>[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>north([x+a*w/2,z+b*d/2]));
-const blocks=[{x:0,z:0,w:315,d:315},...wings.filter(p=>p.z<500),...palaceBlocks,
+const blocks=[palaceReturn,...hallOutlines,...wings.filter(p=>p.z<500),...palaceBlocks,
   ...galleries.flatMap(g=>[g.gallery,g.pavilion]),southJoin,
   ...[-1,1].map(k=>({x:k*(entrance+21),z:440,w:42,d:74}))];
 const fits={hall:register('hall'),reich:register('reich')};

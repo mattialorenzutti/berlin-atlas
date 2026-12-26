@@ -20,21 +20,21 @@ export async function loadPortico(){
   return {stone,light};
 }
 
-// Sample the first bounce in the local frame of the repeating 8 m bay.
+// Sample the first bounce in the local frame of the repeating 9 m bay.
 // The atlas bands cover treads/landing, risers, shafts and plinths.
 const indirect=`
-  vec2 bay=vec2(mod(porticoPos.x+4.,8.)-4.,porticoPos.z-164.);
+  vec2 bay=vec2(mod(porticoPos.x+4.5,9.)-4.5,porticoPos.z-164.);
   #ifdef STEPS
     float band=porticoN.y>.5 ? 0. : 1.;
-    float s=porticoPos.x/8.+.5;
+    float s=porticoPos.x/9.+.5;
     float t=band==0. ? (bay.y+5.)/20. : (bay.y-3.12)/11.88;
     float coverage=1.-smoothstep(75.,79.,abs(porticoPos.x));
   #else
-    float s=atan(bay.x,bay.y)/6.2831853;
+    float s=atan(abs(bay.x)-1.85,bay.y)/6.2831853;
     #ifdef SHAFT
-      float band=2., t=(porticoPos.y-10.)/46.;
+      float band=2., t=(porticoPos.y-8.)/28.;
     #else
-      float band=3., t=(porticoPos.y-6.)/4.;
+      float band=3., t=(porticoPos.y-6.)/2.;
     #endif
     float coverage=front;
   #endif
@@ -90,7 +90,7 @@ function variant(kind,original,maps,sun,late,bounce){
         // Two courses of blocks under each circular drum.
         float course=floor(porticoPos.y);
         float across=vNormalMapUv.x+.5*course;
-        vec2 mineralUV=vNormalMapUv+vec2(.41*course,.31*floor(porticoPos.x/8.+.5));
+        vec2 mineralUV=vNormalMapUv+vec2(.41*course,.31*floor(porticoPos.x/9.+.5));
         vec2 joint=vec2(across,porticoPos.y);
         vec2 width=max(fwidth(joint),vec2(.0001));
         vec2 edge=abs(fract(joint+.5)-.5);

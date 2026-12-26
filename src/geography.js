@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import {aerialLayer,location,nearest,pool} from './stream.js';
 import {customBuilding} from './landmarks.js';
 import {conflicts,potsdamerRecord} from './scenario.js';
+import {markWater,waterBounds} from './water-geometry.js';
 
 // Match the three records in potsdamer-towers.glb by the same decimetre
 // bounds as the LoD2 tiles. Only split them out for drawing, never for walking.
@@ -20,8 +21,14 @@ async function binary(name) {
 // Put central triangles first so nearby mobile views can skip the rest
 // with a single draw range. Test the entire bounding box, including bridges
 // whose endpoints can both lie beyond the central district.
-export function landscapeVertices(xy,y,partition){
+const flowAngles=Array.from({length:256},(_,i)=>{
+  const angle=i*Math.PI/128;
+  return [Math.cos(angle),Math.sin(angle)];
+});
+
+export function landscapeVertices(xy,y,partition,angles){
   const vertices=new Float32Array(xy.length/2*3);
+  const flow=angles && new Float32Array(xy.length);
   let front=0,back=vertices.length;
   for(let j=0;j<xy.length;j+=6){
     const remote=partition && (Math.min(xy[j],xy[j+2],xy[j+4])>4000 ||
@@ -31,18 +38,23 @@ export function landscapeVertices(xy,y,partition){
     let k=remote?(back-=9):front;
     if(!remote)front+=9;
     for(let i=j;i<j+6;i+=2){
+      if(flow)flow.set(flowAngles[angles[i/2]],k/3*2);
       vertices[k++]=xy[i];
       vertices[k++]=y;
       vertices[k++]=xy[i+1];
     }
   }
-  return {vertices,centreCount:front/3};
+  return {vertices,centreCount:front/3,flow};
 }
 export async function addLandscape(scene,partition=false) {
   const palette = {green:0x305342, roads:0x525258, water:0x207eaa, bridges:0x85858a};
   await Promise.all(Object.entries(palette).map(async ([name,color],i)=>{
-    const xy = new Int16Array(await binary(name));
-    const {vertices,centreCount}=landscapeVertices(xy,-.15+.04*i,partition);
+    const [data,flowData]=await Promise.all([
+      binary(name),name==='water'?binary('water-flow').catch(()=>null):null
+    ]);
+    const xy=new Int16Array(data);
+    const angles=flowData?.byteLength===xy.length/2?new Uint8Array(flowData):null;
+    const {vertices,centreCount,flow}=landscapeVertices(xy,-.15+.04*i,partition,angles);
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position',new THREE.BufferAttribute(vertices,3));
     const material = new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide,depthWrite:false});
@@ -50,6 +62,10 @@ export async function addLandscape(scene,partition=false) {
     if(partition)mesh.userData.centreCount=centreCount;
     mesh.renderOrder = i-5;
     scene.add(mesh);
+    if(name==='water'){
+      markWater(mesh,'river',flow);
+      mesh.userData.waterBounds=waterBounds(vertices);
+    }
   }));
 }
 

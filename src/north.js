@@ -1,7 +1,9 @@
+import {riverGardens} from './river-gardens.js';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {basin,district,northWings,oldBend,river,reaches,banks,waterOutline} from './north-plan.js';
+import {northShift,basin,district,northWings,oldBend,river,reaches,banks,waterOutline} from './north-plan.js';
 import {addGermaniaFacades} from './germania-facades.js';
+import {markWater,reachFlow} from './water-geometry.js';
 
 // Bake diffuse tones into a small number of static meshes like the southern plan.
 function batch(parent,material){
@@ -126,11 +128,17 @@ function waterfront(group,ground){
   const water=new THREE.PlaneGeometry(width,length,48,120).rotateX(-Math.PI/2);
   const points=water.attributes.position;
   const ink=new THREE.Color('#207eaa'),tint=[];
+  const flow=new Float32Array(points.count*2),edge=new Float32Array(points.count);
+  const flowX=-Math.sin(basin.angle),flowZ=-Math.cos(basin.angle);
   for(let i=0;i<points.count;i++){
     const x=points.getX(i),z=points.getZ(i);
     const shore=Math.min(width/2-Math.abs(x),length/2-Math.abs(z));
     const tone=1-.46*Math.exp(-shore/13)+.055*Math.cos(z/150);
     tint.push(ink.r*tone,ink.g*tone,ink.b*tone);
+    const fade=THREE.MathUtils.clamp(shore/28,0,1);
+    edge[i]=fade*fade*(3-2*fade);
+    flow[i*2]=flowX;
+    flow[i*2+1]=flowZ;
   }
   water.setAttribute('color',new THREE.Float32BufferAttribute(tint,3));
   const surface=new THREE.Mesh(water,new THREE.MeshBasicMaterial({vertexColors:true}));
@@ -138,6 +146,9 @@ function waterfront(group,ground){
   surface.renderOrder=2;
   surface.name='Großes Becken';
   group.add(surface);
+  markWater(surface,'basin',flow,edge);
+  surface.updateWorldMatrix(true,false);
+  surface.userData.waterBounds=[water.boundingBox.clone().applyMatrix4(surface.matrixWorld)];
   // Stone landings and parallel walks along the two quays.
   for(const side of [-1,1]){
     for(const stop of [-252,-602,-952]){
@@ -193,25 +204,42 @@ function diversion(project,baseMaterial){
     land.add(new THREE.CylinderGeometry(53,53,.04,24),x,.024,z,fill);
   }
   // Raise the two garden strips above the hall approach.
-  land.box(-1425,.12,-575,234,.04,370,'#aaa490');
+  const quayX=-1425+northShift.x,quayZ=-575+northShift.z;
+  land.box(quayX,.12,quayZ,234,.04,370,'#aaa490');
   for(const side of [-1,1]){
-    land.box(-1425+side*171,.12,-575,108,.04,370,'#aaa490');
+    land.box(quayX+side*171,.12,quayZ,108,.04,370,'#aaa490');
     for(const offset of [-24.5,24.5]){
-      land.box(-1425+side*162+offset,.245,-506,41,.04,158,'#536653');
+      land.box(quayX+side*162+offset,.245,quayZ+69,41,.04,158,'#536653');
     }
   }
   // Cover the sliver of the modern channel south of the western quay.
   // Stop at the palace garden, whose paving sits above this infill.
-  land.box(-1980,.07,-75,190,.05,43,fill);
+  riverGardens(land);
+  // Close the triangle between the contemporary river edge and the
+  // west quay, stopping on the actual shoreline at the downstream end.
+  const seam=[[-2110,-21],[-2078,-37],[-2062,-94],[-1905,-86.5],
+    [-1905,-52],[-2001,-54],[-2096,-28]];
+  const cap=new THREE.Shape(seam.map(([x,z])=>new THREE.Vector2(x,-z)));
+  land.add(new THREE.ShapeGeometry(cap).rotateX(-Math.PI/2),0,.13,0,'#536d50');
+  const exposed=[];
   for(const reach of reaches){
     const outline=waterOutline(reach).map(([x,z])=>new THREE.Vector2(x,-z));
     const water=new THREE.ShapeGeometry(new THREE.Shape(outline)).rotateX(-Math.PI/2);
-    land.add(water,0,.24,0,'#207eaa');
+    const surface=batch(project,baseMaterial);
+    surface.add(water,0,.24,0,'#207eaa');
+    exposed.push([surface,reach]);
     for(const bank of banks(reach)){
       for(let i=1;i<bank.length;i++){
         segment(bank[i-1],bank[i],8,.36,'#c9c1ac');
         segment(bank[i-1],bank[i],1.4,.47,'#f3e8cd');
       }
+    }
+    // Short returns blend into the banks of the present channel.
+    const [ex,en,es]=reach.at(-1);
+    const tie=ex< -1500?[[-2138,-64],[-2138,-3]]:[[-851,-56],[-851,-5]];
+    for(const [i,z] of [en,es].entries()){
+      segment([ex,z],tie[i],6,.36,'#c9c1ac');
+      segment([ex,z],tie[i],1.4,.47,'#f3e8cd');
     }
     const [x,n,s]=reach[0];
     // Indicative segmental stone vault. The dark recess marks where the
@@ -238,12 +266,21 @@ function diversion(project,baseMaterial){
     }
   }
   land.finish();
+  for(const [surface,reach] of exposed){
+    const mesh=surface.finish();
+    const direction=Math.sign(reach[0][0]-reach[1][0]);
+    mesh.name='Spree daylight reach';
+    markWater(mesh,'river',reachFlow(mesh.geometry.attributes.position,reach,direction));
+    mesh.updateWorldMatrix(true,false);
+    mesh.userData.waterBounds=[mesh.geometry.boundingBox.clone().applyMatrix4(mesh.matrixWorld)];
+  }
   const path=new THREE.LineCurve3(...river.slice(1,-1).map(([x,z])=>new THREE.Vector3(x,-8,z)));
   // Both map and aerial backgrounds have depth writes off. A depth-only lid
   // keeps the buried channel below either surface without repainting streets.
-  const lid=new THREE.Mesh(new THREE.PlaneGeometry(820,240).rotateX(-Math.PI/2),
+  // Stop at world Z −149, clear of the museum stair beneath the pavilion.
+  const lid=new THREE.Mesh(new THREE.PlaneGeometry(820,218).rotateX(-Math.PI/2),
     new THREE.MeshBasicMaterial({colorWrite:false}));
-  lid.position.set(-1470,-.18,-51);
+  lid.position.set(-1470,-.18,-40);
   lid.renderOrder=-.5;
   project.add(lid);
   const tube=new THREE.TubeGeometry(path,60,1,12);

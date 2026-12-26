@@ -6,6 +6,7 @@ const script=fileURLToPath(new URL('./scripts/check_fig5.mjs',import.meta.url));
 const diagram=()=>execFileSync(process.execPath,[script,'--public'],{encoding:'utf8'});
 
 export default {
+  build:{rollupOptions:{input:{atlas:'index.html',prachtallee:'prachtallee.html'}}},
   // Keep the loader beside its module-relative Basis JS/WASM URLs in dev.
   optimizeDeps:{exclude:['three/addons/loaders/KTX2Loader.js']},
   plugins:[{

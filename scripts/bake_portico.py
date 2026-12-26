@@ -40,14 +40,14 @@ def travertine(n=768):
     save('travertine.png', [slope(1), slope(0), tone])
 
 
-# A repeating 8 m bay. Local z=0 crosses the column axes. Trace against
+# A repeating 9 m bay. Local z=0 crosses the column axes. Trace against
 # the back wall, soffit, neighbouring columns, landing, stair slope and plaza.
 def trace(x, y, z, dx, dy, dz):
     far = 1e4
     def plane(t, inside=True):
         return np.where((t > .002) & inside, t, far)
     wall = plane((-5-z)/dz)
-    roof = (58-y)/dy
+    roof = (38-y)/dy
     cap = plane(roof, z+roof*dz < 5)
     ground = (.5-y)/dy
     deck = (6-y)/dy
@@ -61,10 +61,10 @@ def trace(x, y, z, dx, dy, dz):
     ny = (dist == floor)*1. + (dist == stairs)/np.hypot(1, slope)
     nz = (dist == wall)*1. + (dist == stairs)*slope/np.hypot(1, slope)
     a = dx*dx+dz*dz
-    for centre in (-8, 0, 8):
+    for centre in (-10.85, -7.15, -1.85, 1.85, 7.15, 10.85):
         px = x-centre
         b = px*dx+z*dz
-        for radius, bottom, top in [(2.9, 6, 10), (2.24, 10, 58)]:
+        for radius, bottom, top in [(1.68, 6, 8), (1.43, 8, 38)]:
             det = b*b-a*(px*px+z*z-radius*radius)
             t = (-b-np.sqrt(np.maximum(0, det)))/a
             h = y+t*dy
@@ -89,7 +89,7 @@ def bake(n=64, samples=512):
     for band in range(4):
         for t in (np.arange(n)+.5)/n:
             if band < 2:
-                x = (s-.5)*8
+                x = (s-.5)*9
                 z = -5+20*t if band == 0 else 3.12+11.88*t
                 y = min(6, .5+(15-z)*5.5/11.88)
                 dx, dy, dz = (u, w, v) if band == 0 else (u, v, w)
@@ -98,8 +98,8 @@ def bake(n=64, samples=512):
                     z += .18
             else:
                 sn, cs = np.sin(2*np.pi*s), np.cos(2*np.pi*s)
-                radius, y = (2.25, 10+46*t) if band == 2 else (2.91, 6+4*t)
-                x, z = radius*sn, radius*cs
+                radius, y = (1.44, 8+28*t) if band == 2 else (1.69, 6+2*t)
+                x, z = 1.85+radius*sn, radius*cs
                 dx, dy, dz = cs*u+sn*w, v, cs*w-sn*u
             dist, nx, ny, nz = trace(x, y, z, dx, dy, dz)
             sky = dist >= 1e4
@@ -114,7 +114,7 @@ def bake(n=64, samples=512):
                 px = (x+dist*dx+.01*nx)[use]
                 py = (y+dist*dy+.01*ny)[use]
                 pz = (z+dist*dz+.01*nz)[use]
-                visible = trace((px+4)%8-4, py, pz, sx, sy, sz)[0] >= 1e4
+                visible = trace((px+4.5)%9-4.5, py, pz, sx, sy, sz)[0] >= 1e4
                 energy = np.zeros_like(dist)
                 energy[use] = cosine[use]*visible
                 light.append(energy.mean(axis=1))

@@ -79,3 +79,10 @@ export function relief(map,depth){
   const strength=Math.min(.56,depth*9);
   return {normalMap,normalScale:new THREE.Vector2(strength,strength),roughnessMap:detail};
 }
+
+// Independent of the night-only pavement bake. Golden hour keeps the sun,
+// sky reflections and shadows while the first interior lights come on.
+export function interiorLevel(setting,civic){
+  const intensity=setting==='night'?1:setting==='late'?.39:0;
+  return intensity*(civic?1:.68);
+}

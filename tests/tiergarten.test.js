@@ -56,7 +56,7 @@ test('new roads, median and footways agree with walking heights and clear the ci
   const blocked=walkerCollision({germania:true,modern:false});
   for(const [x,z,expected] of [[0,800,.48],[21,800,.4],[40,800,.46],[0,southJunction,.4],
     [-225,1096,.28],[128,1123,.28],[289,1114,.27],[-448,1140,.27],[159,1401,.31],
-    [140,938,.24],[-199,866,.24],[0,crossingAt(0)+19,.3],[-371,1231,.21],[-450,469,.32]]){
+    [140,938,.24],[-199,866,.24],[0,crossingAt(0)+19,.4],[-371,1231,.21],[-450,469,.32]]){
     const p=pointOnAxis(z,x);
     assert.ok(conflicts(p.x,p.z,1,1),[x,z].join());
     assert.ok(!blocked(p.x,p.z));
@@ -94,7 +94,9 @@ test('all six approaches connect to the ring and remain walkable under the repla
       verify(x===0?15:x*k,RUNDER_PLATZ.z+v*k,x===0&&radius>74?'avenue':radius<86?'ring':'street');
     }
   }
-  verify(0,1530,'stone');
+  verify(40,1530,'stone');
+  const centre=pointOnAxis(RUNDER_PLATZ.z);
+  assert.ok(blocked(centre.x,centre.z),'Apollo basin');
   verify(173,1600,'street');
   verify(-198,1510,'street');
   verify(-204,1650,'street');
@@ -143,7 +145,10 @@ test('all traced courts are open in the 3D roofs, masked in the city and clear f
       const hit=ray.intersectObject(mesh).find(h=>h.object.visible);
       assert.ok(conflicts(p.x,p.z,1,1),name);
       assert.equal(blocked(p.x,p.z),roof,name);
-      if(roof)assert.ok(Math.abs(hit.point.y-h)<.001,name);
+      if(roof){
+        const auditorium=name==='West crescent' && Math.hypot(x+143,z-RUNDER_PLATZ.z)<15;
+        assert.ok(Math.abs(hit.point.y-(auditorium?34.19:h))<.001,name);
+      }
       else{
         assert.equal(hit,undefined,name);
         assert.equal(floorAt(p.x,p.z,true),.2,name);
@@ -165,4 +170,25 @@ test('the southeast street frontage and the long yard follow the registered Ulls
   matches(island.outer,[[768,586],[830,600]]);
   matches(court.outer,[[763,599],[826,614],[808,673],[751,646]]);
   matches(court.holes[0],[[785,612],[801,616],[789,658],[774,650]]);
+});
+
+test('park lamps leave the walks, crossings and tree crowns clear in both eras',async()=>{
+  const {avenueLights,trees2026,surfaceHeight}=await import('../src/tiergarten-plan.js');
+  assert.equal(avenueLights.length,66);
+  for(const modern of [false,true]){
+    const blocked=walkerCollision({germania:true,modern});
+    for(const [x,z] of avenueLights){
+      const p=pointOnAxis(z,x);
+      assert.ok(blocked(p.x,p.z));
+      assert.ok((modern?trees2026:parkTrees).every(([u,v])=>Math.hypot(x-u,z-v)>5));
+      assert.equal(surfaceHeight(x,z,modern),.46);
+    }
+    for(let x=-40;x<=40;x++){
+      for(const z of [898,1069]){
+        const p=pointOnAxis(z,x);
+        assert.ok(!blocked(p.x,p.z));
+        if(modern && Math.abs(x)<33)assert.ok(floorAt(p.x,p.z,true,true)<.46);
+      }
+    }
+  }
 });

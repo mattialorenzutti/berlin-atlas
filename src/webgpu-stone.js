@@ -1,6 +1,6 @@
 import {Fn,If,Loop,Break,float,vec2,vec3,max,texture,positionView,positionWorld,cameraPosition,dFdx,dFdy,smoothstep,normalMap,uv,clamp} from 'three/tsl';
 import {MeshStandardNodeMaterial} from 'three/webgpu';
-import {AXIS_ANGLE,HALL} from './alignment.js';
+import {AXIS_ANGLE,AXIS_ORIGIN} from './alignment.js';
 import {lampBounds} from './lamp-shadows.js';
 
 const c=Math.cos(AXIS_ANGLE),s=Math.sin(AXIS_ANGLE);
@@ -51,7 +51,7 @@ export function granite(lit,mobile,lamps){
   node.normalNode=normalMap(texture(lit.normalMap,coords).grad(...grad),vec2(1.65));
   node.aoNode=packed.r;
   if(lamps){
-    const point=local(positionWorld.sub(vec3(HALL.x,0,HALL.z)));
+    const point=local(positionWorld.sub(vec3(AXIS_ORIGIN.x,0,AXIS_ORIGIN.z)));
     const st=point.sub(vec2(lampBounds.x,lampBounds.y)).div(vec2(lampBounds.z,lampBounds.w));
     node.emissiveNode=texture(lamps,st).r.mul(node.colorNode).mul(vec3(1.275,.70,.33));
   }

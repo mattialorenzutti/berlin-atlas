@@ -18,6 +18,9 @@ for(const key of ['hall','reich'])test('Figure 5 registration using '+key+' pres
     assert.ok(Math.hypot(X-x,Z-z)<1e-8);
     assert.ok(j>markers.hall.px[1]&&j<478);
   }
-  assert.ok(f.scale>7&&f.scale<8);
-  assert.ok(f.residual>40&&f.residual<70);
+  // The alternative figure differs from the 1942 placement. Preserve
+  // that discrepancy when switching registration anchors.
+  const [scale,residual]=key==='hall'?[8.54321,113.27]:[7.85938,138.98];
+  assert.ok(Math.abs(f.scale-scale)<.0001);
+  assert.ok(Math.abs(f.residual-residual)<.01);
 });

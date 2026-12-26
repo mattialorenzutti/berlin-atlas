@@ -1,10 +1,11 @@
 import {ARCH,AXIS_ANGLE} from './alignment.js';
 import {atmosphericSky,lightPass} from './atmosphere.js';
 import {poolPass} from './reflecting-pool.js';
+import {waterwayPass} from './webgl-waterways.js';
 import {SunLight} from 'three/addons/lights/SunLight.js';
 import {bakeLampLight,lampBounds} from './lamp-shadows.js';
 import {applyNight,night} from './night.js';
-import {skyProbe,plazaWeight} from './plaza-light.js';
+import {skyProbe,plazaWeight,interiorLevel} from './plaza-light.js';
 import {ambientOcclusion} from './occlusion.js';
 import * as THREE from 'three';
 
@@ -40,7 +41,7 @@ export const presets={night,
 export function lighting(scene,renderer,roots,compact,precincts,square){
   const pavement={value:null};
   const ao=ambientOcclusion();
-  const nightLevel={value:0};
+  const nightLevel={value:0},interior={value:new THREE.Vector2()};
   const grade={value:0},graded=new WeakSet();
   // A soft shoulder retains colour in bright masonry and metal glints.
   function finishLight(material){
@@ -50,7 +51,7 @@ export function lighting(scene,renderer,roots,compact,precincts,square){
     material.customProgramCacheKey=()=>key+'-plaza-light-'+(material.userData.nightKind || 'surface');
     material.onBeforeCompile=function(shader,renderer){
       build.call(this,shader,renderer);
-      applyNight(shader,nightLevel,material.userData.nightKind,pavement,lampBounds);
+      applyNight(shader,nightLevel,material.userData.nightKind,pavement,lampBounds,interior);
       shader.uniforms.plazaGrade=grade;
       shader.uniforms.skyField=haze.material.uniforms.noiseMap;
       shader.uniforms.sunDir=haze.material.uniforms.solar;
@@ -97,10 +98,13 @@ export function lighting(scene,renderer,roots,compact,precincts,square){
   sun.shadow.autoUpdate=false;
   renderer.shadowMap.type=THREE.PCFShadowMap;
   scene.add(sun,sky,haze);
+  const waterways=waterwayPass(renderer,scene,sun,sky,haze,mobile);
   sun.visible=sky.visible=false;
   let reflect;
   if(square){
-    const objects=[sun,sky,haze,precincts,...square.reflectors];
+    // The district mesh includes the continuous subfloor. Seen from below
+    // the water it hides the sky, so reflect the elevations separately.
+    const objects=[sun,sky,haze,...square.reflectors];
     precincts.getObjectByName('Große Halle · exterior').traverse(obj=>{
       if(obj.isMesh)objects.push(obj);
     });
@@ -142,6 +146,7 @@ export function lighting(scene,renderer,roots,compact,precincts,square){
   function render(camera,target,setting,occlusion=false,plaza=false,breezeOnly=false,civic=false,rays=true,print=false,moving=false,motionScale=mobile ? .75 : 1){
     const fast=moving && (mobile || motionScale<1);
     const scale=fast ? motionScale : 1;
+    interior.value.set(interiorLevel(setting,civic),Number(civic));
     nightLevel.value=setting==='night'?(civic?2:1):0;
     if(nightLevel.value===2 && precincts && !pavement.value)pavement.value=bakeLampLight(precincts,compact);
     const preset=presets[setting];
@@ -192,10 +197,16 @@ export function lighting(scene,renderer,roots,compact,precincts,square){
       Math.abs(camera.fov-shadowFov)<1 && shadowPosition.distanceToSquared(camera.position)<2.25 &&
       shadowRotation.angleTo(camera.quaternion)<.035;
     const key=[setting,reach,...camera.position,...camera.quaternion,...camera.projectionMatrix.elements].join('/');
-    const saved=[];
+    const saved=[],water=[];
     let layout='';
     // Tiles arrive asynchronously. Never retain displaced or evicted meshes.
     for(const root of roots)root.traverseVisible(obj=>{
+      if(obj.isMesh && obj.userData.waterKind){
+        water.push([obj,obj.material,obj.receiveShadow]);
+        obj.receiveShadow=true;
+        obj.material=waterways.surface(obj);
+        return;
+      }
       if(!obj.isMesh || obj.material.transparent ||
          !(obj.material.isMeshBasicMaterial || obj.material.sunlit))return;
       const caster=!obj.userData.receiveOnly && !obj.userData.noSunCast;
@@ -207,6 +218,8 @@ export function lighting(scene,renderer,roots,compact,precincts,square){
         obj.material.envMap=probes.get(setting);
         obj.material.envMapIntensity=weight*(setting==='day' ? .48 : .38);
       }
+      if(obj.name==='Bronze trim' && obj.parent?.name==='Große Halle · exterior' && obj.material.isMeshStandardMaterial)
+        obj.material.userData.nightKind='hallBronze';
       finishLight(obj.material);
       ao.prepare(obj.material);
       obj.castShadow=obj.material.depthWrite && caster;
@@ -226,8 +239,10 @@ export function lighting(scene,renderer,roots,compact,precincts,square){
     try{
       // Leaves are excluded from the opaque depth pass. With a stationary
       // camera the breeze can reuse that pass and the cached shadow map.
-      const captured=civic && reflect?.capture(camera,preset,setting,()=>ao.capture(renderer,scene,camera,saved,0),scale);
-      if(captured || !breezeOnly)ao.capture(renderer,scene,camera,saved,strength);
+      const disableAO=()=>ao.capture(renderer,scene,camera,saved,0);
+      const captured=civic && reflect?.capture(camera,preset,setting,disableAO,scale);
+      const riverView=waterways.capture(camera,saved,setting,breezeOnly,disableAO,scale);
+      if(captured || riverView || !breezeOnly)ao.capture(renderer,scene,camera,saved,strength);
       if(renderer.isWebGLRenderer){
         // Keep both targets alive so touch gestures don't reallocate framebuffers.
         if(fast){
@@ -243,6 +258,10 @@ export function lighting(scene,renderer,roots,compact,precincts,square){
       }else renderer.render(scene,camera);
     }
     finally{
+      for(const [mesh,material,receive] of water){
+        mesh.material=material;
+        mesh.receiveShadow=receive;
+      }
       for(const [obj,material,cast,receive] of saved){
         obj.material=material;
         obj.castShadow=cast;

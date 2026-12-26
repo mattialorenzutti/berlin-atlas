@@ -115,7 +115,7 @@ test('historic paving switches finishes and protects the east colonnades',async(
   assert.ok(Math.abs(ray.intersectObject(group)[0].point.y-.54)<.001);
 });
 
-test('1942 lanterns flank the hall without entering the stair flight',async()=>{
+test('1942 lanterns flank the hall and leave the stairs and widening clear',async()=>{
   const {historicSquare}=await import('../src/historic-square.js');
   const {steps,treadEdge}=await import('../src/hall-exterior.js');
   const {group}=historicSquare();
@@ -129,9 +129,14 @@ test('1942 lanterns flank the hall without entering the stair flight',async()=>{
     point.fromBufferAttribute(fixtures,i);
     assert.ok(!flight.containsPoint(point),'fixture on stairs at '+point.toArray());
   }
-  for(const x of [-100,100]){
-    const ray=new THREE.Raycaster(new THREE.Vector3(x,15,172),new THREE.Vector3(0,-1,0));
-    assert.ok(ray.intersectObject(group)[0].point.y>3);
+  function height(x,z){
+    const ray=new THREE.Raycaster(new THREE.Vector3(x,15,z),new THREE.Vector3(0,-1,0));
+    return ray.intersectObject(group)[0].point.y;
+  }
+  for(const side of [-1,1]){
+    for(let z=-14;z<=154;z+=24)assert.ok(height(side*172,z)>3);
+    for(const x of [100,124,148,172])assert.ok(Math.abs(height(side*x,172)-.54)<1e-5);
+    assert.ok(height(side<0?-225:199,196)>3);
   }
 });
 
@@ -163,9 +168,9 @@ test('Reichstag west wings have five arched bays and Foster glazing leaves an op
   assert.equal(panes.visible,true);
 });
 
-test('2026 paving stops at the lawns, crossing and fountain with both finishes',async()=>{
+test('2026 paving fills both former basins and stops at the lawns and crossing with both finishes',async()=>{
   const {historicSquare}=await import('../src/historic-square.js');
-  const {lawns,crossing,fountain}=await import('../src/civic-square.js');
+  const {lawns,crossing}=await import('../src/civic-square.js');
   const {civicPaving,setMaterials}=historicSquare();
   civicPaving.updateMatrixWorld();
   const ray=new THREE.Raycaster(new THREE.Vector3(),new THREE.Vector3(0,-1,0));
@@ -181,10 +186,10 @@ test('2026 paving stops at the lawns, crossing and fountain with both finishes',
       assert.ok(!paved((x+a)/2,(z+b)/2));
       assert.ok(paved(x-1,z+1));
     }
-    for(const {x,z,d} of [crossing,fountain]){
-      assert.ok(!paved(x,z));
-      assert.ok(paved(x,z+d/2+1));
-    }
+    assert.ok(!paved(crossing.x,crossing.z));
+    assert.ok(paved(crossing.x,crossing.z+crossing.d/2+1));
+    assert.ok(paved(0,237.5));
+    assert.ok(paved(35,235));
     assert.ok(paved(0,210));
   }
 });

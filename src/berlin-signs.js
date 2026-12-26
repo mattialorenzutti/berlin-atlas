@@ -1,9 +1,12 @@
+import {marketBays,marketAisle,canopyWidth,canopyDepth} from './market-plan.js';
 import {streetDetails} from './berlin-furniture.js';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {boulevardBlocks} from './boulevard-plan.js';
 import {wings} from './precincts.js';
 import {palaceBlocks} from './palace.js';
-import {AXIS_ANGLE,HALL} from './alignment.js';
+import {forecourt,hallOutlines} from './square.js';
+import {HALL_Z,AXIS_ANGLE,AXIS_ORIGIN} from './alignment.js';
 import {reaches,waterOutline} from './north-plan.js';
 
 // Local metres, +Z south. See docs/wayfinding.md for sources and assumptions.
@@ -13,10 +16,10 @@ export const maps=[
   {x:191,z:269,y:.52,angle:-Math.PI/2,name:'Reichstag',en:'Reichstag building'}
 ];
 const sites=[
-  ['Große Halle','Great Hall',0,179],
+  ['Große Halle','Great Hall',0,HALL_Z+179],
   ['Reichstag','Reichstag building',206,264],
   ['Ausstellung','Exhibition',-207,251],
-  ['Wochenmarkt','Weekly market',39,298],
+  ['Wochenmarkt','Weekly market',56,marketAisle],
   ['Südzugang','South entrance',-34.65,451]
 ];
 // Via the two open promenades. Arrows point to the next turn.
@@ -26,10 +29,10 @@ export const posts=[
     [0,[-42,191]],[1,[191,268]],[2,[-211,268],[-211,251]],[4,[-42,392],[-37,397],[-37,451]]
   ]},
   {x:190,z:294,routes:[
-    [1,[190,264]],[3,[100,294],[100,298]],[0,[190,190]],[4,[190,385],[-37,385],[-37,451]]
+    [1,[190,264]],[3,[182,294],[182,marketAisle]],[0,[190,190],[148,190]],[4,[190,385],[-37,385],[-37,451]]
   ]},
   {x:-31,z:387,routes:[
-    [0,[-31,191]],[1,[-31,282],[191,282]],[2,[-210,387],[-210,251]],[3,[-31,298]]
+    [0,[-31,191]],[1,[-31,282],[191,282]],[2,[-210,387],[-210,251]],[3,[-31,marketAisle]]
   ]}
 ];
 export function routeInfo(post,[index,...turns]){
@@ -69,26 +72,37 @@ function drawMap(c,site,lawns,left,top,w,radius){
   c.translate(left+w/2,top+w/2);c.scale(k,k);c.translate(-site.x,-site.z);
   rect(c,-1080,480,990,490,'#c9dcb8');
   rect(c,-51,402,102,1000,white);
+  rect(c,-forecourt.w/2,forecourt.z-forecourt.d/2,forecourt.w,forecourt.d,'#fffcf5');
   rect(c,-242,158,452,247,'#fffcf5');
   rect(c,-224,272,420,19,'#eae6da');
   for(const [[x,z],,[a,b]] of lawns)rect(c,x,z,a-x,b-z,'#a8ca86');
-  rect(c,24,219,21,33,'#70bad3');
-  c.save();c.rotate(AXIS_ANGLE);c.translate(-HALL.x,-HALL.z);
+  for(const {x,z} of marketBays)
+    rect(c,x-canopyWidth/2,z-canopyDepth/2,canopyWidth,canopyDepth,'#997757');
+  c.save();c.rotate(AXIS_ANGLE);c.translate(-AXIS_ORIGIN.x,-AXIS_ORIGIN.z);
   for(const reach of reaches){
     c.beginPath();
     for(const [x,z] of waterOutline(reach))c.lineTo(x,z);
     c.closePath();c.fillStyle='#8fc9e0';c.fill();
   }
   c.restore();
+  for(const {outer,holes} of boulevardBlocks){
+    c.beginPath();
+    for(const ring of [outer,...holes]){
+      c.moveTo(...ring[0]);
+      for(const [x,z] of ring.slice(1))c.lineTo(x,z);
+      c.closePath();
+    }
+    c.fillStyle='#bac1c2';c.fill('evenodd');
+  }
   for(const {x,z,w,d} of [...wings,...palaceBlocks])rect(c,x-w/2,z-d/2,w,d,'#bac1c2');
-  rect(c,-155,-155,310,310,'#a1abb2');
-  dot(c,0,0,133,'#87979e');
-  rect(c,-87,155,174,24,'#c7cdcf');
+  for(const {x,z,w,d} of hallOutlines)rect(c,x-w/2,z-d/2,w,d,'#a1abb2');
+  dot(c,0,HALL_Z,133,'#87979e');
+  rect(c,-87,HALL_Z+155,174,24,'#c7cdcf');
   rect(c,228,194,96,138,'#9ca9ae');
   for(const z of [227,298])rect(c,250,z,52,23,'#edeae4');
   for(const x of [-86,44])rect(c,x,403,42,74,'#a1abb2');
   if(radius===500){
-    type(c,'Große Halle',0,8,26,white,true,'center');
+    type(c,'Große Halle',0,HALL_Z+126,22,ink,true,'center');
     type(c,'Großer Platz',-36,290,18,ink,true,'center');
     type(c,'Reichstag',276,270,18,ink,true,'center');
     type(c,'Tiergarten',-320,609,24,'#4b7043',false,'center');

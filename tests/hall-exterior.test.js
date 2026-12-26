@@ -76,6 +76,10 @@ test('copper oxidises and stone keeps matching relief and roughness across eras'
   update(1942,true);
   const roof=material('Seamed dome'),walls=material('Ashlar walls');
   const {metalness,roughness}=roof;
+  const ribs=group.getObjectByName('Copper ribs');
+  assert.ok(material('Copper ribs').normalMap);
+  assert.ok(ribs.geometry.attributes.uv.getY(960)>25);
+  for(const name of ['Metalwork','Rails and entrance doors'])assert.ok(material(name).map);
   assert.equal(roof.normalMap.repeat.x,roof.map.repeat.x);
   assert.notEqual(walls.normalMap.image.data,walls.roughnessMap.image.data);
   assert.equal(walls.normalMap.image.width,walls.roughnessMap.image.width);
@@ -86,4 +90,51 @@ test('copper oxidises and stone keeps matching relief and roughness across eras'
   assert.ok(roof.roughness>roughness);
   update(1942,true);
   assert.equal(roof.metalness,metalness);
+});
+
+test('paired shafts, side galleries and date-specific drapes',()=>{
+  const {group,update}=hallExterior(new THREE.MeshBasicMaterial());
+  const shafts=group.getObjectByName('Travertine shafts');
+  const ray=new THREE.Raycaster(new THREE.Vector3(),new THREE.Vector3(0,0,-1));
+  const hit=x=>{
+    ray.ray.origin.set(x,20,180);
+    return ray.intersectObject(shafts).length>0;
+  };
+  for(let i=-8;i<=8;i++){
+    assert.ok(hit(i*9-1.85) && hit(i*9+1.85));
+    assert.ok(!hit(i*9));
+  }
+  const gallery=name=>new THREE.Box3().setFromObject(group.getObjectByName(name));
+  assert.ok(Math.abs(gallery('West gallery').min.x+243.96)<.001);
+  assert.equal(gallery('East gallery').max.x,-gallery('West gallery').min.x);
+  assert.equal(gallery('East gallery').max.y,gallery('West gallery').max.y);
+  const drapes=group.getObjectByName('Drapes');
+  update(1942,true);
+  assert.ok(drapes.parent.visible);
+  update(2026,true);
+  assert.ok(!drapes.parent.visible);
+  update(1942,false);
+  assert.ok(!drapes.parent.visible);
+});
+
+test('principal ribs alternate with the drum piers and sculptures sit on all four towers',()=>{
+  assert.equal(dome.piers,2*dome.ribs);
+  const {group,update}=hallExterior(new THREE.MeshBasicMaterial());
+  update(1942,true);
+  const teams=group.getObjectByName('Corner quadrigas');
+  const {position}=teams.geometry.attributes;
+  const corners=new Set();
+  for(let i=0;i<position.count;i++){
+    const x=position.getX(i),z=position.getZ(i);
+    assert.ok(Math.abs(Math.abs(x)-143)<8 && Math.abs(Math.abs(z)-144)<8);
+    corners.add(Math.sign(x)+','+Math.sign(z));
+  }
+  assert.equal(corners.size,4);
+  const box=new THREE.Box3().setFromObject(teams);
+  assert.ok(Math.abs(box.min.y-96.68)<.03);
+  const eagles=new THREE.Box3().setFromObject(group.getObjectByName('Portico eagles'));
+  assert.ok(eagles.min.x< -82 && eagles.max.x>82 && eagles.min.z>163);
+  const bronze=teams.material.color.clone();
+  update(2026,true);
+  assert.ok(!teams.material.color.equals(bronze));
 });

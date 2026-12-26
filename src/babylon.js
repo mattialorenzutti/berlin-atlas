@@ -1,4 +1,3 @@
-import './babylon.css';
 import '@babylonjs/core/Engines/Extensions/engine.renderTarget.js';
 import {vertexSource,fragmentSource,skyShader} from './babylon-light.js';
 

@@ -1,4 +1,4 @@
-import {advance,eyeHeight,floorAt,starts,walkerCollision} from './walking.js';
+import {museumLiftDestination,museumLiftAt,advance,eyeHeight,floorAt,starts,walkerCollision} from './walking.js';
 
 const keys=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight']);
 export function firstPerson({camera,controls,canvas,settings,changed,resetLens,onTest}){
@@ -6,6 +6,8 @@ export function firstPerson({camera,controls,canvas,settings,changed,resetLens,o
   const enter=el('walkMode'),exit=el('walkExit'),hud=el('walkHud');
   const pad=el('walkPad'),knob=el('walkKnob'),run=el('walkRun'),places=el('walkPlaces');
   const light=el('walkLight'),era=el('walkEra');
+  const lift=el('museumLift');
+  let pavilion=false;
   let saved,locations,p,blocked,germania,modern,look,stick,previous,fast=false;
   let right=0,forward=0,dirty=false;
   const held=new Set();
@@ -31,7 +33,9 @@ export function firstPerson({camera,controls,canvas,settings,changed,resetLens,o
     germania=state.germania;
     modern=state.modern;
     blocked=walkerCollision(state);
-    locations=starts(germania,state.modern);
+    pavilion=state.pavilion!==false;
+    locations=starts(germania,state.modern,pavilion);
+    if(!pavilion)locations=locations.filter(s=>!s.pool);
     if(state.webgpu)locations=locations.filter(p=>!p.test);
     if(state.babylon)locations=locations.filter(p=>!['steps','portico','atmosphere'].includes(p.test));
     era.hidden=!germania;
@@ -64,6 +68,16 @@ export function firstPerson({camera,controls,canvas,settings,changed,resetLens,o
     exit.focus({preventScroll:true});
   }
   enter.onclick=enterWalk;
+  // A short transfer between the two lift doors. Walkers arrive facing out.
+  lift.onclick=()=>{
+    if(!saved||!germania||!modern||!pavilion)return;
+    const destination=museumLiftDestination(p.x,p.z);
+    if(!destination)return;
+    stop();
+    p=destination;
+    places.value='';
+    dirty=true;
+  };
   function preview(test){
     enterWalk();
     const index=locations.findIndex(location=>test==='pool'?location.pool:location.test===test || location.view===test);
@@ -147,7 +161,7 @@ export function firstPerson({camera,controls,canvas,settings,changed,resetLens,o
   // pool's wide-angle lens, and restore the pose even if the run is stopped.
   let replaying=false;
   function aim({x,z,yaw,pitch}){
-    camera.position.set(x,floorAt(x,z,germania,modern)+eyeHeight,z);
+    camera.position.set(x,floorAt(x,z,germania,modern,pavilion)+eyeHeight,z);
     camera.rotation.set(pitch,-yaw,0,'YXZ');
     camera.getWorldDirection(controls.target).multiplyScalar(30).add(camera.position);
   }
@@ -168,8 +182,11 @@ export function firstPerson({camera,controls,canvas,settings,changed,resetLens,o
     previous=time;
     const dx=right+key('KeyD','ArrowRight')-key('KeyA','ArrowLeft');
     const dz=forward+key('KeyW','ArrowUp')-key('KeyS','ArrowDown');
-    if(advance(p,dx,dz,dt,fast||key('ShiftLeft','ShiftRight'),blocked,germania,modern))dirty=true;
+    if(advance(p,dx,dz,dt,fast||key('ShiftLeft','ShiftRight'),blocked,germania,modern,pavilion))dirty=true;
     if(dirty){
+      const side=germania && modern && pavilion && museumLiftAt(p.x,p.z);
+      lift.hidden=!side;
+      if(side)lift.textContent=side==='surface'?'↓ Lift · Museum':'↑ Lift · Piazza';
       const start=locations[places.value];
       if(start && Math.hypot(start.x-p.x,start.z-p.z)>2)places.value='';
       // Frame the pool reflection or the Forum canopy at its viewpoint.

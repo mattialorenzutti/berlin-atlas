@@ -37,15 +37,15 @@ test('visitor detail follows distance without changing static lamp shadows',()=>
   }
 });
 
-test('mobile crowds avoid the fountain and fit the shared index buffer across the square',()=>{
+test('mobile crowds fit the shared index buffer across the market and the square',()=>{
   const plaza=civicSquare(true),camera=new THREE.PerspectiveCamera();
   plaza.group.visible=true;
   const mesh=plaza.group.getObjectByName('Großer Platz · visitors');
-  assert.equal(mesh.userData.lampCaster.length,194);
-  const fountain=new THREE.Box3(new THREE.Vector3(24.5,.5,218.5),new THREE.Vector3(45.5,3,251.5));
-  for(const {bounds} of mesh.userData.lampCaster){
-    assert.ok(!bounds.intersectsBox(fountain));
-    bounds.getCenter(camera.position);
+  const bounds=mesh.userData.lampCaster.map(person=>person.bounds);
+  const marketSide=side=>bounds.filter(box=>box.min.x*side>155&&box.min.z>272&&box.max.z<290);
+  for(const side of [-1,1])assert.ok(marketSide(side).length>=5);
+  for(const box of bounds){
+    box.getCenter(camera.position);
     plaza.updateTrees(camera);
     assert.ok(mesh.geometry.drawRange.count<=mesh.geometry.index.count);
   }

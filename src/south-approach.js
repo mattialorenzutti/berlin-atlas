@@ -1,3 +1,4 @@
+import {parkLighting} from './park-lights.js';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {parkTrees,surfaces,surfaces2026,linkTrees,sharedTrees,seats,lights,promenadeTrees} from './tiergarten-plan.js';
@@ -42,19 +43,27 @@ export function southApproach(parent){
     inlay:[0xa25838],mark:[0xf4eddc],stone:[0xd1c5ae,'stone'],edge:[0x9a907f,'stone'],grass:[0x708650],
     park:[0x305342],plinth:[0x938979],street:[0x766f66,'asphalt'],fillet:[0x766f66,'asphalt'],
     divider:[0xd1c5ae,'stone'],ring:[0x766f66,'asphalt'],yard:[0xb5aa95,'stone'],
-    apron:[0x978f80,'asphalt'],path:[0xb4ac91,'stone']
+    junction:[0x85837e,'asphalt'],threshold:[0xa9a090,'stone'],path:[0xb4ac91,'stone']
   };
   const batches=new Map();
   const furniture=promenadeFurniture();
   furniture.visible=false;
   group.add(furniture);
   const variants=[{mesh:furniture,phase:2026}];
+  const lighting=[parkLighting(group,false),parkLighting(group,true)];
+  lighting[1].group.visible=false;
+  for(const [i,{group:mesh,setLight}] of lighting.entries()){
+    variants.push({mesh,phase:i?2026:1942});
+    setLight('day');
+  }
+  let lastLight;
   const layers=[...surfaces,...surfaces2026.filter(s=>s.phase===2026)];
   for(const {points,y,kind,phase} of layers){
     const shape=new THREE.Shape(points.map(([x,z])=>new THREE.Vector2(x,-z)));
     const g=new THREE.ShapeGeometry(shape).rotateX(-Math.PI/2);
     const {uv,position}=g.attributes;
-    for(let i=0;i<uv.count;i++)uv.setXY(i,position.getX(i)/4,position.getZ(i)/4);
+    const scale=kind==='junction'?.14:.25;
+    for(let i=0;i<uv.count;i++)uv.setXY(i,position.getX(i)*scale,position.getZ(i)*(kind==='junction'?-scale:scale));
     const key=kind+phase;
     if(!batches.has(key))batches.set(key,{kind,phase,pieces:[]});
     batches.get(key).pieces.push(g.translate(0,y,0));
@@ -62,7 +71,7 @@ export function southApproach(parent){
   const finishes=[];
   for(const {kind,phase,pieces} of batches.values()){
     const [color,texture]=palette[kind];
-    const material=new THREE.MeshBasicMaterial({color});
+    const material=new THREE.MeshBasicMaterial({color:kind==='junction'?0x978f80:color});
     const mesh=new THREE.Mesh(mergeGeometries(pieces),material);
     mesh.name=kind;
     if(phase){
@@ -90,6 +99,11 @@ export function southApproach(parent){
       rows.push(...positions);
       rowsGrove=plantGrove(alleys,rows);
       rowsGrove.setMaterials(textured);
+    },
+    setLight(setting){
+      if(setting===lastLight)return;
+      lastLight=setting;
+      for(const lamps of lighting)lamps.setLight(setting);
     },
     setYear(next){
       year=next;

@@ -1,16 +1,45 @@
-// Distances in the Great Hall frame, with +Z towards the avenue.
+import {BoxGeometry,CylinderGeometry} from 'three';
+import {HALL_Z} from './alignment.js';
+// Distances in the avenue frame, with +Z towards the avenue.
 // See docs/alignment.md for the 1942 overlay and the elevation references.
 // Estimated west boundary from the 1942 planning overlay, not a surveyed wall.
-import {palace,palaceFront,palaceBlocks} from './palace.js';
+import {palace,palaceFront,palaceBlocks,gardenWings} from './palace.js';
+import {entrancePylon} from './square-pylons.js';
+import {seamedRoof,southWings} from './court-roofs.js';
 export {palaceFront};
 const east=210;
 export const square={x:(palaceFront+east)/2,z:281.5,w:east-palaceFront,d:247};
 export const entrance=44; // half the south opening
+// Speer / Brinkmann, 1940. Approximate envelope north of Wallot's building.
+// Keep the passage by the eastern stairs clear. See docs/hall-exterior.md.
+export const parliament={name:'Reichstag extension',x:283.5,z:80,w:66,d:206};
+// The open colonnades follow the outer limits on the Senate overlay.
+export const forecourt={x:0,z:158+HALL_Z/2,w:462,d:-HALL_Z};
+// The Senate sheet narrows at v≈245. Put the cross passage on the
+// rotunda axis of the 1940 floor plan, within that band.
+export const parliamentWest=parliament.x-parliament.w/2;
+export const rotundaZ=parliament.z-parliament.d/2+146;
+export const parliamentStair={x:parliamentWest-2.88,z:parliament.z,w:5.76,d:21.6};
+const startZ=HALL_Z+102,endZ=rotundaZ;
+export const returns=[-1,1].map(side=>({x:193*side,z:(startZ+endZ)/2,w:11,d:endZ-startZ}));
+export const hallOutlines=[
+  {x:0,z:HALL_Z,w:315,d:315},
+  ...returns.map(({x})=>({x,z:HALL_Z,w:76,d:204})),
+  ...returns
+];
+const bays=Math.round((endZ-startZ)/8.4);
+export const returnPosts=returns.flatMap(({x,d})=>Array.from({length:bays-1},
+  (_,i)=>({x,z:startZ+(i+1)*d/bays,w:2.6,d:2.6})));
+export const returnPiers=returns.flatMap(({x})=>[startZ,endZ].map(z=>({x,z,w:5,d:5})));
+export const eastPassage=[
+  {x:243.5,z:HALL_Z,w:25,d:206},
+  {x:(231+parliamentWest)/2,z:(158+HALL_Z+103)/2,w:parliamentWest-231,d:158-HALL_Z-103}
+];
 export const governmentSites=[
   {name:'Palace',x:(-604+palaceFront)/2,z:282,w:604+palaceFront,d:246},
   {name:'Chancellery',x:-202,z:441,w:316,d:72},
   {name:'OKW',x:176,z:441,w:264,d:72},
-  {name:'Reichstag extension',x:260,z:54,w:164,d:252}
+  parliament
 ];
 
 // The 1940 scheme connects both neighbours. These joins close the gaps
@@ -22,48 +51,114 @@ const edge=front.z+front.d/2;
 const gap=south.z-south.d/2-edge;
 export const southJoin={x:(start+palaceFront)/2,z:edge+gap/2,w:palaceFront-start,d:gap};
 export const galleries=[-1,1].map(side=>{
-  const end=side<0?front.x:197;
-  const span=Math.abs(end)-155;
+  const end=side<0?front.x:parliamentWest-7;
+  const span=Math.abs(end)-193;
   return {
-    gallery:{x:side*(155+span/2),z:152,w:span,d:11},
-    pavilion:{x:end,z:side<0?front.z-front.d/2-8.5:152,w:14,d:17}
+    gallery:{x:side*(193+span/2),z:endZ,w:span,d:11},
+    pavilion:{x:end,z:endZ,w:14,d:17}
   };
 });
 
-export const eastLinks=[186,349].map(z=>({x:256,z:z-2,w:90,d:20}));
+const palaceEdge=front.z-front.d/2;
+export const palaceReturn={x:front.x,z:(endZ+palaceEdge)/2,w:14,d:palaceEdge-endZ};
+export const rotundaLanding=parliamentWest-14;
+export const transversePosts=galleries.flatMap(({gallery:g})=>{
+  const n=Math.round(g.w/6);
+  return Array.from({length:n},(_,i)=>({x:g.x-g.w/2+(i+.5)*g.w/n,z:g.z,w:2,d:2})).filter(p=>p.x<parliamentWest-20 && p.x>front.x+7);
+});
+
+// The north join is a separate gallery aligned to Wallot's central pavilion.
+export const eastLinks=[{x:256,z:347,w:90,d:20}];
 
 export function squareBuildings(parts){
-  const {box,drum}=parts;
+  const {box,drum,addRoof=parts.add,addGalleryRoof=addRoof}=parts;
+  const galleryBox=(x,y,z,w,h,d,tone)=>parts.addGallery
+    ? parts.addGallery(new BoxGeometry(w,h,d),x,y,z,tone)
+    : box(x,y,z,w,h,d,tone);
+  const galleryPost=(x,y,z,r,h,tone,n)=>parts.addGallery
+    ? parts.addGallery(new CylinderGeometry(r,r,h,n),x,y,z,tone)
+    : drum(x,y,z,r,h,tone,n);
   palace(parts);
+  for(const wing of gardenWings)seamedRoof(addRoof,wing,wing.h+3.61,{tone:.46,rise:2.9});
+  for(const wing of southWings){
+    const east=wing.x>0;
+    seamedRoof(addRoof,wing,wing.h+3.61,{tone:east ? .51 : .37,rise:east ? 1.5 : 2.15});
+  }
   const {x,z,w,d}=southJoin;
   box(x,15,z,w,30,d);
   box(x,30,z,w,1.2,d,1.1);
 
   for(const side of [-1,1]){
-    // Arcaded links across the shoulders of the hall.
+    // Lateral links to the palace and parliamentary range.
     const {gallery:g,pavilion:p}=galleries[side<0?0:1];
-    const n=Math.round(g.w/6);
-    for(let j=0;j<n;j++)drum(side*(155+(j+.5)*g.w/n),10,g.z,1,20,1.15,8);
-    box(g.x,21,g.z,g.w,3,g.d);
-    box(p.x,14,p.z,p.w,28,p.d);
-    box(p.x,29,p.z,p.w+2,2,p.d+2,1.18);
-    // Raised end bays flanking the principal entrance to the avenue.
-    const pier=side*(entrance+21);
-    box(pier,25,440,42,50,74);
-    box(pier,51,440,45,2,77,1.18);
-    box(pier,54,440,34,5,66,.86);
-    for(const face of [-1,1]){
-      const z=440+face*37;
-      box(pier,23,z,30,35,2,.28);
-      for(let i=-2;i<=2;i++)drum(pier+i*6,23,z+face*2,1.45,35,1.15,10);
-      box(pier,42,z,36,3,10);
+    galleryBox(g.x,21,g.z,g.w,3,g.d);
+    seamedRoof(addGalleryRoof,g,22.51,{tone:.54,rise:.42});
+    for(const sign of [-1,1]){
+      galleryBox(g.x,22.3,g.z+sign*(g.d/2-.18),g.w,.34,.42,1.11);
+      galleryBox(g.x,19.53,g.z+sign*(g.d/2-.43),g.w,.33,.46,1.1);
     }
-    for(const y of [4,45])box(pier,y,440,44,2,76,1.14);
-    for(let i=-3;i<=3;i++){
-      box(side*(entrance-.3),25,440+i*8,1,30,3.5,.44);
-      box(side*(entrance-1),40,440+i*8,2,1.4,5,1.14);
+    const panels=Math.ceil(g.w/6);
+    const bay=g.w/panels;
+    for(let i=0;i<panels;i++){
+      const x=g.x-g.w/2+(i+.5)*bay;
+      galleryBox(x,19.45,g.z,bay-.75,.22,8.15,.92);
+    }
+    // A recessed entrance at the east end instead of a solid wall
+    // across the west elevation of the parliament.
+    if(side<0){
+      galleryBox(p.x,14,p.z,p.w,28,p.d);
+      galleryBox(palaceReturn.x,10,palaceReturn.z,14,20,palaceReturn.d);
+      galleryBox(palaceReturn.x,21,palaceReturn.z,15,2,palaceReturn.d);
+      seamedRoof(addGalleryRoof,palaceReturn,22.01,{tone:.54,rise:.42});
+      for(const sign of [-1,1])
+        galleryBox(palaceReturn.x+sign*7.42,20.1,palaceReturn.z,.26,.43,palaceReturn.d,1.13);
+    }else{
+      galleryBox(p.x,24,p.z,p.w,8,p.d);
+      for(const sign of [-1,1]){
+        galleryBox(p.x,10,p.z+sign*7,14,20,3);
+        galleryBox(p.x,19,p.z+sign*6,14,2,2,1.15);
+        for(const [y,h,w] of [[2,.65,3.7],[3.3,.42,3.6],[17.7,.6,3.75],[19.2,.48,4]])
+          galleryBox(p.x,y,p.z+sign*7,14.6,h,w,1.15);
+        galleryBox(p.x-7.1,10.4,p.z+sign*7,1.1,14,2.15,1.1);
+        galleryBox(p.x-7.66,10.4,p.z+sign*7,.22,13,1.42,.79);
+      }
+      for(const y of [20,27.5])galleryBox(p.x,y,p.z,15,1,18,1.14);
+      galleryBox(p.x,1.89,p.z,p.w,2.86,11,.85);
+      for(let j=0;j<16;j++)galleryBox(p.x-7.18-j*.36,.5+(16-j)*.088,p.z,.36,(16-j)*.176,11,1.08);
+    }
+    galleryBox(p.x,29,p.z,p.w+2,2,p.d+2,1.18);
+    seamedRoof(addGalleryRoof,p,30.01,{tone:.54,rise:.56});
+    entrancePylon(parts,side,entrance);
+  }
+  for(const {x,z} of transversePosts)galleryPost(x,10,z,1,20,1.15,8);
+  const left=-forecourt.w/2,right=forecourt.w/2;
+  const north=forecourt.z-forecourt.d/2,south=forecourt.z+forecourt.d/2;
+  // The surface paving covers this subfloor opening outside the museum mode.
+  for(const [x0,x1,z0,z1] of [[left,right,north,41],[left,-23,41,72],[-8,8,41,72],
+    [23,right,41,72],[left,right,72,south]])
+    box((x0+x1)/2,.25,(z0+z1)/2,x1-x0,.5,z1-z0,.59);
+  for(const link of returns){
+    const {x,z,d}=link;
+    seamedRoof(addGalleryRoof,{...link,z:z-.25,d:d+.5},22.71,{tone:.54,rise:.42});
+    box(x,.06,HALL_Z+130,76,.12,56,.73);
+    for(const [y,w,h,t] of [[19.8,10,1.2,1.1],[21,10,1.6,.85],[22.2,11,1,1.14]])
+      galleryBox(x,y,z-.25,w,h,d+.5,t);
+    for(let i=0;i<bays;i++){
+      const bayZ=z+(i+.5)*d/bays-d/2;
+      galleryBox(x,19.18,bayZ,8.05,.3,d/bays-1.08,.94);
+    }
+    for(const sign of [-1,1]){
+      galleryBox(x+sign*4.72,19.28,z-.25,.31,.22,d+.5,1.08);
+      galleryBox(x+sign*5.07,21.98,z-.25,.2,.28,d+.5,1.18);
     }
   }
+  for(const {x,z,w,d} of returnPiers)galleryBox(x,10,z,w,20,d);
+  for(const {x,z} of returnPosts){
+    galleryPost(x,10,z,1.03,18,1.15,16);
+    for(const y of [1,18.9])galleryBox(x,y,z,2.6,1,2.6,1.12);
+  }
+  for(const {x,z,w,d} of eastPassage)box(x,.06,z,w,.12,d,.73);
+  for(const {x,z,w,d} of eastPassage)for(const sign of [-1,1])box(x+sign*(w/2-2),.125,z,.31,.016,d,.46);
   // East edge. Leave the existing Reichstag steps and its two courts clear.
   for(const link of eastLinks){
     const z=link.z+2;

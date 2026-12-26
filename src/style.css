@@ -86,37 +86,22 @@ small {display:block;color:#bbb}
 @media(max-width:660px){.legend{display:grid;gap:5px;padding:10px}}
 @media(max-width:460px){.source{max-width:45%;text-align:right}footer{padding-block:5px}}
 @media(max-height:480px){footer{display:flex;min-height:24px}.legend{gap:5px;padding:6px}.legend span:not([hidden]){font-size:11px}}
-.ground {position:absolute;top:var(--gutter);left:var(--gutter);display:flex;background:var(--ink);padding:3px}
-.ground button {min-height:38px;padding:0 14px;font-size:13px;font-weight:750}
-.ground [aria-pressed=true] {color:var(--ink);background:var(--signal)}
 .photo-source a {margin:0;color:inherit;font-size:12px}
 .photo-source,.photo .source,.photo .legend .green:not([hidden]),.photo .legend .water:not([hidden]) {display:none}
 .photo .photo-source {display:inline}
-#status,#warning {top:calc(var(--gutter) + 50px)}
-@media(max-height:480px){.ground{top:6px}.ground button{padding:0 8px}}
-.dock {position:absolute;left:var(--gutter);top:calc(var(--gutter) + 48px)}
-.explore {position:absolute;left:calc(var(--gutter) + 137px);top:calc(var(--gutter) + 48px);display:flex;gap:3px}
-.explore > *,#places {appearance:none;background:var(--ink);color:var(--paper);font:700 12px 'Archivo Variable',sans-serif;text-transform:uppercase;padding:0 10px;height:39px;cursor:pointer;border:0}
-#places {width:134px;background:var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='white' stroke-width='2' fill='none'/%3E%3C/svg%3E") right 10px center no-repeat}
-:is(#trees,#river)::before {content:'';display:inline-block;width:8px;height:8px;margin-right:6px;border:1px solid currentColor}
-#trees[aria-pressed=true]::before {background:var(--signal);border-color:var(--signal)}
 #status,#warning {top:calc(var(--gutter) + 94px)}
-
-#river[aria-pressed=true]::before {background:#36dcff;border-color:#36dcff}
-
-
-#era:not([hidden]) {position:absolute;left:var(--gutter);top:calc(var(--gutter) + 90px);display:flex;gap:1px;background:var(--line)}
-#era button,#light button {padding:0 11px;height:39px;font:750 12px 'Archivo Variable',sans-serif}
-#era [data-year][aria-pressed=true] {color:var(--ink);background:var(--signal)}
-#finishes::before {content:'';display:inline-block;width:8px;height:8px;border:1px solid;margin-right:6px}
-#finishes[aria-pressed=true]::before {background:var(--signal);border-color:var(--signal)}
-
-#era[hidden] + #light {top:calc(var(--gutter) + 90px)}
-#light {position:absolute;top:calc(var(--gutter) + 132px);left:var(--gutter);display:flex;gap:1px;background:var(--line);white-space:nowrap}
-#light [aria-pressed=true] {background:var(--signal);color:var(--ink)}
-#light #ao {margin-left:3px;background:var(--ink);color:var(--paper)}
-#ao::before {content:'';display:inline-block;width:8px;height:8px;border:1px solid;margin-right:5px;border-radius:50%}
-#ao[aria-pressed=true]::before {background:var(--signal);border-color:var(--signal)}
+.dock,#era:not([hidden]),#light {
+  position:absolute;top:var(--gutter);left:var(--gutter);
+  display:flex;gap:1px;background:var(--line)
+}
+#walkMode,#era button,#light button {height:40px;font:750 12px 'Archivo Variable',sans-serif}
+#walkMode {width:108px;display:flex;align-items:center;justify-content:center;gap:7px}
+#walkMode svg {color:var(--signal);width:19px}
+#era:not([hidden]) {left:calc(var(--gutter) + 112px);width:156px}
+#light {top:calc(var(--gutter) + 44px);width:268px;white-space:nowrap}
+#era button,#light button {flex:1;padding:0 8px}
+#light [data-light=late] {flex:1.55}
+:is(#light,#era) [aria-pressed=true] {background:var(--signal);color:var(--ink)}
 
 #mapControls {display:contents}
 #controlsToggle,.panelTitle {display:none}
@@ -124,28 +109,26 @@ small {display:block;color:#bbb}
 @media(max-width:760px),(max-height:500px) and (max-width:1000px){
   #status,#warning {top:10px;max-width:calc(100% - 28px)}
   .dock {top:auto;bottom:12px;display:flex;gap:2px;background:var(--ink);box-shadow:0 2px 12px #0004}
-  #places {width:clamp(121px,34vw,145px);height:44px}
+  #walkMode {height:44px;width:90px}
   #controlsToggle {display:flex;align-items:center;gap:7px;padding:0 12px;font-size:12px;font-weight:750;color:var(--signal);border-left:1px solid var(--line)}
   #controlsToggle[aria-expanded=true] {color:var(--ink);background:var(--signal)}
   #controlsToggle svg {width:18px;height:18px}
   .north {bottom:12px;width:44px}
   #mapControls {display:none}
   .dock:has([aria-expanded=true]) + #mapControls {
-    display:grid;grid-template-columns:minmax(0,1fr);position:absolute;bottom:64px;left:var(--gutter);z-index:1;
+    display:grid;grid-template-columns:minmax(0,1fr);position:absolute;bottom:64px;left:var(--gutter);z-index:3;
     width:min(374px,100% - 2 * var(--gutter));max-height:calc(100% - 76px);
     overflow:auto;overscroll-behavior:contain;background:var(--ink);padding:0 12px 12px;
     border:1px solid var(--line);box-shadow:0 6px 26px #0006;gap:8px
   }
   .panelTitle {display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:1;background:var(--ink);font:18px Anton,sans-serif;text-transform:uppercase}
   #closeControls {width:44px;height:44px;display:grid;place-items:center;margin-right:-10px}
-  #mapControls :where(.ground,.explore,.tools,.legend),#light,#era:not([hidden]) {position:static;gap:2px;padding:0;background:none}
-  #mapControls :is(.ground,.explore,.tools,.legend) {display:flex}
-  #mapControls :is(.ground,.explore,.tools,#era,#light) button {flex:1;min-height:44px;padding:0 4px;font-size:12px;background:#242424}
-  #mapControls :is(.ground,#era,#light) button[aria-pressed=true]:not(#finishes,#ao) {background:var(--signal);color:var(--ink)}
-  #era:not([hidden]) {display:grid;grid-template-columns:auto 1fr 1fr auto;padding-top:8px;border-top:1px solid var(--line)}
+  #mapControls :where(.tools,.legend),#light,#era:not([hidden]) {position:static;width:auto;gap:2px;padding:0;background:none}
+  #mapControls :is(.tools,.legend) {display:flex}
+  #mapControls :is(.tools,#era,#light) button {flex:1;min-height:44px;padding:0 4px;font-size:12px;background:#242424}
+  #mapControls :is(#era,#light) button[aria-pressed=true] {background:var(--signal);color:var(--ink)}
+  #era:not([hidden]) {display:grid;grid-template-columns:1fr 1fr;padding-top:8px;border-top:1px solid var(--line)}
   #light {grid-column:1/-1}
-  #light #ao {margin-left:0}
-  #mapControls #light button:last-child {flex:.58;min-width:44px}
   #mapControls .tools button {height:60px;align-content:center;gap:5px}
   .tools button::before {display:none}
   .tools button::after {content:attr(aria-label);font-size:10px;font-weight:650}
@@ -156,13 +139,10 @@ small {display:block;color:#bbb}
   #mapControls button:focus-visible,.dock :focus-visible {outline-offset:-3px}
 }
 @media(max-width:375px){
-  #mapControls :is(#era,#light,.tools,.explore) button {font-size:10px;padding-inline:2px;white-space:normal;min-width:0}
-  #mapControls #era:not([hidden]) {grid-template-columns:1.5fr 1fr 1fr 1.55fr}
-  #mapControls #light button:last-child {min-width:40px}
+  #mapControls :is(#era,#light,.tools) button {font-size:10px;padding-inline:2px;white-space:normal;min-width:0}
   #mapControls #light button[data-light=late] {flex:1.15}
   #mapControls .tools button::after {white-space:normal}
   #controlsToggle {padding:0 8px}
-  #places {font-size:11px;width:115px}
   .tools button::after {font-size:9px}
 }
 
@@ -170,18 +150,10 @@ small {display:block;color:#bbb}
   .dock:has([aria-expanded=true]) + #mapControls {
     inset:8px 10px auto auto;max-height:calc(100% - 16px);width:min(354px,50vw)
   }
-  #mapControls :is(.ground,.explore,.tools,#era,#light) button {font-size:11px}
+  #mapControls :is(.tools,#era,#light) button {font-size:11px}
   .north {display:none}
 }
 
-#walkMode {display:none}
-@media(max-width:760px),(max-height:500px) and (max-width:1000px),(pointer:coarse){
-  #walkMode {display:flex;align-items:center;justify-content:center;gap:4px;padding:0 9px;min-height:44px;min-width:44px;background:var(--signal);color:var(--ink);font-size:12px;font-weight:800}
-}
-@media(max-width:349px){#walkMode span {display:none}}
-@media(pointer:coarse) and (min-width:761px) and (min-height:501px){
-  #walkMode {position:fixed;right:var(--gutter);bottom:112px}
-}
 body.walking {grid-template-rows:1fr;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
 .walking :is(header,footer,.dock,#mapControls,.north,#status) {display:none!important}
 .walking canvas,#walkPad {touch-action:none}
@@ -194,6 +166,7 @@ body.walking {grid-template-rows:1fr;overscroll-behavior:none;user-select:none;-
 .walkBar button,.walkBar select {height:44px;min-width:44px;white-space:nowrap;padding:0 10px}
 .walkBar select {font:inherit;background:var(--ink);color:var(--paper);border:0;width:160px}
 #walkExit {color:var(--signal)}
+#museumLift {position:absolute;left:50%;transform:translateX(-50%);top:calc(var(--edge) + 56px);min-height:44px;padding:0 18px;background:var(--signal);color:var(--ink);white-space:nowrap}
 #walkHud [aria-pressed=true] {background:var(--signal);color:var(--ink)}
 #pavingTest {position:absolute;top:calc(max(12px,env(safe-area-inset-top)) + 50px);left:50%;transform:translateX(-50%);text-align:center;width:max-content;max-width:calc(100% - 16px)}
 #pavingTest [hidden] {display:none}

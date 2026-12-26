@@ -1,17 +1,17 @@
 // Coordinates in the embedded 498 × 1299 raster, origin at top left.
 // The printed 1:4000 refers to the historical sheet, not the journal page.
-import {HALL,AXIS_ANGLE,RUNDER_PLATZ,crossingAt} from '../src/alignment.js';
+import {AXIS_ORIGIN,HALL_Z,AXIS_ANGLE,RUNDER_PLATZ,crossingAt} from '../src/alignment.js';
 import {places} from '../src/landmarks.js';
 import {palaceFront,palaceBlocks} from '../src/palace.js';
 import {square} from '../src/square.js';
 
 const c=Math.cos(AXIS_ANGLE),s=Math.sin(AXIS_ANGLE);
 export function local([x,z]){
-  const dx=x-HALL.x,dz=z-HALL.z;
+  const dx=x-AXIS_ORIGIN.x,dz=z-AXIS_ORIGIN.z;
   return [dx*c-dz*s,dx*s+dz*c];
 }
 export const markers={
-  hall:{px:[242,417],m:[0,0],name:'Große Halle'},
+  hall:{px:[242,417],m:[0,HALL_Z],name:'Große Halle'},
   reich:{px:[276,458],m:local([places.reichstag.x,places.reichstag.z]),name:'Reichstag'},
   round:{px:[242,619.5],m:[RUNDER_PLATZ.x,RUNDER_PLATZ.z],name:'Runder Platz'},
   crossing:{px:[242,495],m:[0,crossingAt(0)],name:'Incrocio est–ovest'}

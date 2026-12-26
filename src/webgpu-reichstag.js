@@ -1,15 +1,42 @@
 import {MeshStandardNodeMaterial,MeshBasicNodeMaterial} from 'three/webgpu';
 import {attribute,positionLocal,vec2,vec3,min,mix,smoothstep,texture,fwidth,
-  normalMap, dot,clamp,normalView,positionViewDirection} from 'three/tsl';
+  normalLocal,normalMap,dot,clamp,normalView,positionViewDirection} from 'three/tsl';
 import {surface} from './street.js';
+
+// Match the local uplights in night.js. Use the geometric normal so the
+// sandstone normal map doesn't move the beams as its detail loads.
+const beam=(offset,width)=>offset.div(width).pow2().negate().exp();
+function wallotWash(pigment,night,modern){
+  const p=positionLocal,x=p.x,h=p.y,z=p.z.abs();
+  const n=normalLocal.normalize();
+  const facing=direction=>dot(n,direction.normalize()).max(0);
+  const west=facing(vec3(-.84,-.48,.24));
+  const east=facing(vec3(.84,-.48,.24));
+  const side=facing(vec3(-.23,-.38,p.z.sign().mul(.9)));
+  const edge=smoothstep(16,19,z).oneMinus();
+  // Positive dividend keeps WGSL remainder aligned with GLSL mod.
+  const rhythm=beam(p.z.add(120).mod(6).sub(3),2.3).mul(.76).add(.24);
+  const porch=edge.mul(beam(x.add(52),5.5)).mul(beam(h.sub(15),17)).mul(rhythm).mul(west);
+  const steps=edge.mul(beam(x.add(60),10)).mul(beam(h.sub(3.3),5)).mul(facing(vec3(-.58,.76,.22)));
+  const pediment=edge.mul(beam(x.add(54),4)).mul(beam(h.sub(31),6)).mul(west);
+  const tower=beam(z.sub(60),11).mul(beam(h.sub(21),17)).mul(
+    beam(x.add(48),4).mul(west).add(beam(x.sub(46),4).mul(east).mul(.55))
+      .add(beam(z.sub(69),3.5).mul(beam(x.add(1).abs().sub(38),10)).mul(side).mul(.55)));
+  const facade=beam(x.add(45),4).mul(beam(z.sub(34),12)).mul(beam(h.sub(13),14)).mul(west);
+  const end=beam(z.sub(67),4).mul(beam(x.add(1),18)).mul(beam(h.sub(10),13)).mul(side);
+  const light=porch.mul(.92).add(steps.mul(.40)).add(pediment.mul(.76))
+    .add(tower.mul(.64)).add(facade.mul(.28)).add(end.mul(.22));
+  return pigment.mul(mix(vec3(1,.69,.43),vec3(1,.77,.52),modern))
+    .mul(light).mul(mix(.5,1,modern)).mul(night);
+}
 
 // Each merged triangle carries an unshaded linear RGB and a finish ID.
 // The local frame keeps courses aligned across both roofs and the west front.
-export function parliament(night,maps){
+export function parliament(night,maps,interior=night,modern=0){
   const mat=new MeshStandardNodeMaterial();
   const finish=attribute('parliamentSurface','vec4');
   const p=positionLocal;
-  const stone=finish.a.lessThan(.5),glass=finish.a.lessThan(1.5);
+  const stone=finish.a.lessThan(.5),glass=finish.a.greaterThan(.5).and(finish.a.lessThan(1.5));
   let textureColor,roughness;
   if(maps?.map){
     const ratio=texture(maps.map).rgb.div(vec3(.377,.289,.176));
@@ -37,8 +64,16 @@ export function parliament(night,maps){
   mat.colorNode=finish.rgb.mul(stone.select(masonry,glass.select(pane,1)));
   mat.roughnessNode=stone.select(roughness,glass.select(.16,.44));
   mat.metalnessNode=finish.a.greaterThan(1.5).select(.62,0);
-  const glow=p.y.greaterThan(29).select(vec3(1,.86,.63),vec3(.36,.22,.1));
-  mat.emissiveNode=stone.select(vec3(.12,.075,.035),glass.select(glow,vec3(0))).mul(night);
+  // Body and both roof geometries can share this material. The role travels
+  // with each triangle, including the modern reflector's metal surfaces.
+  const light=attribute('wallotLight','vec4'),role=light.y;
+  const body=role.lessThan(.5);
+  const occupied=smoothstep(mix(.72,.56,modern),mix(.83,.67,modern),light.x);
+  const tint=body.select(vec3(1,.58,.30).mul(.47),
+    role.lessThan(1.5).select(vec3(.91,.68,.45).mul(.12),vec3(.75,.88,1).mul(.25)));
+  const panes=role.greaterThan(2.5).select(vec3(.74,.84,1).mul(.05),
+    glass.select(tint.mul(occupied),vec3(0))).mul(interior);
+  mat.emissiveNode=stone.and(body).select(wallotWash(mat.colorNode,night,modern),panes);
   return mat;
 }
 

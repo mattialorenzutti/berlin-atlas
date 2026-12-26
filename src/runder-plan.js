@@ -1,3 +1,4 @@
+import {tourismPassage,tourismSegments} from './tourism.js';
 // Local metres in the Hall frame. The plaza stays on the Atlas axis.
 // The dark outlines and light courts are read from the Ullstein plan.
 // The arc, setbacks, storey heights and small returns are estimates.
@@ -18,13 +19,38 @@ function orient(points,hole){
   },0);
   return (area<0)===hole?points:points.reverse();
 }
-function block(name,h,outline,...courts){
+export function block(name,h,outline,...courts){
   const outer=orient(outline,false);
   const xs=outer.map(p=>p[0]),zs=outer.map(p=>p[1]);
   const bounds=[Math.min(...xs),Math.max(...xs),Math.min(...zs),Math.max(...zs)];
   return {name,h,outer,holes:courts.map(p=>orient(p,true)),bounds};
 }
 const radius=RUNDER_PLATZ.r+5;
+// KS 3721, Kuo figs. 69–70. Keep the Atlas street line while fitting
+// two lateral courts and a smaller rear light court to this parcel.
+const halfAngle=26,span=halfAngle*Math.PI/180*radius;
+export const allianzPlan={
+  radius,span,pitch:span/11.5,segments:46,depth:4.8,pier:1.3,
+  bays:Array.from({length:21},(_,i)=>i-10).map(i=>i+(Math.abs(i)>1?Math.sign(i)*.5:0))
+};
+const allianz=block('East crescent',32,
+  [...arc(radius,halfAngle,-halfAngle,allianzPlan.segments),[124,1459],[132,1467],
+   [115,1486],[120,1498],[148,1498],[189,1516],[155,1609],[144,1615]],
+  [[126,1503],[143,1503],[151,1508],[151,1517],[128,1517],[122,1510]],
+  [[154,1522],[168,1522],[172,1531],[169,1541],[154,1541]],
+  [[129,1552],[151,1552],[155,1561],[144,1591],[118,1575],[120,1559]]);
+allianz.arcade=allianzPlan;
+
+// Local u measures arc length along the facade. The pavement continues
+// behind the piers. Only the front 1.3 m carries the arch and its plinths.
+function underArcade(x,z,w,d){
+  const {depth,pier,bays,pitch}=allianzPlan;
+  const r=Math.hypot(x,z-RUNDER_PLATZ.z);
+  const u=radius*Math.atan2(z-RUNDER_PLATZ.z,x);
+  const edge=Math.hypot(w,d);
+  if(r+edge>=radius+depth-.35 || Math.abs(u)+edge>=span-.6)return false;
+  return r-edge>radius+pier || bays.some(i=>Math.abs(u-i*pitch)+edge<1.42);
+}
 export const runderBlocks=[
   // Open forecourt and the short pentagonal return on the NW diagonal.
   block('West forecourt',28,
@@ -45,17 +71,13 @@ export const runderBlocks=[
   block('East return',30,[[154,1142],[310,1142],[310,1164],[230,1164],
     [230,1187],[208,1177],[208,1164],[154,1164]]),
   block('West crescent',32,
-    [[-183,1434],[-156,1434],...arc(radius,206,154,8),[-157,1627],[-183,1627],
+    [[-183,1434],[-156,1434],...arc(radius,206,154,tourismSegments),[-157,1627],[-183,1627],
      [-183,1592],[-176,1592],[-176,1474],[-183,1474]],
     [[-168,1448],[-157,1448],[-144,1459],[-152,1467],[-168,1467]],
     [[-160,1480],[-144,1473],[-121,1490],[-124,1504],[-160,1504]],
     [[-160,1554],[-122,1554],[-118,1570],[-134,1582],[-160,1570]],
     [[-168,1588],[-152,1588],[-145,1597],[-155,1609],[-168,1609]]),
-  block('East crescent',32,
-    [...arc(radius,26,-26,8),[124,1459],[132,1467],[115,1486],[120,1498],
-     [148,1498],[189,1516],[155,1609],[144,1615]],
-    [[138,1514],[168,1524],[160,1545],[138,1545]],
-    [[120,1566],[151,1566],[140,1596],[115,1577]]),
+  allianz,
   block('Southwest corner',32,
     [[-47,1630],[-69,1616],[-129,1664],[-124,1674],[-87,1689],[-47,1689]]),
   block('Southeast corner',32,
@@ -137,9 +159,14 @@ export function inside(points,x,z){
 // A walking point can stand in a court. Replacement of present-day
 // volumes includes the courts and checks the full extent of each volume.
 export function runderConflict(x,z,w=0,d=0,walking=false,modern=false){
-  for(const {bounds:[l,r,t,b],outer,holes,year} of parcels){
+  return parcelConflict(parcels,x,z,w,d,walking,modern);
+}
+export function parcelConflict(lots,x,z,w,d,walking,modern){
+  for(const {bounds:[l,r,t,b],outer,holes,year,arcade,name} of lots){
     if(year && year!==(modern?2026:1942))continue;
     if(x+w<l || x-w>r || z+d<t || z-d>b)continue;
+    if(walking && name==='West crescent' && tourismPassage(x,z,w,d))continue;
+    if(walking && arcade && underArcade(x,z,w,d))continue;
     if(inside(outer,x,z) && (!walking || !holes.some(p=>inside(p,x,z))))return true;
     // Separating axes of the segment and the box, also for thin corners.
     for(const ring of walking?[outer,...holes]:[outer]){

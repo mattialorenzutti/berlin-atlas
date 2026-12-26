@@ -1,3 +1,4 @@
+import {hallPoint} from '../src/alignment.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {advance,starts,walkerCollision,floorAt} from '../src/walking.js';
@@ -26,4 +27,20 @@ test('running slides along walls and cannot skip a narrow obstacle',()=>{
   const p={x:0,z:0,yaw:0};
   advance(p,1,1,.1,true,x=>x>.21 && x<.46,false);
   assert.ok(p.x<=.21 && p.z<-.5);
+});
+
+test('portico and gallery bases block walking while the bays remain open',()=>{
+  for(const modern of [false,true]){
+    const blocked=walkerCollision({germania:true,modern});
+    const at=(x,z)=>{
+      const p=hallPoint(z,x);
+      return blocked(p.x,p.z);
+    };
+    for(const s of [-1,1]){
+      assert.ok(at(s*208,0));
+      assert.ok(!at(s*171,0));
+      assert.ok(at(s*1.85,164));
+      assert.ok(!at(s*4.5,164));
+    }
+  }
 });

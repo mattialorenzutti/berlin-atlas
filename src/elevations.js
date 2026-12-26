@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {palaceFront,palaceBays} from './palace.js';
+import {palaceFront,palaceBays,palaceWindows} from './palace.js';
 import {surface} from './street.js';
 
 // Metres in the hall frame. Both the arcades and the palace use the same
@@ -35,8 +35,9 @@ float hash(vec2 v){
   return fract((a.x+a.y)*a.z);
 }
 vec3 elevationColor(){
-  vec2 uv=abs(n.x)>.6 ? p.zy : p.xy;
-  if(abs(n.y)>.6)uv=p.xz;
+  vec3 axis=abs(n);
+  vec2 uv=axis.x>axis.z ? p.zy : p.xy;
+  if(axis.y>max(axis.x,axis.z))uv=p.xz;
   vec2 course=uv/vec2(1.8,.82);
   course.x+=.5*mod(floor(course.y),2.);
   vec2 id=floor(course);
@@ -75,13 +76,20 @@ vec3 elevationColor(){
   }
   #ifdef ARCADE
     if(finish>.5 && finish<1.5){
-      float reveal=bay.y<9. ? 2.-abs(bay.x) : 1.16-abs(bay.x);
-      float head=bay.y<9. ? 7.4-bay.y : 5.-mod(bay.y-9.55,5.);
+      #ifdef SECONDARY
+        float reveal=1.16-abs(bay.x);
+        float head=bay.y<9. ? 8.25-bay.y : 4.95-mod(bay.y-9.55,5.);
+      #else
+        float reveal=bay.y<9. ? 2.-abs(bay.x) : 1.16-abs(bay.x);
+        float head=bay.y<9. ? 7.4-bay.y : 4.9-mod(bay.y-9.55,5.);
+      #endif
       color*=.46+.54*smoothstep(0.,.6,min(reveal,head));
     }
   #endif
   if(finish>1.5 && finish<2.5){
-    color=mix(vec3(.23,.14,.072),vec3(.052,.077,.082),modern)*(.65+.55*grainValue)*light;
+    float oxide=modern*smoothstep(.43,.72,streak);
+    vec3 bronze=mix(vec3(.23,.14,.072),vec3(.068,.064,.05),modern);
+    color=mix(bronze,vec3(.045,.153,.129),oxide)*(.65+.55*grainValue)*light;
   }
   if(finish>2.5)color=vec3(.47,.62,.61)*light;
   if(finish>3.5){
@@ -117,16 +125,17 @@ export function elevations(group){
       shader.fragmentShader=fragmentShader+'\n'+shader.fragmentShader.replace('#include <color_fragment>',
         'diffuseColor.rgb = elevationColor();')
         .replace('#include <roughnessmap_fragment>',`
-          float roughnessFactor = finish==1. ? .17 : finish==2. ? .38 : .83;
+          float roughnessFactor = finish==1. ? mix(.17,.24,modern) : finish==2. ? mix(.38,.59,modern) : .83;
         `)
         .replace('#include <metalnessmap_fragment>',`
-          float metalnessFactor = finish==2. ? .63 : 0.;
+          float metalnessFactor = finish==2. ? mix(.63,.43,modern) : 0.;
         `);
     };
     base.sunlit=lit;
     return base;
   }
   const material=finishMaterial({}),arcade=finishMaterial({ARCADE:1});
+  const secondary=finishMaterial({ARCADE:1,SECONDARY:1});
   const panels=[],repairs=[],shafts=[];
   const stone=0,glass=1,metal=2,cap=3;
   function panel(x,y,z,w,h,d,type=stone){
@@ -143,16 +152,11 @@ export function elevations(group){
     panel(palaceFront+10.02,24,mid,.04,1.19,108);
     panel(palaceFront+10.02,37.8,mid,.04,1.29,108);
     panel(palaceFront+10.02,20,282+s*10,.04,40,4);
-    // Inward-facing walls of the avenue entrance, below the existing relief.
-    const x=s*43.98;
-    panel(x,1.7,440,.04,2.59,74);
-    panel(s*42.98,4,440,.04,1.99,76);
-    panel(x,24.5,440,.04,39,74);
-    for(let i=-3;i<=3;i++){
-      const z=440+i*8;
-      panel(s*43.17,25,z,.06,29.95,3.46,glass);
-      for(const dz of [-1.68,0,1.68])panel(s*43.08,25,z+dz,.16,30,.11,metal);
-      for(let j=-3;j<=3;j++)panel(s*43.08,25+j*4.9,z,.16,.115,3.45,metal);
+    // The new entrance recesses sit behind the avenue line at |x| = 44.
+    // Only dress the solid corner returns, keeping the niches and steps free.
+    for(const sign of [-1,1]){
+      panel(s*43.97,20,440+sign*30.5,.04,37.8,12.97);
+      panel(s*52.96,8.35,440+sign*15,.04,10.2,6.4,glass);
     }
   }
   const x=palaceFront+8.04;
@@ -177,16 +181,22 @@ export function elevations(group){
     return mesh;
   }
   const walls=batch(panels),restoration=batch(repairs);
+  const windows=[];
+  palaceWindows((...panel)=>windows.push(panel),true);
+  const palaceSashes=batch(windows);
+  palaceSashes.name='Palace garden and court glazing';
+  palaceSashes.computeBoundingBox();
   const columns=batch(shafts,new THREE.CylinderGeometry(1,1,1,20,1,true));
   // group is in city coordinates, while the camera passed to update is local.
   walls.computeBoundingBox();
   const district=walls.boundingBox;
   return {
-    arcade,
+    arcade,secondary,
     setYear(year){uniforms.modern.value=Number(year===2026)},
     update(local,enabled){
       walls.visible=enabled && district.distanceToPoint(local)<320;
       columns.visible=walls.visible;
+      palaceSashes.visible=enabled && palaceSashes.boundingBox.distanceToPoint(local)<320;
       restoration.visible=walls.visible && uniforms.modern.value===1;
     }
   };

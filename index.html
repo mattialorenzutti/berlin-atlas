@@ -38,7 +38,8 @@
     <button id="insignia" aria-haspopup="dialog">Insignia</button>
     <button id="printLook" aria-pressed="false" title="Simulate a warm photographic print">Print</button>
   </div>
-  <div class="dock">
+  <!-- Keep study presets and their triggers available to direct links. -->
+  <div hidden>
     <select id="places" aria-label="Go to landmark">
       <option value="">Landmarks</option>
       <option value="gate">Brandenburg Gate</option>
@@ -47,6 +48,11 @@
       <option value="alexanderplatz">Alexanderplatz</option>
       <optgroup label="Germania · North">
         <option value="basin">Großes Becken</option>
+        <option value="basinMirror">Großes Becken · water</option>
+        <option value="basinQuay">Großes Becken · quay</option>
+        <option value="spreeMirror">Spree · waterline</option>
+        <option value="spreeBend">Spree · west bend</option>
+        <option value="canalMirror">Landwehrkanal · bridges</option>
         <option value="waterfront">Basin promenade</option>
         <option value="station">Nordbahnhof</option>
         <option value="rathaus">Rathaus</option>
@@ -72,6 +78,15 @@
         <option value="civicRamps">Hall ramps · 2026</option>
         <option value="civicDome">Copper dome · 2026</option>
         <option value="civicLantern">Lantern · 2026</option>
+        <option value="civicPavilion">Pavilion · water gardens</option>
+        <option value="civicPavilionWalk">Pavilion · under the eaves</option>
+        <option value="historicPlazaStudy">Großer Platz · 1942</option>
+        <option value="civicPlazaStudy">Großer Platz · 2026</option>
+        <option value="civicMuseumPair">Museum entrances</option>
+        <option value="civicMuseum">Museum entrance · east</option>
+        <option value="civicWaterGarden">Water garden</option>
+        <option value="civicPavilionPlan">Pavilion · plan</option>
+        <option value="civicCourtNight">Civic square · night</option>
         <option value="civicPlan">Civic square · 2026</option>
         <option value="civicHall">Hall terraces · 2026</option>
         <option value="civicVisitors">People on the square · 2026</option>
@@ -102,6 +117,43 @@
         <option value="civicPotsdamerBack">Return to Runder Platz · 2026</option>
         <option value="civicParkWalk">Park walk · 2026</option>
         <option value="civicParkPlan">Park and crossings · 2026</option>
+        <option value="historicGate">Großer Platz · iron gate</option>
+        <option value="historicBasinFront">Große Halle · basin façade</option>
+        <option value="historicBasinLoggia">Große Halle · north loggia</option>
+        <option value="historicWestGallery">Große Halle · west gallery</option>
+        <option value="historicColonnade">Große Halle · inside west gallery</option>
+        <option value="historicNewReich">New Reichstag · 1940</option>
+        <option value="historicChamber">New Reichstag · open plan</option>
+        <option value="historicJoin">Reichstag · connecting gallery</option>
+        <option value="historicEntryReich">New Reichstag · entrance</option>
+        <option value="historicReichPair">Reichstag · both buildings</option>
+        <option value="historicParliamentPortico">Reichstag · eastern colonnade</option>
+        <option value="historicParliamentPlan">Reichstag · connections</option>
+        <option value="historicWestBank">Spree · palace bank</option>
+        <option value="historicGardenBank">Palace · western approach</option>
+        <option value="historicNorthPlan">North station · basin and square</option>
+        <option value="historicCourtNight">Großer Platz · night</option>
+        <option value="historicHallPlan">Große Halle · Reichstag plan</option>
+        <option value="historicEastPassage">Große Halle · east passage</option>
+        <option value="historicEastGallery">Große Halle · east gallery</option>
+        <option value="historicDome">Große Halle · dome</option>
+        <option value="historicPalm">Große Halle · palm capitals</option>
+        <option value="historicQuadriga">Große Halle · corner quadriga</option>
+        <option value="historicEagle">Große Halle · portico eagle</option>
+        <option value="historicLantern">Große Halle · lantern</option>
+        <option value="historicTellus">Große Halle · Tellus</option>
+        <option value="historicAtlas">Große Halle · globe bearer</option>
+        <option value="historicLion">OKW · lion</option>
+        <option value="historicFrieze">Palace · reliefs</option>
+        <option value="historicChariot">Apollo · chariot</option>
+        <option value="historicWing">Soldatenhalle · relief</option>
+        <option value="historicTourism">Haus des Fremdenverkehrs</option>
+        <option value="historicAllianz">Allianz · east arcade</option>
+        <option value="historicCourt">Allianz · inner court</option>
+        <option value="historicFountain">Apollo fountain</option>
+        <option value="historicOKH">OKH · courts</option>
+        <option value="historicTower">OKH · tower</option>
+        <option value="historicMemorial">Soldatenhalle</option>
         <option value="walkRunder">Runder Platz · streets and blocks</option>
         <option value="walkEastCourts">Runder Platz · southeast courts</option>
         <option value="walkRunderStreet">Runder Platz · street level</option>
@@ -117,12 +169,62 @@
         <option value="hallPortico">Great Hall portico</option>
         <option value="arcade">Avenue façades</option>
         <option value="hall">Große Halle</option>
+        <option value="archDetail">Boulevard · archDetail</option>
+        <option value="archSide">Boulevard · archSide</option>
+        <option value="archCrown">Boulevard · archCrown</option>
+        <option value="archOblique">Boulevard · archOblique</option>
+        <option value="archWalk">Boulevard · archWalk</option>
+        <option value="canalOther">Boulevard · canalOther</option>
+        <option value="boulevardRow">Boulevard · boulevardRow</option>
+        <option value="archGates">Triumphbogen · Portico</option>
+        <option value="archNorth">Boulevard · archNorth</option>
+        <option value="archSouth">Boulevard · archSouth</option>
+        <option value="archVault">Boulevard · archVault</option>
+        <option value="octagonEast">Achteckplatz · East approach</option>
+        <option value="rimplFront">Achteckplatz · Rimpl</option>
+        <option value="canalDeck">Canal deck</option>
+        <option value="crossEast">Cross avenue · east</option>
+        <option value="runderBack">Runder Platz · north view</option>
+        <option value="rimpl">Boulevard · rimpl</option>
+        <option value="rechteck">Boulevard · rechteck</option>
+        <option value="tammsFront">Rechteckplatz · North front</option>
+        <option value="tamms">Boulevard · tamms</option>
+        <option value="canalPlan">Boulevard · canalPlan</option>
+        <option value="westA">West · A</option>
+        <option value="westB">West · B</option>
+        <option value="westC">West · C</option>
+        <option value="eastA">Boulevard · eastA</option>
+        <option value="eastC">Boulevard · eastC</option>
+        <option value="eastBack">Boulevard · eastBack</option>
+        <option value="boulevardSurvey">Boulevard · view north</option>
+        <option value="boulevardReverse">Boulevard · view south</option>
+        <option value="boulevardMiddle">Boulevard · middle</option>
+        <option value="boulevardPlan">Boulevard · 1942 plan</option>
+        <option value="eastCourtsPlan">Boulevard · Eastern squares</option>
+        <option value="eastCourtsWalk">Boulevard · Central walk</option>
+        <option value="boulevardCross">Boulevard · Octagonal square</option>
+        <option value="archApproach">Boulevard · Approach to the arch</option>
         <option value="boulevard">North–South Axis</option>
+        <option value="junctionPlan">South gate · junction</option>
+        <option value="tiergartenView">Tiergarten · avenue</option>
+        <option value="tiergartenStreet">Tiergarten · street</option>
         <option value="crossing">East–west crossing</option>
         <option value="runder">Runder Platz</option>
         <option value="plaza">Western plaza</option>
       </optgroup>
     </select>
+    <button data-ground="map" aria-pressed="true">Stylized</button>
+    <button data-ground="aerial" aria-pressed="false">Aerial</button>
+    <button id="trees" aria-pressed="true">Trees</button>
+    <button id="river" aria-pressed="false" title="Trace the proposed underground Spree in cyan">Spree tunnel</button>
+    <button id="visitWalk" title="Go to the Palace walk">Palace walk ↗</button>
+    <button id="pavilionToggle" hidden aria-pressed="true" title="Show the contemporary pavilion and water gardens">Pavilion</button>
+    <button id="chamberToggle" hidden aria-pressed="false" title="New Reichstag · show the principal floor without the roof">Open plan</button>
+    <button id="finishes" aria-pressed="true">Materials</button>
+    <button data-light="flat" aria-pressed="false">Original</button>
+    <button id="ao" aria-label="Ambient occlusion" aria-pressed="true" title="Ambient occlusion · Close views across Berlin">AO</button>
+  </div>
+  <div class="dock">
     <button id="controlsToggle" aria-controls="mapControls" aria-expanded="false">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5m4 0h9M3 17h10m4 0h4"/><circle cx="10" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>
       Controls
@@ -134,26 +236,14 @@
   </div>
   <section id="mapControls" aria-label="Map controls">
     <div class="panelTitle">Map controls<button id="closeControls" aria-label="Close map controls"><svg viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></svg></button></div>
-    <div class="ground" role="group" aria-label="Ground layer">
-      <button data-ground="map" aria-pressed="true">Stylized</button>
-      <button data-ground="aerial" aria-pressed="false">Aerial</button>
-    </div>
-    <div class="explore">
-      <button id="trees" aria-pressed="true">Trees</button>
-      <button id="river" aria-pressed="false" title="Trace the proposed underground Spree in cyan">Spree tunnel</button>
-    </div>
-    <div id="era" role="group" aria-label="Palace walk study" hidden>
-      <button id="visitWalk" title="Go to the Palace walk">Palace walk ↗</button>
+    <div id="era" role="group" aria-label="Year" hidden>
       <button data-year="1942" aria-pressed="true">1942</button>
       <button data-year="2026" aria-pressed="false">2026</button>
-      <button id="finishes" aria-pressed="true">Materials</button>
     </div>
-    <div id="light" role="group" aria-label="Scene lighting">
-      <button data-light="flat" aria-pressed="false">Original</button>
+    <div id="light" role="group" aria-label="Time of day">
       <button data-light="day" aria-pressed="true">Daylight</button>
       <button data-light="late" aria-pressed="false">Golden hour</button>
       <button data-light="night" aria-pressed="false">Night</button>
-      <button id="ao" aria-label="Ambient occlusion" aria-pressed="true" title="Ambient occlusion · Close views across Berlin">AO</button>
     </div>
     <div class="tools" role="group" aria-label="Camera">
       <button id="focus" aria-label="Project area"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/></svg></button>
@@ -178,6 +268,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z"/></svg>
       </button>
     </div>
+    <button id="museumLift" hidden></button>
     <section id="pavingTest" hidden aria-label="Paving test">
       <div role="group" aria-label="Granite finish">
         <button data-paving="base" aria-pressed="false">Base</button>
@@ -217,32 +308,33 @@
   <p>Berlin Atlas pairs cadastral data with elements of the unbuilt Nazi-era Germania plan. The layout combines several planning years. The 1941 station forecourt and 1938 Runder Platz are approximate. Straße des 17. Juni remains visible at the crossing. The road tunnels are omitted. Heights, façades and the Great Hall dome are illustrative. Zoom in to see procedural windows, arcades and entrances inspired by a scale model. Their dimensions are estimates. This alternative city is speculative.</p>
   <h3>Großer Platz</h3>
   <p><a href="./figura-5.html" target="_blank" rel="noopener">Compare the 1937 plan with the 3D model</a> · Interactive diagram in Italian.</p>
+  <p>The two concave façades at Runder Platz follow the Allianz and Haus des Fremdenverkehrs designs. The Apollo fountain is a study of the model photographs. Its jets and figures are schematic. West of the avenue, the OKH tower and Soldatenhalle combine architectural drawings with an estimated site plan. The entrance gate on Großer Platz is shown open for pedestrians.</p>
   <p>The government palace (Führerpalast) faces the Reichstag and its proposed extension. The two-storey colonnade and three courts follow descriptions of the 1939–40 scheme. Court proportions, colours and garden details are interpretive. The Chancellery and the OKW headquarters flank the southern entrance. Their footprints and elevations are estimates. The 1942 design view approximates Wallot’s dome. Glazing after the 1933 fire, paving and lamps are interpretive. Berlin and the 2026 scenario show Foster’s dome.</p>
   <p>The 2026 visitor maps and walking signs draw on <a href="https://gruen-berlin.de/projekte/infrastruktur/touristisches-informationssystem-berlin/planung-entwicklung" target="_blank" rel="noopener">Berlin’s tourist information system</a>. Routes, maps and exhibition panels are proposals for this fictional square.</p>
   <h3>Große Halle · Exterior</h3>
-  <p>The exterior study keeps the model’s existing silhouette. Copper sheets, patina, glazing, stonework and stairs are interpretations of the scale model. The 2026 version adds handrails, seating, new doors and two proposed exterior ramps. The ramps are illustrative and require accessibility and structural review. Select a Hall view and switch years to compare. Materials toggles the finishes.</p>
+  <p>The New Reichstag study uses the 1940 plan and elevation by Albert Speer and Woldemar Brinkmann. The seating, rear elevation and raised link to Wallot’s building are interpretations. The link ends at the wall and has no interior passage.</p>
+  <p>The exterior study keeps the model’s existing silhouette. Copper sheets, patina, glazing, stonework and stairs are interpretations of the scale model. The 2026 version adds handrails, seating, new doors and two proposed exterior ramps. The ramps are illustrative and require accessibility and structural review. Switch years in Germania to compare the two versions.</p>
   <h3>Civic square · 2026</h3>
-  <p>This fictional reuse of the unbuilt square gives priority to the daily walk between the palace and Reichstag. Lawns and trees frame an open forum. Steps become seating outside a public hall. A shallow reflecting pool faces the hall. A weekly market and ground jets share the east side. The western panels represent a proposed exhibition about displacement, deportation and forced labour under the Nazi plans.</p>
-  <p>Select Civic square in Landmarks and switch to 1942 to compare. The landscape and uses are design proposals. The underground Spree remains covered.</p>
-  <p>Choose Hall at night for a late-evening view or Night walk for the promenade. Individual lamps cast shadows on the paving from the fixed street furniture and figures. The 2026 design draws on <a href="https://www.berlin.de/sen/uvk/mobilitaet-und-verkehr/infrastruktur/oeffentliche-beleuchtung/bebelplatz/" target="_blank" rel="noopener">Bebelplatz</a>, the illuminated glass dome of the Reichstag and the colonnade of Brandenburg Gate. Light levels and colours are illustrative.</p>
+  <p>This fictional reuse of the unbuilt square gives priority to the daily walk between the palace and Reichstag. Lawns and trees frame an open forum. Steps become seating outside a public hall. Four water gardens flank the pavilion. The weekly market follows the crosswalk in eight groups of stalls, with a clear passage to the hall. The western panels represent a proposed exhibition about displacement, deportation and forced labour under the Nazi plans.</p>
+  <p>The landscape and uses are design proposals. The underground Spree remains covered.</p>
+  <p>Select Night to see the promenade lighting. Individual lamps cast shadows on the paving from the fixed street furniture and figures. The 2026 design draws on <a href="https://www.berlin.de/sen/uvk/mobilitaet-und-verkehr/infrastruktur/oeffentliche-beleuchtung/bebelplatz/" target="_blank" rel="noopener">Bebelplatz</a>, the illuminated glass dome of the Reichstag and the colonnade of Brandenburg Gate. Light levels and colours are illustrative.</p>
   <h3>Palace walk · Two imagined eras</h3>
-  <p>In Germania, select Palace walk and switch years to compare the same route. The 1942 paving and lamps are estimates. The fictional 2026 scheme adds repairs, tactile paving, benches, cycle stands, freestanding LED columns and a glazed shelter. Materials toggles the textured finishes. The historic volumes remain in place.</p>
-  <p>Choose Chancellery windows or Balcony detail under Landmarks. The stone courses, glazing and frames are interpretive. The 2026 study imagines weathering, individual replacement blocks, new frames and protective metal caps. These are hypothetical conservation choices.</p>
-  <p>Daylight and Golden hour work across Berlin, Compare and Germania. Choose Original to restore the atlas colours. The sun directions are illustrative. Shadows follow the camera target. In close views, AO (ambient occlusion) shades recesses and contact areas. AO fades at city scale. Toggle it to compare under the same light. Selecting AO from Original switches to Daylight.</p>
+  <p>In Germania, select Walk and switch years to compare the same route. The 1942 paving and lamps are estimates. The fictional 2026 scheme adds repairs, tactile paving, benches, cycle stands, freestanding LED columns and a glazed shelter. The historic volumes remain in place.</p>
+  <p>The stone courses, glazing and frames are interpretive. The 2026 study imagines weathering, individual replacement blocks, new frames and protective metal caps. These are hypothetical conservation choices.</p>
+  <p>Daylight, Golden hour and Night work across Berlin, Compare and Germania. The sun directions are illustrative. Shadows follow the camera target. In close views, AO (ambient occlusion) shades recesses and contact areas. AO fades at city scale.</p>
   <h3>Northern district</h3>
   <p>The 1,200 × 400 m basin extends northwest to the proposed Nordbahnhof. The twin towers mark the planned city hall. The station, courtyards, terraces and façades are approximate.</p>
-  <p>The <a href="https://img.sub.uni-hamburg.de/kitodo/PPN1699277745_19380412MO/PDF/00000004.pdf" target="_blank" rel="noopener">1938 proposal</a> straightened the Spree beneath the square and widened the river on both sides of the hall. A cyan line traces the covered stretch. The banks, stone portals and tunnel dimensions are estimates. Select Berlin to see the modern river.</p>
+  <p>The <a href="https://img.sub.uni-hamburg.de/kitodo/PPN1699277745_19380412MO/PDF/00000004.pdf" target="_blank" rel="noopener">1938 proposal</a> straightened the Spree beneath the square and widened the river on both sides of the hall. The banks, stone portals and tunnel dimensions are estimates. Select Berlin to see the modern river.</p>
   <p>The Brandenburg Gate colonnade, Reichstag building and TV Tower are illustrative additions to the cadastral model. Five buildings around Alexanderplatz have procedural façades. Windows and entrances are estimates, not surveyed LoD3 data.</p>
   <p><a href="https://daten.berlin.de/datensaetze/baumbestand-berlin-wfs-48ad3a23" target="_blank" rel="noopener">Berlin tree inventory</a> covers streets and some parks. Zoom in to see trees. Missing heights and crown sizes are estimated. Trees overlapping proposals are hidden in Compare and Germania.</p>
   <h3>Explore</h3>
-  <p>Tap Walk to explore at street level. Move with the left joystick and drag the scene to look around. Tap Run for speed or choose a new starting point above. Map restores your previous view.</p>
-  <p>On smaller screens, open Controls for map layers, camera views and the legend. In Germania you can also change the year and lighting. Tap the map to close the panel.</p>
+  <p>Select Walk to explore at street level. Move with WASD, the arrow keys or the touch joystick. Drag to look around. Tap Run for speed or choose a new starting point above. Map restores your previous view.</p>
+  <p>On smaller screens, open Controls for lighting, camera views and the legend. In Germania you can also change the year. Tap the map to close the panel.</p>
   <p>Drag to orbit and scroll to zoom. Use the arrow keys or right-drag to pan. Hold Shift with the arrows to move faster. On a touchscreen, use two fingers to pan or pinch to zoom.</p>
   <p>Camera controls, from top to bottom: project area, whole city, top view and reset.</p>
   <p>Berlin LoD2 covers the city. Zooming in replaces the overview blocks with detailed building outlines and generalized roofs. The ground is flat. Potential conflicts are estimates based on bounding boxes.</p>
   <p>Land cover and streets come from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> via <a href="https://download.geofabrik.de/europe/germany/berlin.html">Geofabrik</a> under the ODbL. These layers stay fixed across scenarios.</p>
   <a href="https://gdi.berlin.de/data/a_lod2/atom/" target="_blank" rel="noopener">Berlin LoD2 dataset</a>
-  <p>Aerial displays summer 2025 imagery on the ground. It stays fixed in all scenarios, so the original streets, rooftops and shadows may still be visible under the proposed plan.</p>
   <a href="https://www.berlin.de/sen/stadt/stadtdaten/stadtwissen/digitale-innenstadt/schwarzplaene/" target="_blank" rel="noopener">Historical plans</a>
   <small>Berlin Atlas v0.1</small>
 </dialog>

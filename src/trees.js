@@ -2,7 +2,7 @@ import {streetGrove} from './grove.js';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {conflicts} from './scenario.js';
-import {AXIS_ANGLE,HALL} from './alignment.js';
+import {AXIS_ANGLE,AXIS_ORIGIN} from './alignment.js';
 import {pool} from './stream.js';
 
 export function treeIndex(buffer){
@@ -43,7 +43,7 @@ export function parkRows(index,data){
     if(tile.x< -6 || tile.x> -4 || tile.z<3 || tile.z>6)continue;
     for(let i=tile.start;i<tile.start+tile.n*6;i+=6){
       const [x,z,,d]=treeAt(data,tile,i);
-      const u=(x-HALL.x)*c-(z-HALL.z)*s,v=(x-HALL.x)*s+(z-HALL.z)*c;
+      const u=(x-AXIS_ORIGIN.x)*c-(z-AXIS_ORIGIN.z)*s,v=(x-AXIS_ORIGIN.x)*s+(z-AXIS_ORIGIN.z)*c;
       if(u<192 || u>350 || v<1398 || v>1647 || conflicts(x,z,d,d))continue;
       positions.push([u,v]);
       records.add(i);

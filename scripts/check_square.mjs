@@ -1,33 +1,37 @@
 // Local research sheet. Requires PyMuPDF and the Berlin PDF in raw/.
 // Usage: node scripts/check_square.mjs > square.html
 import {execFileSync} from 'node:child_process';
-import {HALL,AXIS_ANGLE} from '../src/alignment.js';
-import {square,entrance,galleries,southJoin} from '../src/square.js';
+import {AXIS_ORIGIN,AXIS_ANGLE} from '../src/alignment.js';
+import {palaceReturn,hallOutlines,square,entrance,galleries,southJoin} from '../src/square.js';
 import {palaceBlocks} from '../src/palace.js';
 import {oldBend,river,reaches,waterOutline} from '../src/north-plan.js';
+import {linkX,linkEnd} from '../src/parliament.js';
+import {parliament} from '../src/square.js';
 import {wings} from '../src/precincts.js';
 
 const img=execFileSync(process.env.PYTHON||'python3',['-c',`
 import pymupdf as f, sys
 p=f.open("raw/schwarzplan.pdf")[0]
-sys.stdout.buffer.write(p.get_pixmap(matrix=f.Matrix(8,8),clip=f.Rect(305,188,410,274)).tobytes("png"))
+sys.stdout.buffer.write(p.get_pixmap(matrix=f.Matrix(8,8),clip=f.Rect(305,174,410,274)).tobytes("png"))
 `],{maxBuffer:8000000}).toString('base64');
 // Invert the two-control similarity transform documented in docs/alignment.md.
 const a=3.09374,b=.05469,den=a*a+b*b;
 const c=Math.cos(AXIS_ANGLE),s=Math.sin(AXIS_ANGLE);
 const A=2*(a*c-b*s)/den,B=2*(-a*s-b*c)/den;
-const dx=HALL.x+1183,dz=HALL.z-40;
-const u=2*(375-60+(a*dx+b*dz)/den),v=2*(290-84+(a*dz-b*dx)/den);
+const dx=AXIS_ORIGIN.x+1183,dz=AXIS_ORIGIN.z-40;
+const u=2*(375-60+(a*dx+b*dz)/den),v=2*(290-28+(a*dz-b*dx)/den);
 // Transform the same world-space centrelines drawn in the 3D simulation.
 const local=([x,z])=>[
-  (x-HALL.x)*c-(z-HALL.z)*s,
-  (x-HALL.x)*s+(z-HALL.z)*c
+  (x-AXIS_ORIGIN.x)*c-(z-AXIS_ORIGIN.z)*s,
+  (x-AXIS_ORIGIN.x)*s+(z-AXIS_ORIGIN.z)*c
 ].map(v=>v.toFixed(2)).join(',');
 const line=points=>points.map(local).join(' ');
 const tunnel=river.slice(1,-1);
 const rect=({x,z,w,d})=>`<rect x="${x-w/2}" y="${z-d/2}" width="${w}" height="${d}"/>`;
+const southFace=parliament.z+parliament.d/2;
+const bridge={x:linkX,z:(linkEnd(linkX)+southFace)/2,w:13.4,d:linkEnd(linkX)-southFace};
 const buildings=wings.filter(p=>p.z<500).concat([
-  {x:0,z:0,w:315,d:315},...palaceBlocks,galleries[1].gallery,galleries[1].pavilion,
+  palaceReturn,...hallOutlines,...palaceBlocks,galleries[1].gallery,galleries[1].pavilion,
   ...[-1,1].map(k=>({x:k*(entrance+21),z:440,w:42,d:74}))
 ]);
 console.log(`<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -39,12 +43,12 @@ svg{touch-action:none;cursor:crosshair;background:white;width:100%;border:1px so
 small{font-size:12px;font-weight:700;letter-spacing:1.2px}a{color:#106576}label{display:block;margin:12px 0;font-weight:600}input{accent-color:#006975}
 input[type=range]{width:100%}strong{color:#006975}footer{font-size:13px;border-top:1px solid #aaa;padding-top:12px}
 @media(max-width:840px){main{grid-template-columns:1fr;gap:10px}}
-button{font:inherit;padding:5px 12px;background:white;border:1px solid #aaa;cursor:pointer}input[type=file]{width:100%}#status{color:#005662}h1{font-size:34px}hr{border:0;border-top:1px solid #aaa;margin:18px 0}</style><main><section><svg viewBox="0 0 840 688" role="img" aria-label="Carta storica con ingombri del modello sovrapposti">
-<image id="base" width="840" height="688" href="data:image/png;base64,${img}"/>
+button{font:inherit;padding:5px 12px;background:white;border:1px solid #aaa;cursor:pointer}input[type=file]{width:100%}#status{color:#005662}h1{font-size:34px}hr{border:0;border-top:1px solid #aaa;margin:18px 0}</style><main><section><svg viewBox="0 0 840 800" role="img" aria-label="Carta storica con ingombri del modello sovrapposti">
+<image id="base" width="840" height="800" href="data:image/png;base64,${img}"/>
 <g id="registration" transform="matrix(${A} ${B} ${-B} ${A} ${u} ${v})">
 <g id="model" opacity=".8" fill="#0099ab" fill-opacity=".38" stroke="#005662" stroke-width="2.7">
 ${buildings.map(rect).join('')}
-<g fill="#b62472" stroke="#830848" fill-opacity=".8">${[galleries[0].gallery,galleries[0].pavilion,southJoin].map(rect).join('')}</g>
+<g fill="#b62472" stroke="#830848" fill-opacity=".8">${[galleries[0].gallery,galleries[0].pavilion,southJoin,bridge].map(rect).join('')}</g>
 <g fill="none" stroke-dasharray="6 5">${rect(square)}</g>
 </g>
 <g fill="none" stroke-linejoin="round" stroke-linecap="round">
@@ -70,7 +74,7 @@ ${[tunnel[0],tunnel.at(-1)].map(p=>`<circle transform="translate(${local(p)})" r
 <small>BERLIN ATLAS　/　01</small><h1>Großer Platz</h1>
 <div id="historic"><p>Base del 1940 in nero, aree di progetto del 1942 in arancio. La carta indica i limiti urbanistici, senza le singole murature.</p>
 <label><input type="checkbox" onchange="document.getElementById('previous').style.display=this.checked?'':'none'"> Fronte precedente a −210 m</label></div>
-<p><strong>In azzurro</strong> le impronte del modello. <b style="color:#930951">In magenta</b> la galleria verso la Große Halle e il raccordo con la Cancelleria. Entrambi sono ricostruzioni indicative.</p>
+<p><strong>In azzurro</strong> le impronte del modello. <b style="color:#930951">In magenta</b> i raccordi interpretativi sul lato del palazzo e il ponte ipotetico fra i due Reichstag.</p>
 <label for="amount">Opacità del modello</label>
 <input id="amount" type="range" min="0" max="100" value="80" oninput="document.getElementById('model').setAttribute('opacity',this.value/100)">
 <hr><strong>Confronto con pagina 66</strong>
@@ -82,7 +86,7 @@ ${[tunnel[0],tunnel.at(-1)].map(p=>`<circle transform="translate(${local(p)})" r
 <script>
 const el=id=>document.getElementById(id), svg=document.querySelector('svg');
 const model=el('registration'), note=el('status'), base=el('base');
-let width=840,height=688,view,drag,points=[],custom=false;
+let width=840,height=800,view,drag,points=[],custom=false;
 function render(){svg.setAttribute('viewBox',view.join(' '))}
 function fit(){view=[0,0,width,height];render()}
 function zoom(k){

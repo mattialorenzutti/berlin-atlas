@@ -1,15 +1,20 @@
+import {sideStreets} from './boulevard-public-realm.js';
+import {riverMargins} from './river-gardens.js';
+import {boulevardConflict} from './boulevard-plan.js';
+import {boulevardAprons,boulevardPads} from './boulevard-paving.js';
 import {runderConflict} from './runder-plan.js';
 import {surfaces} from './tiergarten-plan.js';
-import {eastLinks} from './square.js';
+import {hallOutlines,forecourt,eastLinks,eastPassage} from './square.js';
 import {northConflict} from './north-plan.js';
 import {wings,courts,circle,sidewalks} from './precincts.js';
-import {HALL,AXIS_ANGLE,AXIS_LENGTH,ARCH_DISTANCE,RUNDER_PLATZ,crossingAt} from './alignment.js';
+import {HALL_Z,AXIS_ORIGIN,AXIS_ANGLE,AXIS_LENGTH,ARCH_DISTANCE,RUNDER_PLATZ,crossingAt} from './alignment.js';
 export * from './alignment.js';
 const sin=Math.sin(AXIS_ANGLE),cos=Math.cos(AXIS_ANGLE);
 const strips=new Map();
 // Small segments bound the oblique lanes and paths without removing trees
 // from the entire rectangle between their endpoints.
 const links=[
+  {x:276,z:184,w:94,d:22}, // northern forecourt and passage to Wallot
   {x:-370.5,z:1384,w:149,d:372}, // garden court
   {x:-497,z:460,w:274,d:34}, // west return
   {x:240,z:1035,w:180,d:110} // southeast park margin
@@ -27,8 +32,13 @@ for(const {kind,points} of surfaces){
     }
   }
 }
-for(const footprint of [...links,...wings,...courts,...sidewalks,...eastLinks,
-  {x:0,z:0,w:315,d:315},{x:0,z:ARCH_DISTANCE,w:170,d:119},
+for(const footprint of [...riverMargins,forecourt,...links,...sideStreets,...boulevardPads,...boulevardAprons,...wings,...courts,...sidewalks,...eastLinks,...eastPassage,
+  // Basin portico and gallery landings, including their stair flights.
+  {x:0,z:HALL_Z-183,w:130,d:54},
+  ...[-1,1].flatMap(sign=>[
+    {x:193*sign,z:HALL_Z+130,w:76,d:56},{x:237.5*sign,z:HALL_Z,w:13,d:136}
+  ]),
+  ...hallOutlines,{x:0,z:ARCH_DISTANCE,w:170,d:119},
   {x:0,z:AXIS_LENGTH,w:800,d:180}]){
   const {z,d}=footprint;
   for(let i=Math.floor((z-d/2)/100);i<=Math.floor((z+d/2)/100);i++){
@@ -39,19 +49,19 @@ for(const footprint of [...links,...wings,...courts,...sidewalks,...eastLinks,
 // Only applied to LoD2 records that would be removed in the 1942 plan.
 // Use the same projected centre for the streaming and overview batches.
 export function potsdamerRecord(x,z){
-  const dx=x-HALL.x,dz=z-HALL.z;
+  const dx=x-AXIS_ORIGIN.x,dz=z-AXIS_ORIGIN.z;
   const u=dx*cos-dz*sin,v=dx*sin+dz*cos;
   return u<345 && ((v>980 && v<1290 && u>43) || (v>=1290 && v<1465 && u>105));
 }
 
 export function conflicts(x,z,w,d){
   if(northConflict(x,z,w,d))return true;
-  const dx=x-HALL.x,dz=z-HALL.z;
+  const dx=x-AXIS_ORIGIN.x,dz=z-AXIS_ORIGIN.z;
   const along=dx*sin+dz*cos,across=dx*cos-dz*sin;
   const a=(Math.abs(sin)*w+cos*d)/2,b=(cos*w+Math.abs(sin)*d)/2;
-  if(along+a < -158 || along-a>AXIS_LENGTH+90 || Math.abs(across)>1250+b)return false;
+  if(along+a < HALL_Z-210 || along-a>AXIS_LENGTH+90 || Math.abs(across)>1250+b)return false;
   if(along+a>=0 && Math.abs(across)<=60+b)return true;
-  if(runderConflict(across,along,b,a))return true;
+  if(runderConflict(across,along,b,a)||boulevardConflict(across,along,b,a))return true;
   if(along+a>=477 && along-a<=490 && across+b>=-360 && across-b<=308)return true;
   if(along+a>=493 && along-a<=640 && across+b>=-360 && across-b<=304){
     const offset=Math.abs(along-crossingAt(across));

@@ -1,7 +1,8 @@
-import {pool} from './reflecting-pool.js';
+import {HALL_Z} from './alignment.js';
+import {marketAisle,marketGroups,marketBarriers} from './market-plan.js';
 
-// Waypoints run inside paved corridors, in metres in the hall frame.
-// The market aisle is only three metres wide. Keep pairs close in it.
+// Waypoints run inside paved corridors, in metres in the avenue frame.
+// Link market stopping points to the open center of the transverse walk.
 const nodes=[];
 function place(x,z,stop='',width=3){
   nodes.push({x,z,stop,width,links:[]});
@@ -14,21 +15,22 @@ function link(...path){
     nodes[b].links.push(a);
   }
 }
-const spine=[-199,-155,-104,-55,-23,21,60,102,143,183].map(x=>place(x,281));
+const entrances=[-189,-128,-23,21,130,181];
+const spineX=[...entrances,-218,193,...marketGroups.map(({x})=>x)].sort((a,b)=>a-b);
+const spine=spineX.map(x=>place(x,marketAisle));
+const entry=x=>spine[spineX.indexOf(x)];
 link(...spine);
-const [west,,garden,,left,right,,east,,end]=spine;
-link(west,place(-199,269,'gallery',1.3),place(-107,269,'trees',1.3),garden);
-link(garden,place(-104,301,'trees'),place(-24,301),left);
-const basin=place(-21,235,'water',1.2),hall=place(0,195,'hall',2);
-link(left,place(-22,267,'',1.5),basin,place(-22,195),hall,place(21,195),
-  place(21,235,'water',.85),place(21,267,'',1.3),right);
-const market=place(32,298,'',.8);
-link(right,place(21,298,'',1),market,place(48,298,'market',.72),
-  place(75,298,'market',.72),place(101,298,'',.8),east);
-link(east,place(103,302,'trees'),place(181,302,'reichstag'),end);
-link(end,place(182,268,'reichstag',1.2),place(104,268,'trees',1.2),east);
+const [west,garden,left,right,east,end]=entrances.map(entry);
+link(west,place(-189,268,'gallery',1.3),place(-128,268,'trees',1.3),garden);
+link(garden,place(-128,301,'trees'),place(-24,301),left);
+link(left,place(-22,267,'',1.5),place(-22,195),place(-6,86),place(0,HALL_Z+195,'hall',2),
+  place(6,86),place(21,195),place(21,267,'',1.3),right);
+for(const {x,z,side} of marketGroups)
+  link(entry(x),place(x,z-side*3.15,'market',.8));
+link(east,place(130,302,'trees'),place(181,302,'reichstag'),end);
+link(end,place(181,268,'reichstag',1.2),place(130,268,'trees',1.2),east);
 
-const marketAisle=nodes.map((n,i)=>n.z===298?i:-1).filter(i=>i>=0);
+const obstructed=(x,z)=>marketBarriers.some(r=>Math.abs(x-r.x)<r.w/2+.32 && Math.abs(z-r.z)<r.d/2+.32);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 
@@ -37,17 +39,15 @@ export function plazaFlow(people){
   // Original walking poses at the crossing and the stalls seed the flow.
   // The lawn edges, seated visitors and sightseeing groups stay in place.
   for(const [id,p] of people.entries()){
-    const aisle=Math.abs(p.z-298)<1.2 && p.x>=34 && p.x<99;
-    if(p.pose!=='walk' || (!aisle && Math.abs(p.z-281)>6.9))continue;
+    if(p.pose!=='walk' || Math.abs(p.z-marketAisle)>3.5)continue;
     const prev=groups.at(-1);
-    const join=!aisle && prev?.members.length===1 && distance(prev.members[0],p)<1.5;
+    const join=prev?.members.length===1 && distance(prev.members[0],p)<1.5;
     let group=prev;
     if(!join){
       let seed=Math.imul(id+17,2654435761)>>>0;
       const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
       const dir=Math.sign(Math.sin(p.angle)) || 1;
-      const route=aisle?marketAisle:spine;
-      const ordered=dir>0?route:[...route].reverse();
+      const ordered=dir>0?spine:[...spine].reverse();
       const next=ordered.find(i=>(nodes[i].x-p.x)*dir>1)??ordered.at(-1);
       const from=ordered[Math.max(0,ordered.indexOf(next)-1)];
       group={members:[],from,next,random,pace:1.03+random()*.45,
@@ -74,7 +74,7 @@ export function plazaFlow(people){
     g.from=g.next;
     g.next=choice;
     g.visits++;
-    if(n.stop && g.random()<(n.stop==='water' || n.stop==='market' ? .84 : .36)){
+    if(n.stop && g.random()<(n.stop==='market' ? .84 : .36)){
       g.wait=2.8+g.random()*(night?10:6);
       g.stops++;
     }
@@ -158,8 +158,7 @@ export function plazaFlow(people){
         const target=waiting?0:Math.min(1.65,Math.hypot(vx,vz));
         let angle=Math.atan2(vx,vz);
         if(waiting){
-          if(start.stop==='water')angle=-Math.sign(start.x)*Math.PI/2;
-          else if(start.stop==='market')angle=p.id%2?0:Math.PI;
+          if(start.stop==='market')angle=start.z>marketAisle?0:Math.PI;
           else if(pair)angle=Math.atan2(companion.x-p.x,companion.z-p.z);
           else angle=Math.PI;
         }
@@ -182,11 +181,10 @@ export function plazaFlow(people){
             p.x+=ux*correction;p.z+=uz*correction;
           }
         }
-        // Keep feet within the aisle, outside the raised basin and dry fountain.
-        if(p.x>=35.7 && p.x<=96.3 && p.z>290.7 && p.z<305.3)p.z=clamp(p.z,296.88,299.12);
-        if(Math.abs(p.z-pool.z)<pool.d/2+.55 && Math.abs(p.x)<pool.w/2+.55)
-          p.x=Math.sign(oldX)*(pool.w/2+.55);
-        if(p.z>217.8 && p.z<252.2 && p.x>23.9 && p.x<46.1)p.x=23.9;
+        if(obstructed(p.x,p.z)){
+          if(obstructed(p.x,oldZ))p.x=oldX;
+          if(obstructed(p.x,p.z))p.z=oldZ;
+        }
         p.phase+=Math.hypot(p.x-oldX,p.z-oldZ)*2*Math.PI/p.stride;
       }
     }

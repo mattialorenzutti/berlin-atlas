@@ -1,6 +1,8 @@
+import {museumBlocked,museumFloor} from '../src/museum.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {plazaFlow} from '../src/plaza-flow.js';
+import {marketBarriers} from '../src/market-plan.js';
 import {walkingPose} from '../src/pedestrian-motion.js';
 
 const walker=(x,z,dir=1)=>({x,z,angle:dir*Math.PI/2,pose:'walk',base:.54});
@@ -12,16 +14,15 @@ test('pairs and solo visitors keep circulating on paving past the idle timeout',
     people.push(walker(x,280,dir));
     if(i%3)people.push(walker(x+1,280.65,dir));
   }
-  people.push(walker(49,298),{...walker(51,296),pose:'stand'});
+  people.push(walker(49,281),{...walker(62,284),pose:'stand'});
   const flow=plazaFlow(people);
   assert.equal(flow.groups.length,11);
   assert.equal(flow.actors.length,17);
   for(let frame=0;frame<=2400;frame++){
     flow.advance(frame/10);
     for(const {x,z} of flow.actors){
-      assert.ok(Math.abs(x)>=18 || Math.abs(z-237.5)>=24);
-      assert.ok(x<=24 || x>=46 || z<=218 || z>=252);
-      if(x>=36 && x<=96 && Math.abs(z-298)<7)assert.ok(Math.abs(z-298)<1.25);
+      assert.ok(!museumBlocked(x,z) && museumFloor(x,z)===null);
+      assert.ok(!marketBarriers.some(r=>Math.abs(x-r.x)<r.w/2 && Math.abs(z-r.z)<r.d/2));
     }
     for(const {members:[a,b]} of flow.groups){
       if(b)assert.ok(Math.hypot(a.x-b.x,a.z-b.z)<3);

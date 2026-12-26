@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {HALL,SOUTH,AXIS_LENGTH,pointOnAxis,conflicts} from '../src/scenario.js';
+import test from 'node:test';import assert from 'node:assert/strict';import {HALL,HALL_Z,SOUTH,AXIS_LENGTH,pointOnAxis,conflicts} from '../src/scenario.js';
 test('axis connects the two control points',()=>{const p=pointOnAxis(AXIS_LENGTH);assert.ok(Math.abs(p.x-SOUTH.x)<1e-6);assert.ok(Math.abs(p.z-SOUTH.z)<1e-6)});
 test('planned footprint conflicts with buildings on the axis and not remote ones',()=>{assert.equal(conflicts(HALL.x,HALL.z,20,20),true);const p=pointOnAxis(800,200);assert.equal(conflicts(p.x,p.z,10,10),false);assert.equal(conflicts(15000,12000,30,50),false)});
 test('building partly overlapping corridor is detected',()=>{const p=pointOnAxis(1500,65);assert.equal(conflicts(p.x,p.z,20,20),true)});
@@ -8,7 +8,7 @@ import {buildPrecincts} from '../src/germania.js';
 import * as THREE from 'three';
 
 test('proposed wings, internal courts and plaza are covered by the scenario mask',()=>{
-  assert.equal(precinctCount,88);
+  assert.equal(precinctCount,72);
   for(const {x,z} of [...wings,...courts,circle]){
     const p=pointOnAxis(z,x);
     assert.ok(conflicts(p.x,p.z,1,1));
@@ -110,8 +110,10 @@ test('Großer Platz has three built sides and a central opening to the south',()
   };
   assert.ok(height(-250,282)>40);
   assert.ok(height(-210,282)<1);
-  assert.ok(height(185,140)>25);
-  assert.ok(height(0,0)>250);
+  assert.ok(height(185,140)<1);
+  assert.ok(height(289,140)>25);
+  assert.ok(height(240,45)<1);
+  assert.ok(height(0,HALL_Z)>250);
   for(const sign of [-1,1]){
     assert.ok(height(sign*65,440)>45);
     assert.ok(height(sign*140,415)>25);
@@ -155,14 +157,27 @@ test('palace has a 110 m open court and two accessible side courts',()=>{
 });
 
 test('palace joins the western gallery and the Chancellery without filling the square',()=>{
-  const mesh=buildPrecincts(new THREE.Group(),new THREE.MeshBasicMaterial());
+  const model=new THREE.MeshBasicMaterial();
+  const mesh=buildPrecincts(new THREE.Group(),model);
+  const links=mesh.getObjectByName('Großer Platz · gallery links');
+  const gallery=mesh.getObjectByName('West gallery');
+  for(const year of [1942,2026]){
+    mesh.setHall(year,true);
+    assert.equal(links.material.map,gallery.material.map);
+    assert.equal(links.material.sunlit.userData.nightKind,'galleryLinks');
+    assert.equal(links.material.color.getHex(),gallery.material.color.getHex());
+    mesh.setHall(year,false);
+    assert.equal(links.material,model);
+  }
   mesh.updateMatrixWorld();
   const height=(x,z)=>{
     const start=mesh.localToWorld(new THREE.Vector3(x,350,z));
-    return new THREE.Raycaster(start,new THREE.Vector3(0,-1,0)).intersectObject(mesh,false)[0]?.point.y??0;
+    return new THREE.Raycaster(start,new THREE.Vector3(0,-1,0)).intersectObjects([mesh,links],false)[0]?.point.y??0;
   };
-  for(let x=-250;x<=-150;x++)assert.ok(height(x,152)>20);
-  for(let z=152;z<=164;z+=.5)assert.ok(height(-250,z)>20);
+  for(let x=193;x<=250;x++)for(const side of [-1,1])assert.ok(height(side*x,123)>20);
+  for(let z=HALL_Z+102;z<=123;z+=10)for(const side of [-1,1])assert.ok(height(side*193,z)>20);
+  for(const x of [-150,0,150])assert.ok(height(x,152)<1);
+  for(let z=123;z<=164;z+=.5)assert.ok(height(-250,z)>20);
   for(let z=401;z<=407;z+=.5){
     for(const x of [-350,-313,-250])assert.ok(height(x,z)>25);
   }
@@ -227,7 +242,10 @@ test('the park paths and tree lines stop clear of the oblique crossing',async()=
     const ray=new THREE.Raycaster(new THREE.Vector3(x,25,0),new THREE.Vector3(0,-1,0));
     for(const offset of [-20,-16,0,16,20]){
       ray.ray.origin.z=crossingAt(x)+offset;
-      assert.equal(ray.intersectObject(group).length>0,Math.abs(offset)===20);
+      const hits=ray.intersectObject(group);
+      assert.ok(hits.some(({object})=>object.name==='junction' ||
+        (Math.abs(offset)===20 && object.name==='stone')),[x,offset]);
+      if(offset===0 && Math.abs(x)!==65)assert.equal(hits.some(({object})=>object.name==='divider'),Math.abs(x)>65);
     }
   }
 });

@@ -1,4 +1,5 @@
-import {pool,reflectingPool} from './reflecting-pool.js';
+import {HALL_Z} from './alignment.js';
+import {canopyWidth,canopyDepth,marketBays,marketPosts,marketAisle} from './market-plan.js';
 import {visitors} from './visitors.js';
 import {berlinColumns} from './berlin-columns.js';
 import {berlinSigns} from './berlin-signs.js';
@@ -13,7 +14,6 @@ import * as THREE from 'three';
 // Speculative civic reuse, in local metres. See docs/civic-square.md.
 // Leave the hall forecourt, both central crossings and the 1938 river clear.
 export const crossing={x:-14,z:281,w:420,d:19};
-export const fountain={x:35,z:235,w:21,d:33};
 // Study A. The four 133 × 62 m lawns frame a 104 m axial opening.
 export const lawns=[-185,52].flatMap(x=>[202,309].map(z=>
   [[x,z],[x+133,z],[x+133,z+62],[x,z+62]]
@@ -49,9 +49,8 @@ export const seatRuns=lawns.flatMap((_,i)=>{
 export function civicSquare(compact=false){
   const group=new THREE.Group(),trees=new THREE.Group();
   group.visible=false;
-  const water=reflectingPool();
-  group.add(trees,water);
-  const boxes=[],boards=[],beds=[],roofs=[],people=[];
+  group.add(trees);
+  const boxes=[],boards=[],beds=[],roofs=[],marketLeds=[],people=[];
   const stone='#d9cbb0',wood='#b47644',metal='#364545';
   const box=(...args)=>(args[6]===wood ? boards : boxes).push(args);
   const grass=lawnTexture(),lawnsMesh=[];
@@ -101,14 +100,9 @@ export function civicSquare(compact=false){
   group.add(path);
   const flags=granite({crossing:true});
   const dressed=flags({color:'#f7e9ce'});
-  const paving=[[fountain.x,.54,fountain.z,fountain.w,.08,fountain.d,'#729da0']];
+  const paving=[];
   for(const z of [273,289])paving.push([-14,.55,z,420,.025,.35,'#82766a']);
   for(let x=-215;x<195;x+=5)paving.push([x,.545,281,.055,.01,18.9,'#ab9f89']);
-  // A dry fountain east of the central events space.
-  for(let x=29;x<=41;x+=3)for(let z=223;z<=247;z+=3){
-    const h=.45+.9*Math.abs(Math.sin(x+z*.33));
-    box(x,.58+h/2,z,.13,h,.13,'#d4eff1');
-  }
   // A stone seat wall straddles the kerb. Timber strips are divided into
   // replaceable sections, with occasional backs facing the paved paths.
   for(const [islandId,edge,length,offset] of seatRuns){
@@ -138,46 +132,56 @@ export function civicSquare(compact=false){
       }
     }
   }
-  const setLighting=berlinColumns(group);
+  const lightColumns=berlinColumns(group);
   const signs=berlinSigns(group,lawns);
-  // Temporary market on one side of the crossing. A clear aisle separates rows.
-  for(const x of [39,48,57,66,75,84,93])for(const z of [294,302]){
-    roofs.push([x,4,z,3.85,2.1,3.85,x%2?'#b3573a':'#fff0c8',Math.PI/4]);
-    for(const a of [-2.5,2.5])for(const b of [-2.5,2.5])
-      box(x+a,1.75,z+b,.1,2.5,.1,metal);
-    box(x,1.05,z,4.9,1,1.05,wood);
-    for(let i=-2;i<=2;i++)box(x+i*.88,1.66,z,.78,.21,.8,['#75814b','#af4e30','#ebc166'][Math.abs(i)]);
+  for(const {x,z,side} of marketBays){
+    for(const [dx,dz] of marketPosts)box(x+dx,1.94,z+dz,.14,2.8,.14,metal);
+    for(const dx of [-2.55,2.55])box(x+dx,3.3,z,.18,.14,4.25,wood);
+    for(const dz of [-1.8,1.8])box(x,3.3,z+dz,5.28,.16,.13,metal);
+    for(const dz of [-2.15,-.72,.72,2.15])box(x,3.45,z+dz,canopyWidth,.08,.045,metal);
+    roofs.push([x,3.46,z,canopyWidth,.035,canopyDepth,'#e9dfc5']);
+    marketLeds.push([x,3.214,z-side*1.8,4.9,.04,.055,'#ffe1ae']);
+    const counter=z+side*.45;
+    box(x,.98,counter,4.7,.88,.98,wood);
+    box(x,1.44,counter,4.8,.075,1.05,wood);
+    for(let i=-2;i<=2;i++){
+      box(x+i*.85,1.56,counter,.68,.16,.64,'#78624d');
+      const tint=['#73834f','#ac6148','#ddb46b'][Math.abs(i)];
+      box(x+i*.85,1.67,counter,.62,.10,.58,tint);
+    }
   }
   function visitor(x,z,angle,pose='walk'){
     people.push({x,z,angle,pose,base:Math.abs(z-281)<9.5?.54:.52});
   }
+  for(const side of [-1,1])for(let i=0;i<10;i++){
+    const z=5+11*i;
+    visitor(side*(48+2*Math.sin(i)),z,side*1.6,'stand');
+    if(i%3===0)visitor(side*49,z+1.5,-1.7,'talk');
+    visitor(side*(6+i%4),z,side>0?0:Math.PI,'walk');
+  }
   for(let i=0;i<36;i++){
-    const x=-196+i*10.8+3*Math.sin(i*2),z=281+6*Math.sin(i*8);
+    const x=-196+i*10.8+3*Math.sin(i*2),z=marketAisle+2.4*Math.sin(i*8);
     const facing=(i%2?1:-1)*Math.PI/2+.25*Math.sin(i);
     const talking=i%4===0 && i%3!==0;
     visitor(x,z,talking?.87:facing,talking?'talk':'walk');
     if(i%3)visitor(x+1,z+.57,talking?-2.17:facing+.14,talking?'stand':'walk');
   }
   for(let i=0;i<26;i++){
-    // Customers wait beside the stalls, leaving a central passing lane.
-    const browsing=i%3!==0;
-    const offset=browsing?(i%2?1.12:-1.12):.7*Math.cos(i*3);
-    visitor(37+i*2.28,298+offset,browsing?(i%2?0:Math.PI):1.56,browsing?'stand':'walk');
-    const angle=i*2.4;
-    const dx=Math.sin(angle),dz=Math.cos(angle);
-    const radius=1/Math.max(Math.abs(dx)/12.5,Math.abs(dz)/18.5);
-    visitor(35+radius*dx,235+radius*dz,angle+Math.PI,i%4?'stand':'phone');
+    visitor((i%2?1:-1)*(18+6*Math.cos(i)),210+i*1.9,i%2?0:Math.PI,i%4?'walk':'phone');
     visitor(-76+i*6,186+5*Math.cos(i),i%3?Math.PI:1.55,i%4===1?'phone':i%3?'stand':'walk');
+  }
+  for(const [i,{x,z,side}] of marketBays.entries()){
+    visitor(x+.58,z-side*1.42,side>0?0:Math.PI,i%4===0?'phone':'stand');
+    if(i%3===0)visitor(x-.72,z+side*1.55,side>0?Math.PI:0,'stand');
   }
   for(let i=0;i<18;i++){
     const z=207+i*8;
-    const beside=Math.abs(z-pool.z)<pool.d/2+1;
-    visitor(beside?(i%2?1:-1)*(pool.w/2+1.7+.55*Math.sin(i)):9*Math.sin(i*2),z,i%2?0:Math.PI);
+    visitor(9*Math.sin(i*2),z,i%2?0:Math.PI);
     visitor(-209.5+.6*Math.sin(i),i<9?215+i*5:310+(i-9)*6,1.57,i%3?'stand':'phone');
   }
   // Each terrace spans exactly three treads. Keep the centre and side runs clear.
   for(const x of [-66,-36,36,66])for(let i=0;i<steps.count;i+=3){
-    const y=steps.floor+(i+3)*steps.rise,z=treadEdge(i+1.5);
+    const y=steps.floor+(i+3)*steps.rise,z=HALL_Z+treadEdge(i+1.5);
     box(x,y-.24,z,18,.51,steps.run*3,stone);
     for(let j=-2;j<=2;j++)box(x,y+.057,z+j*.21,18,.085,.196,wood);
   }
@@ -217,7 +221,49 @@ export function civicSquare(compact=false){
   const plain=slats.material;
   const timber=new THREE.MeshBasicMaterial({map:surface('wood'),vertexColors:true,color:'#ffeed4'});
   timber.sunlit=new THREE.MeshStandardMaterial({map:timber.map,roughness:.68});
-  batch(group,new THREE.ConeGeometry(1,1,4),roofs);
+  const canopy=batch(group,new THREE.BoxGeometry(),roofs);
+  canopy.name='Wochenmarkt · translucent canopies';
+  canopy.userData.lampCaster=false;
+  canopy.userData.noSunCast=true;
+  canopy.material.setValues({transparent:true,opacity:.73,depthWrite:false});
+  const leds=batch(group,new THREE.BoxGeometry(),marketLeds);
+  leds.name='Wochenmarkt · integrated LEDs';
+  leds.userData.lampCaster=false;
+  leds.userData.receiveOnly=true;
+  const ledFinish=leds.material;
+  ledFinish.sunlit=new THREE.MeshStandardMaterial({emissive:0xffc889,emissiveIntensity:0});
+  ledFinish.color.set(0xa69d8f);
+
+  // Broad, feathered pools beneath the strips. One instanced draw, with
+  // the illumination baked into the vertices so both renderers share it.
+  const lightField=new THREE.PlaneGeometry(5.8,4.9,8,8).rotateX(-Math.PI/2);
+  const lightPositions=lightField.attributes.position;
+  const lightColors=new Float32Array(lightPositions.count*3);
+  for(let i=0;i<lightPositions.count;i++){
+    const x=lightPositions.getX(i)/2.9,z=lightPositions.getZ(i)/2.45;
+    const gain=Math.max(0,1-x*x)*Math.max(0,1-z*z);
+    lightColors.set([gain,gain*.66,gain*.32],i*3);
+  }
+  lightField.setAttribute('color',new THREE.BufferAttribute(lightColors,3));
+  const spill=new THREE.InstancedMesh(lightField,new THREE.MeshBasicMaterial({
+    vertexColors:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+    toneMapped:false,polygonOffset:true,polygonOffsetFactor:-1,
+  }),marketBays.length);
+  const transform=new THREE.Matrix4();
+  for(const [i,{x,z,side}] of marketBays.entries())
+    spill.setMatrixAt(i,transform.makeTranslation(x,.552,z-side*.5));
+  spill.name='Wochenmarkt · warm light on paving';
+  spill.userData.noSunCast=true;
+  spill.visible=false;
+  group.add(spill);
+  function setLighting(setting){
+    lightColumns(setting);
+    const night=setting==='night';
+    spill.visible=night||setting==='late';
+    spill.material.opacity=night?.24:.11;
+    ledFinish.color.set(spill.visible?0xffe1ae:0xa69d8f);
+    ledFinish.sunlit.emissiveIntensity=night?2.25:spill.visible?1.1:0;
+  }
   const updateVisitors=visitors(group,people,compact);
   const plants=new THREE.Group();
   trees.add(plants);
@@ -226,7 +272,7 @@ export function civicSquare(compact=false){
   const grove=plantGrove(plants,groves);
   const local=new THREE.Vector3();
   const frustum=new THREE.Frustum(),projection=new THREE.Matrix4();
-  const crossingBounds=new THREE.Box3(new THREE.Vector3(-202,0,191),new THREE.Vector3(186,2.5,306));
+  const crossingBounds=new THREE.Box3(new THREE.Vector3(-224,0,191),new THREE.Vector3(196,3.5,306));
   const crowd=group.getObjectByName('Großer Platz · visitors');
   function updateTrees(camera,time,night=false){
     if(!group.visible)return false;
@@ -255,5 +301,5 @@ export function civicSquare(compact=false){
     slats.material=enabled ? timber : plain;
   }
   const reflectors=[fixtures,slats,crowd,...plants.children];
-  return {group,trees,setLighting,updateTrees,wind:grove.wind,setMaterials,crossingMaterial:dressed,water,reflectors};
+  return {group,trees,setLighting,updateTrees,wind:grove.wind,setMaterials,crossingMaterial:dressed,reflectors};
 }

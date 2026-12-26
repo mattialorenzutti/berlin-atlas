@@ -1,3 +1,6 @@
+import {boulevardStreet} from './boulevard-street.js';
+import {waterMotion} from './water-motion.js';
+import {forecourtStudy} from './forecourt.js';
 import {historicPatrol} from './historic-patrol.js';
 import {frameBudget} from './frame-budget.js';
 import {preferredEngine} from './renderer-choice.js';
@@ -19,6 +22,7 @@ import {buildNorth} from './north.js';
 import {northPoint,northBlocks,river} from './north-plan.js';
 import {addGermaniaFacades} from './germania-facades.js';
 import {buildPrecincts,addAvenue} from './germania.js';
+import {boulevardBlocks,bz,eastAxes} from './boulevard-plan.js';
 import {precinctCount,circle} from './precincts.js';
 import './style.css';
 import {keyboardPan} from './keyboard.js';
@@ -27,7 +31,7 @@ import {addTrees} from './trees.js';
 import {addLandscape,loadCity} from './geography.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { HALL, SOUTH, ARCH, AXIS_ANGLE,pointOnAxis,crossingAt,RUNDER_PLATZ,stationAt } from './scenario.js';
+import { HALL, HALL_Z, hallPoint, SOUTH, AXIS_ANGLE,pointOnAxis,crossingAt,RUNDER_PLATZ } from './scenario.js';
 const $=s=>document.querySelector(s), viewport=$('#viewport');
 setupMapControls();
 const scene=new THREE.Scene();scene.background=new THREE.Color('#121214');scene.fog=new THREE.Fog('#121214',18000,200000);
@@ -102,15 +106,34 @@ function addPart(geometry,x,y,z,angle=AXIS_ANGLE){
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   const m=new THREE.Mesh(geometry,plannedMat);m.position.set(x,y,z);m.rotation.y=angle;project.add(m);const e=new THREE.LineSegments(new THREE.EdgesGeometry(geometry,25),edgeMat);e.position.copy(m.position);e.rotation.copy(m.rotation);project.add(e);return m;}
 function box(x,y,z,w,h,d){return addPart(new THREE.BoxGeometry(w,h,d),x,y,z)}
-const precincts=buildPrecincts(project,plannedMat);
+// Standalone June–July study. Normal year links retain the February footprint.
+const tamms=query.get('variant')==='tamms';
+const precincts=buildPrecincts(project,plannedMat,{tamms});
 const compact=matchMedia('(max-width: 700px), (pointer: coarse)').matches;
 const southPark=southApproach(precincts);
+const updateStreet=boulevardStreet(precincts);
 const civic=civicSquare(compact);
 const historic=historicSquare();
+const study=forecourtStudy(historic.group,civic.group);
+civic.water=study.water;
+civic.reflectors.push(...study.reflectors);
+const pavilionToggle=$('#pavilionToggle');
+function pavilionView(enabled){
+  study.proposal.visible=civic.water.visible=enabled;
+  historic.setGardens(enabled);
+  pavilionToggle.setAttribute('aria-pressed',String(enabled));
+}
+pavilionView(query.get('pavilion')!=='off');
+pavilionToggle.onclick=()=>{
+  pavilionView(!study.proposal.visible);
+  refreshView();
+};
 const updatePatrol=historicPatrol(historic.group,compact);
 civic.group.add(historic.civicPaving);
 precincts.add(civic.group,historic.group);
 const north=buildNorth(project,plannedMat);
+const waterways=waterMotion(compact);
+waterways.add(project);
 const proposedCount=precinctCount+3+northBlocks.length+1;
 function traceRiver(enabled){
   north.trace.visible=enabled;
@@ -118,7 +141,7 @@ function traceRiver(enabled){
 }
 traceRiver(false);
 $('#river').onclick=()=>{traceRiver(!north.trace.visible);refreshView()};
-const updateFacades=addGermaniaFacades(project,plannedMat);
+const updateFacades=addGermaniaFacades(project,plannedMat,null,{tamms});
 if(!trial){
   // Window and arcade batches are separate from the masonry reflected
   // by the pool. Only include the ranges lining the square.
@@ -127,9 +150,6 @@ if(!trial){
     if(mesh.userData.bays && mesh.boundingSphere.distanceToPoint(poolCentre)<320)civic.reflectors.push(mesh);
   }
 }
-// 170 x 117 x 119 m Triumphal Arch with indicative central opening, no iconography.
-// An opening that is flush with the ground is modeled as a single concave outline.
-const archShape=new THREE.Shape();archShape.moveTo(-85,0);archShape.lineTo(-27,0);archShape.lineTo(-27,60);archShape.absarc(0,60,27,Math.PI,0,true);archShape.lineTo(27,0);archShape.lineTo(85,0);archShape.lineTo(85,117);archShape.lineTo(-85,117);archShape.closePath();const ag=new THREE.ExtrudeGeometry(archShape,{depth:119,bevelEnabled:false,curveSegments:18});ag.translate(0,0,-59.5);addPart(ag,ARCH.x,0,ARCH.z);
 // Approximate southern station envelope. Not an archival facade reconstruction.
 box(SOUTH.x,18,SOUTH.z,800,36,180);
 const roadMaterial=new THREE.MeshBasicMaterial();
@@ -216,11 +236,23 @@ printLook.onclick=()=>{
   dirty=true;
 };
 const finishes=$('#finishes');
+const chamberToggle=$('#chamberToggle');
+function sectionView(visible,open){
+  chamberToggle.hidden=!visible;
+  chamberToggle.setAttribute('aria-pressed',String(open));
+  chamberToggle.textContent=open?'Show roof':'Open plan';
+  precincts.cutawayParliament(open);
+}
+chamberToggle.onclick=()=>{
+  sectionView(true,chamberToggle.getAttribute('aria-pressed')!=='true');
+  refreshView();
+};
 function updateWalk(){
   const active=mode==='germania';
   $('#era').hidden=!active;
   precincts.squareBase.visible=!active;
   precincts.context.visible=active;
+  pavilionToggle.hidden=!active || year!==2026;
   civic.group.visible=active && year===2026;
   const textured=active && finishes.getAttribute('aria-pressed')==='true';
   historic.group.visible=active && year===1942;
@@ -261,6 +293,7 @@ $('#visitWalk').onclick=()=>{
 function setMode(next) {
   refreshView();
   mode = next;
+  sectionView(false,false);
   updateWalk();
   $('#river').hidden=mode==='berlin';
   plannedMat.color.set(mode==='germania'?'#ede4cf':'#edff00');
@@ -343,6 +376,8 @@ treeSwitch.onclick=()=>{
   treeSwitch.setAttribute('aria-pressed',String(treeSwitch.getAttribute('aria-pressed')!=='true'));
   refreshView();
 };
+// Study links and comparisons use a stable frame for each identified parcel.
+for(const {name} of boulevardBlocks)$('#places').add(new Option('Boulevard · '+name,name));
 $('#places').onchange=event=>{
   const test=event.target.value;
   if(['paving','steps','portico','pool','atmosphere'].includes(test)){
@@ -359,6 +394,13 @@ $('#places').onchange=event=>{
     walk.preview(test);
     return;
   }
+  // Extend the sightline beyond nearby sculptures to preserve the orbit radius.
+  const detailView=([u,y,v],[x,h,z])=>{
+    const a=pointOnAxis(v,u),b=pointOnAxis(z,x);
+    const dx=b.x-a.x,dz=b.z-a.z,k=Math.max(1,42/Math.hypot(dx,dz));
+    return {x:a.x+k*dx,z:a.z+k*dz,y:y+k*(h-y),eye:[-k*dx,y,-k*dz],aspect:0};
+  };
+  const hallDetail=([u,y,v],[x,h,z])=>detailView([u,y,v+HALL_Z],[x,h,z+HALL_Z]);
   const pedestrian=(x,z,tx,tz)=>{
     const eye=pointOnAxis(z,x),target=pointOnAxis(tz,tx);
     return {...target,y:1.45,eye:[eye.x-target.x,2.3,eye.z-target.z],aspect:0};
@@ -370,7 +412,21 @@ $('#places').onchange=event=>{
     const eye=pointOnAxis(z+dz,x+dx),target=pointOnAxis(z-14*dz,x-14*dx);
     return {...target,y:height-.62,eye:[eye.x-target.x,height,eye.z-target.z],aspect:0};
   };
-  const planned={
+  const parcel=boulevardBlocks.find(p=>p.name===event.target.value);
+  function lotView({name,bounds:[l,r,n,s]}){
+    const x=(l+r)/2,z=(s+n)/2,side=name.startsWith('W')?1:-1;
+    const extent=Math.max(130,(r-l)*.96,(s-n)*1.15);
+    return detailView([x+side*extent*.82,extent*.92+43,z+extent*.54],[x,21,z]);
+  }
+  const planned=parcel?lotView(parcel):{
+    boulevardSurvey:detailView([12,716,5100],[0,0,3190]),
+    boulevardReverse:detailView([-12,645,1250],[0,0,2800]),
+    boulevardMiddle:detailView([-335,445,3210],[60,0,2660]),
+    basinMirror:{x:HALL.x-64,z:HALL.z-489,y:1,eye:[-46,13,-356],aspect:.72},
+    basinQuay:{...northPoint(-16,-191),y:1,eye:[-197,6.4,42],aspect:0},
+    spreeMirror:{x:-1075,z:-42,y:1,eye:[123,8,-15],aspect:0},
+    spreeBend:{x:-1970,z:-154,y:0,eye:[-105,36,-25],aspect:.62},
+    canalMirror:{x:-359,z:2371,y:0,eye:[-134,12,-54],aspect:.65},
     basin:{...northPoint(0,-555),eye:[1300,1230,210],y:10,aspect:1.57},
     station:{...northPoint(0,-1350),eye:[340,243,505],y:32,aspect:1.35},
     waterfront:{...northPoint(0,-310),eye:[-405,82,-751],y:52},
@@ -378,25 +434,36 @@ $('#places').onchange=event=>{
     spree:{...pointOnAxis(86),eye:[-14,1200,238],y:0,aspect:1.54},
     spreeEast:{x:river[1][0],z:river[1][1],eye:[136,36,-35],y:6,aspect:1.35},
     spreeWest:{x:river.at(-2)[0],z:river.at(-2)[1],eye:[-148,39,-68],y:6,aspect:1.35},
+    historicPlazaStudy:detailView([40,555,826],[-85,12,120]),
+    civicPlazaStudy:detailView([40,555,826],[-85,12,120]),
+    civicMarket:detailView([49,2.8,281.5],[98,3.1,275]),
+    civicMuseumPair:detailView([0,8.4,99],[0,1.8,58]),
+    civicMuseum:detailView([-1,10.9,68],[15.7,-1,58.4]),
+    civicWaterGarden:detailView([-92,2.35,124],[-109,4.3,48]),
+    historicCourtNight:detailView([207,198,406],[0,0,130]),
+    civicCourtNight:detailView([207,198,406],[0,0,130]),
+    civicPavilion:detailView([74,37,141],[0,5,58]),
+    civicPavilionWalk:detailView([6,2.3,117],[0,5.8,58]),
+    civicPavilionPlan:detailView([3,299,64],[0,0,58]),
     historicPlan:{...pointOnAxis(281,-16),eye:[-6,405,98],y:0,aspect:1.54},
     historicReich:{...places.reichstag,eye:[-174,40,56],y:29,aspect:.88},
 
-    historicLantern:{...pointOnAxis(0,0),eye:[-14,306,65],y:301,aspect:1.35},
-    historicEntry:{...pointOnAxis(177,0),eye:[-118,9,203],y:32,aspect:0},
+    historicLantern:{...hallPoint(0,0),eye:[-14,306,65],y:301,aspect:1.35},
+    historicEntry:{...hallPoint(177,0),eye:[-118,9,203],y:32,aspect:0},
     civicEvening:{...pointOnAxis(88),eye:[-17,37,418],y:111,aspect:1.05},
     civicReichWest:{...places.reichstag,eye:[-210,21,-6.13],y:17.8,aspect:0},
-    civicExterior:{...pointOnAxis(0),eye:[246,257,530],y:128,aspect:1.13},
-    civicDome:{...pointOnAxis(0),eye:[142,311,248],y:201,aspect:1.48},
-    civicRamps:{...pointOnAxis(172,105),eye:[39,41,92],y:7,aspect:1.4},
-    civicGate:{...pointOnAxis(165,0),eye:[39,14,83],y:26,aspect:1.35},
-    civicLantern:{...pointOnAxis(0),eye:[47,298,64],y:270,aspect:1.4},
+    civicExterior:{...hallPoint(0),eye:[246,257,530],y:128,aspect:1.13},
+    civicDome:{...hallPoint(0),eye:[142,311,248],y:201,aspect:1.48},
+    civicRamps:{...hallPoint(172,105),eye:[39,41,92],y:7,aspect:1.4},
+    civicGate:{...hallPoint(165,0),eye:[39,14,83],y:26,aspect:1.35},
+    civicLantern:{...hallPoint(0),eye:[47,298,64],y:270,aspect:1.4},
     civicPlan:{...pointOnAxis(281,-16),eye:[-6,405,98],y:0,aspect:1.54},
-    civicHall:{...pointOnAxis(210,0),eye:[70,102,162],y:23,aspect:1.25},
+    civicHall:{...hallPoint(210,0),eye:[70,102,162],y:23,aspect:1.25},
     civicVisitors:signView(-149.25,284.6,1.4,-4.3,1.48,.64),
     civicSeats:signView(-67.9,264.28,2.35,3.5,1.28,.62),
     civicNightWalk:{...pointOnAxis(316,-163),eye:[19,3.5,-39],y:.65,aspect:.75},
-    civicLight:signView(-65,272,1.25,3.1,5.22,.42),
-    civicWalkLights:signView(-65,272,13.5,6.5,3.42,.48),
+    civicLight:signView(-82,272,1.25,3.1,5.22,.42),
+    civicWalkLights:signView(-82,272,13.5,6.5,3.42,.48),
     civicPlate:signView(-34.02,398,-.55,2.83,3.10,.64),
     civicBin:signView(-225.7,352.15,-2.68,.68,1.52,.48),
     civicInfo:signView(-34.65,451,.12,3.85,1.87,.55),
@@ -406,7 +473,6 @@ $('#places').onchange=event=>{
     civicFlowers:{...pointOnAxis(263,-126),eye:[-42,1.85,-1.5],y:.4,aspect:0},
     civicGrove:{...pointOnAxis(251,-111),eye:[-47,2.1,21],y:3.3,aspect:0},
     civicShade:{...pointOnAxis(266,92),eye:[34,2.25,-29],y:3.2,aspect:0},
-    civicMarket:{...pointOnAxis(274,44),eye:[54,15,22],y:3,aspect:1.1},
     square:{...pointOnAxis(242,-48),eye:[155,638,629],y:55,aspect:1.38},
     walkPlan:{...pointOnAxis(366,-128),eye:[-5,335,110],y:0,aspect:1.45},
     walkEast:pedestrian(37,467,37,415),
@@ -421,6 +487,42 @@ $('#places').onchange=event=>{
     civicPotsdamerBack:pedestrian(292,1301,185,1383),
     civicParkWalk:pedestrian(225,1553,268,1418),
     civicParkPlan:{...pointOnAxis(1468,260),eye:[-22,501,173],y:0,aspect:1.04},
+    historicBasinFront:hallDetail([-45, 101, -716],[0, 104, 0]),
+    historicBasinLoggia:hallDetail([-161, 46, -348],[0, 39, -155]),
+    historicWestGallery:hallDetail([-444, 60, -93],[-155, 49, 0]),
+    historicColonnade:hallDetail([-189, 16, 76],[-201, 13, 0]),
+    historicNewReich:detailView([182, 65, 201],[250.5, 13, 80]),
+    historicChamber:detailView([279.5, 204, 80],[283.5, 3, 80]),
+    historicJoin:detailView([232, 17, 189],[275, 11, 189]),
+    historicEntryReich:detailView([223, 17, 97],[250.5, 14, 80]),
+    historicReichPair:detailView([487, 218, 184],[279, 8, 151]),
+    historicParliamentPortico:detailView([208,9,106],[248,11,123]),
+    historicParliamentPlan:detailView([254,587,55],[254,0,42]),
+    historicWestBank:detailView([-459,815,108],[-459,0,94]),
+    historicGardenBank:detailView([-781,358,487],[-562,0,230]),
+    historicNorthPlan:detailView([-160,3890,-800],[-160,0,-865]),
+    historicHallPlan:detailView([18,1200,44],[18,0,28]),
+    historicEastPassage:detailView([249,14,HALL_Z-101],[249,9,HALL_Z+42]),
+    historicEastGallery:hallDetail([326, 137, -132],[156, 38, 0]),
+    historicDome:hallDetail([194, 275, 308],[0, 182, 0]),
+    historicPalm:hallDetail([6,36.65,173],[4.5,36.25,164]),
+    historicQuadriga:hallDetail([173,103,155],[143, 100, 144]),
+    historicEagle:hallDetail([79, 51, 181],[82, 50.5, 167]),
+    historicLantern:hallDetail([58, 296, 75],[0, 278, 0]),
+    historicTellus:hallDetail([84,19,189],[96,18.5,168]),
+    historicAtlas:hallDetail([-84, 18, 189],[-96, 18.5, 168]),
+    historicLion:detailView([25, 61, 482],[49, 58, 470]),
+    historicFrieze:detailView([-185, 42, 302],[-242, 43, 282]),
+    historicChariot:detailView([12, 8, 1545],[0, 6, 1530]),
+    historicWing:detailView([-20, 37, 1374],[-48, 38, 1358]),
+    historicCourt:detailView([156,21,1539],[168,14,1529]),
+    historicGate:{...pointOnAxis(0),eye:[-23.4,8,512],y:77,aspect:1.35},
+    historicTourism:{...pointOnAxis(1530,-72),eye:[162,48,13],y:10,aspect:1.35},
+    historicAllianz:{...pointOnAxis(1530,72),eye:[-162,42,16],y:11,aspect:1.35},
+    historicFountain:{...pointOnAxis(1530),eye:[56,26,48],y:7,aspect:1.33},
+    historicOKH:{...pointOnAxis(1390,-319),eye:[465,413,338],y:24,aspect:1.34},
+    historicTower:{...pointOnAxis(1570,-370.5),eye:[10,44,-215],y:58,aspect:1.25},
+    historicMemorial:{...pointOnAxis(1261,-96),eye:[116,84,145],y:32,aspect:1.24},
     walkRunder:{...pointOnAxis(1430,0),eye:[-3,795,18],y:0,aspect:1.35},
     walkEastCourts:{...pointOnAxis(1775,284),eye:[-4,511,18],y:0,aspect:1.35},
     walkRunderStreet:pedestrian(-38,1642,58,1458),
@@ -432,10 +534,45 @@ $('#places').onchange=event=>{
     palace:{...pointOnAxis(282,palaceFront),eye:[218,49,56],y:21,aspect:1.5},
     palaceDetail:{...pointOnAxis(282,palaceFront),eye:[67,10,44],y:23,aspect:1.2},
     palacePlan:{...pointOnAxis(282,-407),eye:[6,438,55],y:0,aspect:1.38},
-    hallPortico:{...pointOnAxis(160),eye:[30,33,147],y:36},
-    arcade:{...pointOnAxis(stationAt(528),-91),eye:[86,24,52],y:17},
+    hallPortico:{...hallPoint(160),eye:[30,33,147],y:36},
+    archDetail:detailView([55,19,bz(953)],[55,16,bz(980)]),
+    archSide:detailView([251,89,bz(970)],[78,52,bz(999)]),
+    archCrown:detailView([37,137,bz(958)],[0,117,bz(986)]),
+    archOblique:detailView([-143,94,bz(901)],[0,47,bz(990)]),
+    archWalk:detailView([0,3,bz(956)],[0,1,bz(980)]),
+    canalOther:detailView([68,45,1827],[94,0,1854]),
+    boulevardRow:detailView([76,5,2370],[76,2,2470]),
+    archGates:detailView([6,14,bz(933)],[0,33,bz(980)]),
+    archNorth:detailView([0,4,bz(905)],[0,52,bz(980)]),
+    archSouth:detailView([0,5,bz(1095)],[0,52,bz(1020)]),
+    archVault:detailView([0,2,bz(1028)],[0,28,bz(963)]),
+    octagonEast:detailView([49,23,3837],[-292,14,3837]),
+    rimplFront:detailView([-340,20,3878],[-230,16,3723]),
+    canalDeck:detailView([-57,44,1780],[-95,1,1720]),
+    crossEast:detailView([-414,6,3832],[-180,2,3827]),
+    runderBack:detailView([0,7,1650],[0,4,1490]),
+    rimpl:detailView([-126,3,circle.z],[-335,19,circle.z]),
+    rechteck:detailView([365,3,bz(914)],[343,25,bz(848)]),
+    tammsFront:detailView([344,38,3934],[344,34,3705]),
+    tamms:detailView([524,141,bz(925)],[344,28,bz(827)]),
+    canalPlan:detailView([5,606,bz(180)+10],[5,0,bz(180)]),
+    westA:detailView([70,19,eastAxes[0]],[-94,16,eastAxes[0]]),
+    westB:detailView([70,19,eastAxes[1]],[-94,16,eastAxes[1]]),
+    westC:detailView([70,19,eastAxes[2]],[-130,16,eastAxes[2]]),
+    eastA:detailView([68,3,eastAxes[0]],[350,15,eastAxes[0]]),
+    eastC:detailView([68,3,eastAxes[2]],[350,15,eastAxes[2]]),
+    eastBack:detailView([559,410,bz(687)],[312,0,bz(550)]),
+    boulevardPlan:detailView([70,3960,bz(540)+55],[70,0,bz(540)]),
+    eastCourtsPlan:detailView([120,1370,bz(516)+60],[120,0,bz(516)]),
+    eastCourtsWalk:pedestrian(72,eastAxes[1],380,eastAxes[1]),
+    boulevardCross:detailView([45,895,circle.z+95],[45,0,circle.z]),
+    archApproach:detailView([260,445,bz(765)],[0,23,bz(977)]),
+    arcade:{...pointOnAxis(bz(299),-94),eye:[86,24,52],y:17},
     hall:{...HALL,eye:[282,306,555],y:110},
     boulevard:{...pointOnAxis(2650),eye:[570,1030,1970],y:20},
+    junctionPlan:detailView([0,300,565],[0,0,540]),
+    tiergartenView:detailView([0,492,1237],[0,0,770]),
+    tiergartenStreet:detailView([40,2.13,712],[38,1.16,652]),
     crossing:{...pointOnAxis(crossingAt(0),120),eye:[-190,705,470],y:0},
     runder:{...pointOnAxis(RUNDER_PLATZ.z),eye:[165,460,350],y:0},
     plaza:{...pointOnAxis(circle.z,circle.x),eye:[425,550,530],y:12}
@@ -449,10 +586,12 @@ $('#places').onchange=event=>{
     if(mode!=='germania')setMode('germania');
     $('[data-year="2026"]').click();
   }
-  if(['civicEvening','civicNightWalk'].includes(event.target.value))$('[data-light=night]').click();
+  if(['civicEvening','civicNightWalk','historicCourtNight','civicCourtNight'].includes(event.target.value))$('[data-light=night]').click();
   if(event.target.value.startsWith('walk') && mode!=='germania')setMode('germania');
   if(planned && mode==='berlin')setMode('germania');
   if(event.target.value.startsWith('spree'))traceRiver(event.target.value==='spree');
+  sectionView(['historicNewReich','historicChamber','historicJoin','historicEntryReich','historicReichPair'].includes(test),
+    test==='historicChamber');
   const place=planned || places[event.target.value];
   if(!place)return;
   const {x,z,y,eye}=place;
@@ -491,7 +630,10 @@ async function load(){
   startupProgress(10,'Loading city data');
   setMode(mode);
   addTrees(details,()=>{dirty=true},warn,southPark.setRows,!!trial).then(update=>{trees=update;refreshView()}).catch(warn);
-  addLandscape(land,touch.matches).then(refreshView).catch(warn);
+  addLandscape(land,touch.matches).then(()=>{
+    waterways.add(land);
+    refreshView();
+  }).catch(warn);
   try{
     city=await loadCity({progress:startupProgress,
       scene,base,affected,material:conflictMat,makeBoxes,warn,
@@ -506,11 +648,80 @@ async function load(){
       setTimeout(async()=> (await import('./benchmark.js')).benchmark(camera,controls,renderer),3500);
     }
     const studyView=new URLSearchParams(location.search).get('view');
-    const views=new Map([['potsdamer','civicPotsdamer'],['sony','civicSony'],['sony-forum','civicSony'],['towers','civicTowers'],['tower-walk','civicTowers'],['promenade','civicPotsdamerWalk'],
+    const views=new Map([
+      ...boulevardBlocks.map(({name})=>[name,name]),
+      ['boulevard-survey','boulevardSurvey'],['boulevard-reverse','boulevardReverse'],['boulevard-middle','boulevardMiddle'],
+      ['plaza-1942','historicPlazaStudy'],['plaza-2026','civicPlazaStudy'],
+      ['archDetail','archDetail'],
+      ['archSide','archSide'],
+      ['archCrown','archCrown'],
+      ['archOblique','archOblique'],
+      ['archWalk','archWalk'],
+      ['canalOther','canalOther'],
+      ['boulevardRow','boulevardRow'],
+      ['arch-north','archNorth'],['arch-south','archSouth'],['arch-vault','archVault'],
+      ['arch-gates','archGates'],['archNorth','archNorth'],
+      ['archSouth','archSouth'],
+      ['archVault','archVault'],
+      ['octagon-east','octagonEast'],['rimpl-front','rimplFront'],['canal-deck','canalDeck'],['cross-east','crossEast'],['runder-back','runderBack'],
+      ['rimpl','rimpl'],
+      ['rechteck','rechteck'],
+      ['tamms-front','tammsFront'],['tamms','tamms'],
+      ['canalPlan','canalPlan'],
+      ['westA','westA'],['westB','westB'],['westC','westC'],
+      ['eastA','eastA'],
+      ['eastC','eastC'],
+      ['eastBack','eastBack'],
+      ['boulevard','boulevard'],['boulevard-plan','boulevardPlan'],['boulevard-east','eastCourtsPlan'],
+      ['boulevard-walk','eastCourtsWalk'],['boulevard-cross','boulevardCross'],['arch-approach','archApproach'],
+      ['junction','junctionPlan'],['tiergarten','tiergartenView'],['tiergarten-street','tiergartenStreet'],['tiergarten-walk','tiergartenStreet'],
+      ['museum-pair','civicMuseumPair'],['museum-west','civicMuseumPair'],['lift-west','civicMuseumPair'],['foyer-west','civicMuseumPair'],
+      ['museum','civicMuseum'],['foyer','civicMuseum'],['lift','civicMuseum'],['museum-walk','civicMuseum'],
+      ['market','civicMarket'],['water-garden','civicWaterGarden'],
+      ['palace-roofs','palacePlan'],['chancellery','walkArcade'],['hall-portico','hallPortico'],
+      ['square-1942','historicCourtNight'],['square-2026','civicCourtNight'],
+      ['pavilion','civicPavilion'],['pavilion-walk','civicPavilionWalk'],['pavilion-plan','civicPavilionPlan'],
+      ['basin-water','basinMirror'],['basin-quay','basinQuay'],['spree-water','spreeMirror'],
+      ['spree-bend','spreeBend'],['canal-water','canalMirror'],
+      ['basin-front','historicBasinFront'],
+      ['basin-loggia','historicBasinLoggia'],
+      ['west-gallery','historicWestGallery'],
+      ['colonnade','historicColonnade'],
+      ['new-reichstag','historicNewReich'],
+      ['chamber','historicChamber'],
+      ['wallot-link','historicJoin'],
+      ['wallot-west','civicReichWest'],['wallot','historicReich'],
+      ['reich-entry','historicEntryReich'],
+      ['reich-pair','historicReichPair'],
+      ['parliament-portico','historicParliamentPortico'],['parliament-plan','historicParliamentPlan'],['west-bank','historicWestBank'],['garden-bank','historicGardenBank'],['north-plan','historicNorthPlan'],['hall-plan','historicHallPlan'],['east-passage','historicEastPassage'],
+      ['east-gallery','historicEastGallery'],
+      ['dome','historicDome'],
+      ['capitals','historicPalm'],
+      ['quadriga','historicQuadriga'],
+      ['eagle','historicEagle'],
+      ['lantern','historicLantern'],
+      ['tellus','historicTellus'],
+      ['atlas','historicAtlas'],
+      ['lion','historicLion'],
+      ['frieze','historicFrieze'],
+      ['chariot','historicChariot'],
+      ['wing','historicWing'],
+      ['allianz-court','historicCourt'],
+      ['iron-gate','historicGate'],['tourism','historicTourism'],['allianz','historicAllianz'],
+      ['apollo','historicFountain'],['okh','historicOKH'],['okh-tower','historicTower'],
+      ['soldatenhalle','historicMemorial'],['palace','palace'],['south-entry','walkGateway'],
+      ['potsdamer','civicPotsdamer'],['sony','civicSony'],['sony-forum','civicSony'],['towers','civicTowers'],['tower-walk','civicTowers'],['promenade','civicPotsdamerWalk'],
       ['shops','civicShops'],['cafe','civicCafe'],['park-walk','civicParkWalk'],['park-plan','civicParkPlan'],['runder-return','civicPotsdamerBack']]);
     if(views.has(studyView)){
       $('#places').value=views.get(studyView);
       $('#places').dispatchEvent(new Event('change'));
+      if(['1942','2026'].includes(query.get('year')))$('[data-year="'+query.get('year')+'"]').click();
+      const sun=query.get('sun');
+      if(['day','late','night'].includes(sun))$('[data-light='+sun+']').click();
+      if(study.proposal.visible && year===2026 && ['museum-walk','foyer','lift','museum-west','lift-west','foyer-west'].includes(studyView))
+        walk.preview(studyView==='museum-walk'?'museum':studyView);
+      if(['arch-north','arch-south','arch-vault'].includes(studyView))walk.preview(studyView);
+      if(studyView==='tiergarten-walk')walk.preview('tiergartenWalk');
       if(studyView==='sony-forum')walk.preview('sony');
       if(studyView==='tower-walk')walk.preview('towers');
     }
@@ -613,11 +824,11 @@ const walk=firstPerson({
     }
   },
   settings:()=>({
-    babylon:Boolean(trial),webgpu:Boolean(gpu),
+    babylon:Boolean(trial),webgpu:Boolean(gpu),tamms,
     cityBlocked:(x,z,germania)=>city?.blocked(x,z,germania),
     rows:southPark.rows,
     trees:treeSwitch.getAttribute('aria-pressed')==='true',
-    germania:mode==='germania',modern:year===2026,night:lightSetting==='night'
+    pavilion:study.proposal.visible,germania:mode==='germania',modern:year===2026,night:lightSetting==='night'
   })
 });
 window.addEventListener('resize',refreshView);
@@ -642,8 +853,9 @@ renderer.setAnimationLoop(time=>{
   if(!walking){moveWithKeys(time);controls.update()}
   const breezeOnly=!dirty;
   if(dirty)lastActivity=time;
-  const waterActive=!trial && civic.group.visible && lightSetting!=='flat' && !document.hidden &&
-    !reduceMotion.matches && !currentTest;
+  const waves=!trial && lightSetting!=='flat' && !document.hidden && !reduceMotion.matches && !currentTest;
+  const waterActive=waves && civic.water.visible && civic.group.visible;
+  if(!trial && !dirty && waterways.update(camera,time,false,waves))dirty=true;
   if(animatePool(camera,time,waterActive,dirty,compact))dirty=true;
   // Let the GPU sleep after a short breeze when the camera settles.
   if(!gpu && time-lastActivity<12000 && nearGrove && !moving && !still.matches && lightSetting!=='flat' && !document.hidden && time-lastWind>85){
@@ -711,6 +923,7 @@ renderer.setAnimationLoop(time=>{
     Math.min(altitude*.06,distance*.025));
   if(trial)camera.near=Math.min(camera.near,Math.max(.035,distance*.025));
   camera.updateProjectionMatrix();
+  if(!trial && !breezeOnly)waterways.update(camera,time,true,waves);
   if(refresh)updatePlaces(camera,mode==='germania' && year===1942,
     mode==='germania' && finishes.getAttribute('aria-pressed')==='true');
   if(refresh && city){
@@ -735,8 +948,13 @@ renderer.setAnimationLoop(time=>{
     }
   }
   if(project.visible && historic.group.visible)updatePatrol(camera,walkers?sceneSeconds:undefined);
+  study.light(lightSetting);
+  southPark.setLight(lightSetting);
+  precincts.setArchLight(lightSetting);
+  updateStreet(mode==='germania',year===2026,lightSetting,north.trees.visible);
   civic.setLighting(lightSetting);
   nearGrove=project.visible && civic.updateTrees(camera,walkers?sceneSeconds:undefined,lightSetting==='night');
+  if(project.visible && civic.group.visible && study.update(camera,civic.wind.value,civic.trees.visible,finishes.getAttribute('aria-pressed')==='true'))nearGrove=true;
   if(project.visible && southPark.update(camera,north.trees.visible,civic.wind.value))nearGrove=true;
   applyPaving?.(paving.mode,camera.position.y);
   applyPortico?.(paving.porticoMode,lightSetting);

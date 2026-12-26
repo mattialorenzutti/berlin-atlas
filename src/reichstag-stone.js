@@ -2,9 +2,8 @@ import * as THREE from 'three';
 
 // Five courses of ~735 mm. Project once per triangle in the building
 // frame, so windows, mouldings and wall sections share a common scale.
-export function masonryUV(geometry,radius=0){
+export function masonryUV(geometry,radius=0,repeat=3.675){
   const {position:p,normal:n,uv}=geometry.attributes;
-  const repeat=3.675;
   // CylinderGeometry already unwraps a full turn with a single seam.
   const turns=Math.max(1,Math.round(2*Math.PI*radius/repeat));
   for(let i=0;i<p.count;i+=3){

@@ -1,7 +1,7 @@
 import {MeshStandardNodeMaterial,MeshLambertNodeMaterial,MeshBasicNodeMaterial,AdditiveBlending,DoubleSide} from 'three/webgpu';
 import {attribute,uniform,vec2,vec3,vec4,normalWorld,positionLocal,positionGeometry,positionWorld,
   cameraWorldMatrix,texture,uv,sin,atan,mix,smoothstep,materialColor,dot,min,fwidth} from 'three/tsl';
-import {AXIS_ANGLE,HALL} from './alignment.js';
+import {AXIS_ANGLE,AXIS_ORIGIN} from './alignment.js';
 
 // Sample the same cloud field as the sky, displaced along the solar ray.
 export function cloudShade(noise,sun,clock,dark){
@@ -10,9 +10,9 @@ export function cloudShade(noise,sun,clock,dark){
   return smoothstep(.31,.78,texture(noise,st).level(0).r).mul(.22).mul(dark.oneMinus()).oneMinus();
 }
 
-export function facadeStone(grain,modern){
+export function facadeFinishes(grain,modern){
   const c=Math.cos(AXIS_ANGLE),s=Math.sin(AXIS_ANGLE);
-  const p=positionWorld.sub(vec3(HALL.x,0,HALL.z));
+  const p=positionWorld.sub(vec3(AXIS_ORIGIN.x,0,AXIS_ORIGIN.z));
   const u=p.x.mul(c).sub(p.z.mul(s)),v=p.z.mul(c).add(p.x.mul(s));
   const st=normalWorld.y.abs().greaterThan(.7).select(vec2(u,v),
     vec2(normalWorld.x.abs().greaterThan(.65).select(v,u),p.y));
@@ -26,8 +26,16 @@ export function facadeStone(grain,modern){
   const streak=texture(grain,st.mul(vec2(1.4,.055))).r;
   const dirt=smoothstep(.5,3.4,p.y).oneMinus().mul(.17).add(streak.oneMinus().mul(.16));
   const wear=modern.mul(id.lessThan(.958).select(1,0)).mul(dirt.add(.08));
-  return vec3(.73,.64,.5).mul(detail.mul(.22).add(id.mul(.11)).add(.82))
+  const stone=vec3(.73,.64,.5).mul(detail.mul(.22).add(id.mul(.11)).add(.82))
     .mul(joint.mul(.32).oneMinus()).mul(wear.oneMinus());
+  const h=st.y.sub(.35).div(4.72).fract();
+  const sky=smoothstep(.32,.47,h.add(st.x.mul(1.7).sin().mul(.055)));
+  const glass=mix(vec3(.12,.157,.17),vec3(.11,.207,.247),modern)
+    .mul(sky.mul(.7).add(.35).add(detail.mul(.2)));
+  const bronze=mix(vec3(.23,.14,.072),vec3(.068,.064,.05),modern);
+  const metal=mix(bronze,vec3(.045,.153,.129),modern.mul(smoothstep(.43,.72,streak)))
+    .mul(detail.mul(.55).add(.65));
+  return {stone,glass,metal};
 }
 
 export function weathered(lit,name,modern){

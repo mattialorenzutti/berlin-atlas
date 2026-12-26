@@ -62,15 +62,23 @@ test('façade finishes follow the era, material toggle and camera distance',()=>
   update.setFinishes(1942,true);
   update(camera);
   const detailed=()=>group.children.filter(m=>m.visible && m.material!==model);
-  const bays=detailed().filter(m=>m.geometry.hasAttribute('finishId'));
+  const bays=detailed().filter(m=>m.name==='Square-facing arcades');
   const counts=[0,0],matrix=new THREE.Matrix4();
   for(const bay of bays)for(let i=0;i<bay.count;i++){
     bay.getMatrixAt(i,matrix);
     counts[Number(matrix.elements[12]>0)]++;
   }
-  assert.deepEqual(counts,[47,23]); // Chancellery and OKW from this camera
+  // The outer 14 OKW bays already use the distant mesh at this position.
+  assert.deepEqual(counts,[47,37]);
+  const nearGeometry=bays.map(m=>m.geometry);
+  function panes(geometry){
+    const {position,finishId}=geometry.attributes;
+    return Array.from(finishId.array,(_,i)=>i).filter(i=>finishId.getX(i)===1)
+      .map(i=>[position.getX(i),position.getY(i),position.getZ(i)]);
+  }
   for(const b of bays){
-    assert.deepEqual(new Set(b.geometry.attributes.finishId.array),new Set([0,1,2,3]));
+    const ids=new Set(b.geometry.attributes.finishId.array);
+    assert.deepEqual(ids,ids.has(0)?new Set([0,1,2,3]):new Set([1]));
     assert.equal(b.material.uniforms.modern.value,0);
   }
   const historic=detailed().length;
@@ -81,7 +89,14 @@ test('façade finishes follow the era, material toggle and camera distance',()=>
   assert.equal(bays[0].material.uniforms.modern.value,1);
   camera.position.y=1300;
   update(camera);
-  assert.equal(detailed().length,0);
+  assert.deepEqual(detailed().filter(m=>m.name==='Square-facing arcades'),bays);
+  assert.ok(bays.some((m,i)=>m.geometry!==nearGeometry[i]));
+  for(const [i,bay] of bays.entries()){
+    assert.deepEqual(new Set(bay.geometry.attributes.finishId.array),new Set([1]));
+    assert.deepEqual(panes(bay.geometry),panes(nearGeometry[i]));
+    assert.equal(bay.material.uniforms.modern.value,1);
+  }
+  assert.ok(!detailed().some(m=>m.geometry.type==='CylinderGeometry'));
   camera.position.y=7;
   update.setFinishes(2026,false);
   update(camera);

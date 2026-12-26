@@ -1,12 +1,18 @@
 // Approximate registration in local EPSG:25833 metres. See docs/alignment.md.
-export const HALL={x:-1445,z:-235};
+export const WALLOT={x:-1181,z:40,angle:-.0292};
+export const AXIS_ORIGIN={x:-1445,z:-235};
+// Keep the chainage of the existing street network and southern sites fixed.
+// The 1942 Halle sits north of the original survey datum (docs/parliament.md).
+export const HALL_Z=-200;
 export const ARCH={x:-1635,z:3920};
-export const ARCH_DISTANCE=Math.hypot(ARCH.x-HALL.x,ARCH.z-HALL.z);
-export const AXIS_ANGLE=Math.atan2(ARCH.x-HALL.x,ARCH.z-HALL.z);
+export const ARCH_DISTANCE=Math.hypot(ARCH.x-AXIS_ORIGIN.x,ARCH.z-AXIS_ORIGIN.z);
+export const AXIS_ANGLE=Math.atan2(ARCH.x-AXIS_ORIGIN.x,ARCH.z-AXIS_ORIGIN.z);
 const sin=Math.sin(AXIS_ANGLE),cos=Math.cos(AXIS_ANGLE);
 export function pointOnAxis(distance,offset=0){
-  return {x:HALL.x+distance*sin+offset*cos,z:HALL.z+distance*cos-offset*sin};
+  return {x:AXIS_ORIGIN.x+distance*sin+offset*cos,z:AXIS_ORIGIN.z+distance*cos-offset*sin};
 }
+export const hallPoint=(z=0,x=0)=>pointOnAxis(HALL_Z+z,x);
+export const HALL=hallPoint();
 // The 1941 forecourt runs between the arch and the station façades.
 export const AXIS_LENGTH=ARCH_DISTANCE+119/2+800+180/2;
 export const SOUTH=pointOnAxis(AXIS_LENGTH);

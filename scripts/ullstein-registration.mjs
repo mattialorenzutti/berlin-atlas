@@ -1,5 +1,5 @@
 // Pixel coordinates refer to the supplied 1404 × 1178 screenshot, including
-// the page margins. Map points are expressed in the Great Hall frame.
+// the page margins. Map points are expressed in the avenue frame.
 import {local} from './fig5-registration.mjs';
 import {gate,crossingAt,RUNDER_PLATZ} from '../src/alignment.js';
 
