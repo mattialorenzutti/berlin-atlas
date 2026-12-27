@@ -598,6 +598,10 @@ $('#places').onchange=event=>{
     boulevardSurvey:detailView([12,716,5100],[0,0,3190]),
     boulevardReverse:detailView([-12,645,1250],[0,0,2800]),
     avenuePark:detailView([88,82,2490],[0,2,2325]),
+    avenueCross:detailView([43, 5.2, 2533],[23, 1.8, 2555]),
+    avenueRight:detailView([-43, 10, 2015],[-25, 1, 2047]),
+    avenueBike:detailView([33.9, 2.45, 2347],[29, 1.8, 2370]),
+    avenueBoard:detailView([28.05, 2.26, 2360.75],[26.86, 1.9, 2366]),
     avenueStop:detailView([36,3.9,2400],[22,2.3,2365]),
     avenueTurn:detailView([57,43,3818],[0,3,3948]),
     avenuePortal:detailView([-15,4.5,3850],[-24,3,3896]),
@@ -872,6 +876,10 @@ async function load(){
     const studyView=new URLSearchParams(location.search).get('view');
     const views=new Map([
       ...boulevardBlocks.map(({name})=>[name,name]),
+      ['avenue-cross','avenueCross'],
+      ['avenue-right','avenueRight'],
+      ['avenue-bike','avenueBike'],
+      ['avenue-board','avenueBoard'],
       ['boulevard-survey','boulevardSurvey'],['boulevard-reverse','boulevardReverse'],['boulevard-middle','boulevardMiddle'],['avenue-park','avenuePark'],['avenue-stop','avenueStop'],['avenue-turn','avenueTurn'],['avenue-portal','avenuePortal'],['avenue-exit','avenueExit'],['south-square','southSquare'],['south-walk','southWalk'],['south-arrival','southArrival'],['station-loop','stationLoop'],
       ['plaza-1942','historicPlazaStudy'],['plaza-2026','civicPlazaStudy'],
       ['archDetail','archDetail'],
@@ -1109,7 +1117,9 @@ const animatePool=poolMotion(civic.water);
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');
 reduceMotion.addEventListener('change',refreshView);
 const still=matchMedia('(prefers-reduced-motion: reduce), (max-width: 700px)');
-let trafficNear=false,trafficTime=0,lastTraffic=0;
+// Open dedicated previews on the action, including with reduced motion.
+const trafficPreviews=new Map([['avenue-cross',32],['avenue-right',19.35],['avenue-bike',31],['avenue-board',2.7]]);
+let trafficNear=false,trafficTime=trafficPreviews.get(query.get('view'))??0,lastTraffic=0;
 let nearGrove=false,lastWind=0,lastActivity=0,sceneSeconds=0,lastSceneTime;
 const moveWithKeys=keyboardPan(controls);
 function completeDistrict(){

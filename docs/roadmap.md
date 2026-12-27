@@ -25,6 +25,7 @@
 - [ ] [10.4 · Corrispondenza dei 34 lotti](prachtallee-10.md). Verificati fronte Pinnau, AEG e blocco Hentrich in sequenza. Restano i richiami alle singole impronte del 1942.
 - [x] [10.5 · Studi su tavole](http://localhost:5197/prachtallee.html). Confrontare i tre modelli separati con le fonti. Aggiornati in scena i padiglioni dell’Achteckplatz e la variante Tamms.
 - [x] 10.6 · Applicati tre tipi di portale per analogia su 25 ingressi della pianta di febbraio. Tenere separati i fronti su disegno.
+- [x] [11J · Mobilità e vita urbana nel 2026](phase-11-prachtallee.md#11j--mobilità-e-vita-urbana-nel-2026). Coordinati quattro incroci, quattro svolte protette e dodici banchine. Aggiunti passeggeri, precedenze in ciclabile e due partenze a piedi.
 
 ### Südbahnhof · prima restituzione 3D
 

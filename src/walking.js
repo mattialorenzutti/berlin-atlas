@@ -3,7 +3,7 @@ import {furnitureBarriers,furnitureFloor} from './park-furniture.js';
 import {moabitFloor,moabitBarriers} from './moabit.js';
 import {stationFloor,stationBarriers} from './north-square.js';
 import {railBarriers} from './north-rail.js';
-import {streetFloor} from './prachtallee-plan.js';
+import {streetFloor,stops} from './prachtallee-plan.js';
 import {stationFront,terminalBlocked,terminalFloor} from './sued-plan.js';
 import {sideStreets,squareBases,beds} from './boulevard-public-realm.js';
 import {archGround,streetBarriers} from './boulevard-street.js';
@@ -85,6 +85,10 @@ export function starts(germania,modern,pavilion=true){
     {...axis('Südbahnhof · concourse',-9,stationFront+89,pi-.13,.17),view:'sued-bridge'},
     {...axis('Südbahnhof · platform',33,stationFront+167,pi-.12,.09),view:'sued-platform'},
     axis('Apollo fountain',49,1540,-1.37,.17),
+    ...(modern?[
+      axis('Prachtallee · crossing',36,2545,-pi/2,.02),
+      axis('Prachtallee · bus stop',34,2360,-pi/2,.02)
+    ]:[]),
     axis('Allianz',94,1530,pi/2,.35),
     axis('Haus des Fremdenverkehrs',-94,1530,-pi/2,.35),
     axis('Palace walk',-37,459,0,.08),
@@ -156,6 +160,7 @@ export function floorAt(x,z,germania,modern=false,pavilion=true){
   if(v>473 && v<=477 && Math.abs(u)>=33 && Math.abs(u)<=44)return .4+(477-v)*.0625;
   if(walk.some(([l,r,t,b])=>u>=l && u<=r && v>=t && v<=b))return .65;
   if(u>=-242 && u<=210 && v>=156 && v<=405)return .54;
+  if(modern && Math.abs(Math.abs(u)-28.24)<=1.19 && stops.some(z=>Math.abs(v-z)<=12.5))return .696;
   const apron=archGround(u,v);
   if(apron!==null)return apron;
   if(modern){

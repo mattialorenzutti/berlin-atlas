@@ -30,8 +30,21 @@ Auto e autobus attraversano due gallerie a senso unico affiancate. Gli imbocchi 
 
 Le quote descrivono una proposta visiva. Mancano verifiche delle fondazioni, del terreno e della fattibilità ingegneristica. La scena 1942 conserva la sistemazione precedente.
 
+## 11J · Mobilità e vita urbana nel 2026
+
+Quattro incroci regolano auto, autobus, biciclette e pedoni con cicli di 60 secondi sfalsati lungo il viale. I mezzi rallentano, si accodano e liberano le strisce prima del verde pedonale. In quattro punti un’auto in testa alla coda può svoltare a destra mentre autobus e biciclette attendono. Le svolte seguono le vie laterali tracciate nel modello.
+
+Le sei coppie di fermate hanno palina, orario, panchina e pensilina. Durante i sei secondi di sosta si aprono le porte, si estendono le pedane e i passeggeri salgono davanti e scendono al centro. Prima dell’arco le biciclette danno precedenza ai pedoni tra il marciapiede e le isole di fermata. Nella modalità a piedi si può partire dalla fermata o dall’attraversamento.
+
+| Vista locale | Cosa osservare |
+| --- | --- |
+| [Attraversamento](http://localhost:5197/?view=avenue-cross&year=2026) | Semafori dei tre gruppi e pedoni sulle strisce |
+| [Svolta](http://localhost:5197/?view=avenue-right&year=2026) | Auto che attraversa corsia bus e ciclabile |
+| [Ciclabile](http://localhost:5197/?view=avenue-bike&year=2026) | Accesso alla banchina |
+| [Fermata](http://localhost:5197/?view=avenue-board&year=2026) | Scambio dei passeggeri e soglia retrattile |
+
 ## Limiti e verifiche
 
-Il traffico illustra la sezione. I veicoli seguono traiettorie chiuse e gli autobus rallentano, sostano sei secondi e ripartono. Mancano precedenze dinamiche, svolte nelle vie laterali e interazioni tra utenti della strada. La frequenza dei mezzi non deriva da uno studio della domanda. Il traffico si anima in prossimità della camera e rispetta la preferenza di riduzione del movimento.
+Lo scenario usa 76 auto, 10 autobus e 48 biciclette su percorsi prestabiliti. Le auto che escono vengono riutilizzate nel tunnel. Le biciclette tornano indietro prima dell’arco. I flussi sono illustrativi, senza stime della domanda o itinerari nella rete dei quartieri. L’animazione si attiva vicino alla camera e rispetta la preferenza di movimento ridotto. Le viste dirette aprono istanti rappresentativi anche da ferme.
 
-Le viste `avenue-park`, `avenue-stop`, `avenue-turn`, `avenue-portal`, `avenue-exit` e `station-loop` permettono di confrontare i due anni a camera fissa. I test in `tests/prachtallee-traffic.test.js` verificano la continuità dei percorsi, le fermate, la distanza degli alberi dai percorsi e il cambio d’anno.
+Il test in `tests/avenue-flow.test.js` campiona dieci minuti ogni decimo di secondo, controllando distanze, strisce, svolte, accessi e servizio delle dodici banchine. I test dedicati a segnali, svolte e passeggeri verificano le singole manovre. Le viste `avenue-park`, `avenue-stop`, `avenue-turn`, `avenue-portal`, `avenue-exit` e `station-loop` restano disponibili per confrontare le due epoche.

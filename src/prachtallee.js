@@ -72,8 +72,17 @@ export function linearPark(parent,outerTrees){
         [x,3.67,z,2.04,.09,12.32,0x749399],[side*28.7,1.16,z,.55,.16,7,0x98754f]);
       for(const offset of [-5.8,-2,2,5.8])details.push([side*29,2.09,z+offset,.12,2.94,.12,steel]);
       details.push([x,2.25,z-8*side,.11,3.2,.11,steel],[x,3.64,z-8*side,.18,.92,.95,0xffca29]);
+      // Green H on the yellow stop blade, and a framed timetable below.
+      for(const sign of [-1,1]){
+        const face=x+sign*.099;
+        for(const k of [-1,1])details.push([face,3.64,z-8*side+k*.204,.022,.57,.085,0x155941]);
+        details.push([face,3.64,z-8*side,.022,.088,.41,0x155941]);
+        const board=z-8*side;
+        details.push([face,1.98,board,.055,.9,.63,steel],[face+sign*.036,1.98,board,.02,.81,.54,0xe7e5d6]);
+        for(let i=0;i<6;i++)details.push([face+sign*.055,2.26-i*.109,board,.017,.043,i? .33 : .48,i?steel:0xd0a033]);
+      }
       const facing=-side*Math.PI/2;
-      for(const [offset,pose] of [[-4.5,'stand'],[-1,'sit'],[2,'sit'],[4.9,'phone']]){
+      for(const [offset,pose] of [[-1,'sit'],[2,'sit']]){
         waiting.push({x:side*(pose==='sit'?28.7:27.94),base:.70,z:z+offset,angle:facing,pose});
       }
       panes.push([side*29.01,2.03,z,.05,2.45,11.6,0x91c1c5]);

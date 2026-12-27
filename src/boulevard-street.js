@@ -1,3 +1,5 @@
+import {signalBarriers} from './avenue-signals.js';
+import {turns} from './avenue-turns.js';
 import {marginFloor} from './south-square-plan.js';
 import {squareFurniture,squareTrees,lightSites,squareBarriers} from './south-square.js';
 import {linearPark} from './prachtallee.js';
@@ -55,10 +57,14 @@ export function archGround(x,z){
 export function streetBarriers(modern,trees){
   const rects=lamps.map(([x,z])=>({x,z,w:.72,d:.72}));
   if(modern){
+    rects.push(...signalBarriers);
+    for(const {side,z,d} of turns)for(const x of [19.75,27.55,33.38])
+      rects.push({x:side*x,z:z+side*(x===19.75?-5:-d/2-1),w:.32,d:.32});
     for(const [x,z] of seats)rects.push({x,z,w:1,d:3.6});
     for(const sign of sides){
       for(const z of [turn+openLength/2,exit-openLength/2])rects.push({x:sign*rampCentre,z,w:2*rampHalf+.8,d:openLength});
-      for(const z of stops)rects.push({x:sign*28.82,z,w:.52,d:12});
+      for(const z of stops)rects.push({x:sign*28.82,z,w:.52,d:12},
+        {x:sign*28.7,z,w:.55,d:7},{x:sign*28.24,z:z-8*sign,w:.32,d:.65});
       for(let z=1790;z<turn;z+=38)if(!openings.some(v=>Math.abs(z-v)<17))
         rects.push({x:sign*8.2,z,w:.16,d:.16});
     }
