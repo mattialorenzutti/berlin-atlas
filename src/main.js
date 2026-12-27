@@ -1,3 +1,4 @@
+import {desktopMap} from './desktop-map.js';
 import {startupLayer} from './startup-map.js';
 import {boxInstances} from './city-overview.js';
 import {mapPosition,touchMap} from './touch-map.js';
@@ -122,7 +123,7 @@ if(!trial){
     $('dialog').append(badge);
     document.body.classList.add('touch-map');
     $('.help').textContent='Drag to pan · Pinch or double tap to zoom';
-  }else document.body.append(badge);
+  }else $('.help').after(badge);
   if(gpu)renderer.onDeviceLost=()=>location.replace(url.href);
 }
 if(trial)renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));
@@ -130,8 +131,24 @@ viewport.appendChild(renderer.domElement);
 let dirty=true;
 const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.dampingFactor=.12;controls.maxPolarAngle=Math.PI/2-.015;controls.minDistance=trial ? .45 : 40;controls.maxDistance=155000;controls.zoomToCursor=true;
 const cancelTouch=mapMode?touchMap(renderer.domElement,camera,controls):null;
-if(mapMode){
-  camera.fov=32;
+const desktop=!mapMode && !trial ? desktopMap(renderer.domElement,camera,controls) : null;
+if(desktop){
+  const compass=$('.north');
+  compass.disabled=false;
+  compass.title='Face north';
+  compass.onclick=()=>desktop.orient(true);
+  let wasPlan;
+  controls.addEventListener('change',()=>{
+    const plan=controls.getPolarAngle()<.01;
+    if(plan===wasPlan)return;
+    wasPlan=plan;
+    $('#top').textContent=plan?'3D':'2D';
+    $('#top').setAttribute('aria-label',plan?'Tilt map':'Top view');
+  });
+  $('.help').textContent='Drag to pan · Scroll to zoom · Right-drag to rotate and tilt';
+}
+if(mapMode)camera.fov=32;
+if(mapMode || desktop){
   const zoom=document.createElement('div');
   zoom.className='mapZoom';
   for(const [label,icon,factor] of [['Zoom in','+',.625],['Zoom out','−',1.6]]){
@@ -139,6 +156,7 @@ if(mapMode){
     button.setAttribute('aria-label',label);
     button.textContent=icon;
     button.onclick=()=>{
+      if(desktop)return desktop.zoom(Math.log(factor));
       cancelTouch();
       camera.position.lerp(controls.target,1-factor);
       controls.update();
@@ -455,6 +473,7 @@ function adjustLens(){
 }
 function view(target,pos,west=false,plan=false){
   cancelTouch?.();
+  desktop?.cancel();
   if(mapMode && !plan){
     const distance=Math.hypot(...pos.map((n,i)=>n-target[i]));
     // Preserve the study framing with the narrower map lens.
@@ -477,7 +496,11 @@ function overview(){
   const distance = Math.min(150000, Math.max(54000, (mapMode?90000:68000) / camera.aspect));
   view([1350,0,1960],[1350,distance,1961],false,true);
 }
-function top(){const t=controls.target.clone();const d=controls.getDistance();view([t.x,0,t.z],[t.x,Math.max(800,d),t.z+.01],false,true)}
+function top(){
+  if(desktop)return desktop.orient(false);
+  const t=controls.target.clone(),d=controls.getDistance();
+  view([t.x,0,t.z],[t.x,Math.max(800,d),t.z+.01],false,true);
+}
 $('#focus').onclick=focus;$('#overview').onclick=overview;$('#reset').onclick=reset;$('#top').onclick=top;if(!progressive)reset();
 function resize(){
   dirty=true;
