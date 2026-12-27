@@ -8,6 +8,29 @@ import {lighting as webgpu} from '../src/webgpu.js';
 import {reflectingPool} from '../src/reflecting-pool.js';
 import {lightSampling} from '../src/webgpu-effects.js';
 
+test('Walk reuses WebGPU shadows while looking around but recentres them after a step outside the margin',()=>{
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(),target=new T.Vector3();
+  scene.background=new T.Color();
+  scene.fog=new T.Fog(0,100,9000);
+  const renderer={shadowMap:{},render(){}};
+  const draw=webgpu(scene,renderer,reflectingPool(),false);
+  const sun=scene.children.find(o=>o.isDirectionalLight||o.isSunLight);
+  function look(x,walking=true){
+    target.copy(camera.position);
+    target.x+=x;
+    sun.shadow.needsUpdate=false;
+    draw(camera,target,'day',true,true,false,false,true,false,true,1,1,0,walking);
+    return sun.shadow.needsUpdate;
+  }
+  camera.position.set(-1466,2.1,1300);
+  assert.equal(look(30),true);
+  assert.equal(look(-30),false);
+  camera.position.z+=7;
+  assert.equal(look(-30),true);
+  assert.equal(look(-30,false),true);
+  assert.equal(look(30,false),true);
+});
+
 test('large WebGPU buffers cap effect pixels without changing targets during a gesture',()=>{
   const contact={},volume={raymarchSteps:{}};
   const sample=(width,height,mobile,moving)=>{

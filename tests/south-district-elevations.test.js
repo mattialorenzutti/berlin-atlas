@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import {districtElevations} from '../src/south-district-elevations.js';
+import {districtElevations,streamElevations} from '../src/south-district-elevations.js';
 import {districtPoint,districtWings} from '../src/south-district-plan.js';
 
 function scene(){
@@ -58,4 +58,52 @@ test('architectural surfaces keep the SW06 circular court centre open',()=>{
       assert.ok(radius>=38);
     }
   }
+});
+
+test('southern links render immediately and the first trip south builds identical detail in slices',()=>{
+  const queue=[];
+  let redraws=0;
+  const create=parent=>streamElevations(parent,()=>redraws++,step=>queue.push(step));
+  const north=new T.PerspectiveCamera(),south=new T.PerspectiveCamera();
+  const {x,z}=districtPoint(369,246);
+  south.position.set(x,4,z);
+  const direct=new T.Group(),travel=new T.Group();
+  create(direct)(true,'night',south);
+  assert.equal(direct.children.length,1);
+  const update=create(travel);
+  north.position.z=1800;
+  update(false,'day',north);
+  assert.equal(queue.length,0);
+
+  north.position.z++;
+  update(false,'day',north);
+  assert.equal(travel.children.length,0);
+  assert.equal(queue.length,1);
+  // An exhausted idle slot can still advance one unit, but must yield.
+  const shortSlot={timeRemaining:()=>0};
+  queue.shift()(shortSlot);
+  update(true,'night',south);
+  while(queue.length){
+    assert.equal(queue.length,1);
+    assert.equal(travel.children.length,0);
+    queue.shift()(shortSlot);
+  }
+  assert.equal(redraws,1);
+  assert.equal(travel.children.length,1);
+  const expected=direct.children[0].children,actual=travel.children[0].children;
+  assert.equal(expected.length,actual.length);
+  for(const [i,mesh] of actual.entries()){
+    const before=expected[i];
+    assert.equal(mesh.name,before.name);
+    assert.equal(mesh.visible,before.visible);
+    assert.equal(mesh.material.sunlit.emissiveIntensity,before.material.sunlit.emissiveIntensity);
+    assert.deepEqual(mesh.geometry.index.array,before.geometry.index.array);
+    for(const key of ['position','color','normal']){
+      assert.deepEqual(mesh.geometry.attributes[key].array,before.geometry.attributes[key].array);
+    }
+  }
+  update(false,'day',north);
+  update(false,'day',south);
+  assert.equal(queue.length,0);
+  assert.equal(travel.children.length,1);
 });

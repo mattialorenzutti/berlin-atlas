@@ -207,7 +207,7 @@ export function firstPerson({camera,controls,canvas,settings,changed,resetLens,o
     }
     return true;
   }
-  return {frame,preview,replay};
+  return {frame,preview,replay,get active(){return !!saved}};
 }
 
 // A 3.2 m lateral pass and return, with a slow pan through the light.

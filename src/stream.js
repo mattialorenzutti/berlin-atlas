@@ -13,8 +13,9 @@ export function location(x,y,size) {
 // A bounded pool per layer. Never install a stale response after a camera move.
 export function pool(load,redraw,warn) {
   const active=new Map(), pending=new Set(), failed=new Set();
-  let wanted=new Set(), running=0;
+  let wanted=new Set(), running=0,paused=false;
   function pump(){
+    if(paused)return;
     for(const item of wanted){
       if(running>=3) break;
       if(active.has(item)||pending.has(item)||failed.has(item)) continue;
@@ -34,7 +35,8 @@ export function pool(load,redraw,warn) {
       });
     }
   }
-  return items=>{
+  function update(items){
+    paused=false;
     wanted=new Set(items);
     for(const [item,release] of active){
       if(!wanted.has(item)){
@@ -43,7 +45,11 @@ export function pool(load,redraw,warn) {
       }
     }
     pump();
-  };
+  }
+  // Finish in-flight requests, but don't keep decoding an old view
+  // throughout the next movement. Keep resident meshes until selection.
+  update.pause=()=>{paused=true};
+  return update;
 }
 
 export function nearest(tiles,frustum,target,limit){

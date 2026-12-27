@@ -23,6 +23,8 @@ export function apolloFountain(){
     const mat=new T.MeshBasicMaterial({color,map});
     mat.sunlit=new T.MeshStandardMaterial({color,roughness,metalness,map});
     const mesh=new T.Mesh(mergeGeometries(list),mat);
+    // Thin spray should not stamp solid, flickering shadows on the basin.
+    if(list===foam || list===spray)mesh.userData.noSunCast=true;
     mesh.name=name;
     group.add(mesh);
     return mat.sunlit;

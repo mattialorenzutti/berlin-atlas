@@ -14,6 +14,33 @@ const arch=archFinish(parent,(geometry,x,y,z)=>{
 },plain);
 const [stone,bronze]=parent.children;
 
+test('the distant arch skips only the figure range, including its night wash',()=>{
+  const camera=new THREE.PerspectiveCamera(45);
+  const wash=stone.children[0].geometry;
+  parent.position.set(-1445,0,-235);
+  parent.rotation.y=-.046;
+  const at=distance=>{
+    camera.position.copy(parent.localToWorld(new THREE.Vector3(0,17,ARCH_DISTANCE-distance)));
+    arch.update(camera);
+    assert.equal(wash.drawRange.count,stone.geometry.drawRange.count);
+    return stone.geometry.drawRange.count;
+  };
+  const reduced=at(1300);
+  assert.ok(reduced>0 && reduced%3===0);
+  assert.ok(stone.geometry.index.count-reduced>300000);
+  assert.equal(stone.geometry.index,wash.index);
+  assert.ok(stone.geometry.attributes.position.count<stone.geometry.index.count*.65);
+  assert.equal(bronze.geometry.drawRange.count,Infinity);
+  assert.equal(at(1060),reduced);
+  camera.zoom=2;
+  assert.equal(at(1300),Infinity);
+  camera.zoom=1;
+  assert.equal(at(1060),Infinity);
+  assert.equal(at(240),Infinity);
+  parent.position.set(0,0,0);
+  parent.rotation.y=0;
+});
+
 test('both epochs share the same masonry, with separate masonry and bronze finishes',()=>{
   const geometry=stone.geometry;
   arch.finish(1942,true);
@@ -37,7 +64,8 @@ test('both epochs share the same masonry, with separate masonry and bronze finis
 test('coffer surfaces keep longitudinal grain across the barrel crown',()=>{
   const {position,normal,uv}=stone.geometry.attributes;
   let samples=0;
-  for(let i=0;i<position.count;i+=3){
+  for(let j=0;j<stone.geometry.index.count;j+=3){
+    const i=stone.geometry.index.getX(j);
     if(Math.abs(position.getX(i))>2||Math.abs(position.getZ(i)-ARCH_DISTANCE)>45
       ||position.getY(i)<84.8||position.getY(i)>86||normal.getY(i)>-.95)continue;
     assert.ok(Math.abs(uv.getX(i)-(position.getZ(i)-ARCH_DISTANCE)/9)<1e-5);

@@ -33,7 +33,7 @@ function visibleWater(){
 
 // A single clock keeps the map water and the two modelled reaches in step.
 // Register each layer once, including the asynchronously loaded map.
-export function waterMotion(compact){
+export function waterMotion(compact,covered){
   const meshes=new Set();
   const projection=new Matrix4(),local=new Matrix4(),eye=new Vector3(),frustum=new Frustum();
   const visible=visibleWater();
@@ -66,6 +66,7 @@ export function waterMotion(compact){
     const waterRange=Math.min(range(waterKind),Math.max(90,projected));
     mesh.userData.waterRange=waterRange;
     if(height>waterRange)return false;
+    if(waterBounds[0].waterFaces && covered?.(camera.position,waterBounds[0].max.y,waterRange))return false;
     const system=camera.coordinateSystem;
     if(waterKind==='basin'){
       // Test the actual rotated rectangle, not the land in its bounding box.

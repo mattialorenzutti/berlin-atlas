@@ -1,3 +1,9 @@
+// Above QHD, keep the same lighting pass on both sides of a 90–100%
+// resolution change. Warm the pass at its actual starting resolution.
+export function denseDisplay({width,height}){
+  return width*height>2560*1440;
+}
+
 // Fractions of the bounded drawing buffer, independent of devicePixelRatio.
 // Keep the last successful level across gestures, never the idle time.
 export function motionResolution(compact){

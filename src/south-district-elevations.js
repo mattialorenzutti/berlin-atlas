@@ -308,10 +308,11 @@ function finish(roughness,metalness=0){
   return material;
 }
 
-export function districtElevations(parent){
+// Keep the group detached until every zone is ready. Both the initial
+// southern view and a later trip from the north use the same geometry.
+function* elevationStages(parent){
   const root=new T.Group();
   root.name='Southern quarter · architectural detail';
-  parent.add(root);
   const stone=finish(.85),glass=finish(.41,.12),occupied=finish(.49,.08),modernFinish=finish(.65,.12);
   const frontage=new Map();
   const inner=wing=>Math.abs(wing.x)-wing.w/2;
@@ -340,6 +341,7 @@ export function districtElevations(parent){
       Math.abs(other.x-x)<(w+other.w)/2+1 && Math.abs(other.z-z)<(d+other.d)/2+1);
     roof(build,wing,style,entry);
     faces.forEach((_,side)=>elevation(build,wing,neighbors,style,side,entry,i));
+    yield;
   }
 
   const meshes=[];
@@ -356,11 +358,13 @@ export function districtElevations(parent){
       mesh.visible=!modernOnly;
       root.add(mesh);
       meshes.push({range:ranges[kind],mesh,modernOnly});
+      yield;
     }
   }
 
   const eye=new T.Vector3();
   let lastLight,lastModern;
+  parent.add(root);
   return (modern,light,camera)=>{
     root.worldToLocal(camera.getWorldPosition(eye));
     for(const {range,mesh,modernOnly} of meshes){
@@ -374,5 +378,56 @@ export function districtElevations(parent){
     occupied.sunlit.color.copy(occupied.color);
     occupied.sunlit.emissive.setHex(modern?0xffdda9:0xf2ac56);
     occupied.sunlit.emissiveIntensity=intensity;
+  };
+}
+
+export function districtElevations(parent){
+  const stages=elevationStages(parent);
+  let result;
+  do result=stages.next();while(!result.done);
+  return result.value;
+}
+
+function scheduleSlice(run){
+  if(typeof requestIdleCallback==='function')requestIdleCallback(run,{timeout:50});
+  else setTimeout(run,16);
+}
+
+// A direct southern link must be complete on first paint. Crossing the
+// avenue later should never build the whole quarter in a movement frame.
+export function streamElevations(parent,redraw=()=>{},schedule=scheduleSlice){
+  let initial=true,stages,update,modern,light,camera;
+  function step(deadline){
+    const budget=deadline && !deadline.didTimeout?Math.min(2,deadline.timeRemaining()-1):2;
+    const end=performance.now()+budget;
+    do{
+      const result=stages.next();
+      if(result.done){
+        stages=null;
+        update=result.value;
+        update(modern,light,camera);
+        redraw();
+        return;
+      }
+    }while(performance.now()<end);
+    schedule(step);
+  }
+  return (civic,setting,view)=>{
+    if(update)return update(civic,setting,view);
+    if(!stages && view.position.z<=1800){
+      initial=false;
+      return;
+    }
+    if(initial){
+      update=districtElevations(parent);
+      return update(civic,setting,view);
+    }
+    modern=civic;
+    light=setting;
+    camera=view;
+    if(!stages){
+      stages=elevationStages(parent);
+      schedule(step);
+    }
   };
 }

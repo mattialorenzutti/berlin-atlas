@@ -510,6 +510,7 @@ export async function loadCity({progress=()=>{},scene,base,affected,material,mak
     }
     previousActive=active;
     if(compact || !moving) updateDetail(selected);
+    else updateDetail.pause();
     const photos=hybrid?selected.filter(t=>t.close && t.x===389 && t.y===5818):[];
     if(nearSony)photos.push(sony);
     updatePhotos(photos);

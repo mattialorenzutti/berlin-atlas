@@ -2,6 +2,7 @@ import {traa} from 'three/addons/tsl/display/TRAANode.js';
 import {fxaa} from 'three/addons/tsl/display/FXAANode.js';
 import {RenderPipeline,Color,Vector2,Vector3} from 'three/webgpu';
 import {colorGrade,contactRange} from './post-processing.js';
+import {denseDisplay} from './motion-resolution.js';
 import {Fn,If,rtt,float,vec2,mrt,output,velocity,screenSize,max,min,smoothstep,renderOutput,pass,vec3,vec4,mix,clamp,uniform,luminance,screenUV,screenCoordinate,interleavedGradientNoise} from 'three/tsl';
 import {bloom} from 'three/addons/tsl/display/BloomNode.js';
 import {ao} from 'three/addons/tsl/display/GTAONode.js';
@@ -122,7 +123,7 @@ export function effects(renderer,scene,camera,sun,mobile){
   const budget=uniform(1),sharp=uniform(0);
   let motion,walking,lastFast=-Infinity;
   return (setting,occlusion,rays,printing,distance,moving,scale,quality,animate)=>{
-    const fast=moving && (mobile || scale<1);
+    const fast=moving && (mobile || scale<1 || denseDisplay(renderer.domElement));
     print.value=Number(printing);
     colorGrade(grade.value,setting);
     retention.value=printing?0:.23;

@@ -188,7 +188,7 @@ function buildPortico({add, box, drum}, face) {
   }
 }
 
-function pierBand({add}, x, z, turn, width, motif) {
+function pierBand({add,figure=add}, x, z, turn, width, motif) {
   const place = (u, y, v) => [x + Math.cos(turn) * u + Math.sin(turn) * v, y,
     z - Math.sin(turn) * u + Math.cos(turn) * v];
   const frame = (u, y, w, h, d, tone, v = .12) => add(
@@ -213,7 +213,7 @@ function pierBand({add}, x, z, turn, width, motif) {
       const offset = center + ((j + .5) / count - .5) * (pitch - .32);
       const raised = (j + i) % 3 === 1;
       const scale = [7.85, 8.34, 7.6, 8.07][pose] - (raised ? 1.17 : 0);
-      const relief = carving(add, place(offset, raised ? 14.02 : 12.66, raised ? .14 : .22),
+      const relief = carving(figure, place(offset, raised ? 14.02 : 12.66, raised ? .14 : .22),
         scale, turn + .13 * (pose - 1.5), raised ? .17 : .35);
       drapedFigure(relief, pose, raised ? .98 : 1.05 + .025 * (pose % 2));
     }

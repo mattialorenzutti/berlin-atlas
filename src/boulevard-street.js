@@ -1,4 +1,4 @@
-import {districtElevations} from './south-district-elevations.js';
+import {streamElevations} from './south-district-elevations.js';
 import {districtRealm,districtBarriers} from './south-district-realm.js';
 import {signalBarriers} from './avenue-signals.js';
 import {turns} from './avenue-turns.js';
@@ -105,7 +105,7 @@ function instances(root,geometry,colour,list){
   root.add(mesh);
   return mesh;
 }
-export function boulevardStreet(parent){
+export function boulevardStreet(parent,redraw){
   const group=new T.Group(),historic=new T.Group(),modern=new T.Group(),green=new T.Group();
   group.name='Boulevard · public space';
   parent.add(group);group.add(historic,modern);modern.add(green);
@@ -138,7 +138,8 @@ export function boulevardStreet(parent){
   instances(green,new T.BoxGeometry(2.6,.07,2.6),0x454b41,at(groves,.04));
   const squareUpdate=squareFurniture(historic,modern);
   const updateRealm=districtRealm(group);
-  let park,updateElevations;
+  const updateElevations=streamElevations(group,redraw);
+  let park;
   return (active,civic,light,trees,camera,seconds=0)=>{
     group.visible=active;historic.visible=!civic;modern.visible=civic;green.visible=trees;
     const dark=light==='night',late=light==='late';
@@ -148,10 +149,7 @@ export function boulevardStreet(parent){
     halos.setLight(dark,late);
     if(!active || !camera)return false;
     updateRealm(civic,light,trees,camera);
-    // Avoid constructing the close architectural batches on first load
-    // at the Great Hall. The axis is almost parallel to world Z.
-    if(!updateElevations && camera.position.z>1800)updateElevations=districtElevations(group);
-    updateElevations?.(civic,light,camera);
+    updateElevations(civic,light,camera);
     if(!civic)return false;
     squareUpdate(light,camera);
     park??=linearPark(modern,[...groves,...squareTrees]);

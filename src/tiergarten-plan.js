@@ -1,5 +1,5 @@
 // Local metres, +Z south. Digitisation and interpretation in docs/south-approach.md.
-import {crossingAt,RUNDER_PLATZ} from './alignment.js';
+import {crossingAt,pointOnAxis,RUNDER_PLATZ} from './alignment.js';
 import {arc,inside,parcels} from './runder-plan.js';
 import {potsdamerEdge} from './potsdamer-edge.js';
 import {entrance} from './square.js';
@@ -77,10 +77,28 @@ patch('park',.07,[[-119,965],[214,960],[332,930],[325,1100],[315,1138],[-209,119
 phase=2026;
 patch('park',.07,[[-119,965],[214,960],[332,930],[323,988],[183,1042],[76,1070],[33,1080],[-209,1194],[-209,1120]]);
 phase=0;
-patch('plinth',.09,[[-541,1179],[-391,1134],[310,1134],[320,1260],[286,1300],
+const plinth=patch('plinth',.09,[[-541,1179],[-391,1134],[310,1134],[320,1260],[286,1300],
   [203,1523],[171,1602],[339,1634],[321,1715],[481,1752],[415,1960],
   [269,1895],[109,1836],[98,1784],[128,1716],[67,1716],
   [-93,1693],[-163,1660],[-212,1647],[-211,1610],[-541,1610]]);
+const footprint=plinth.points.map(([u,v])=>{
+  const {x,z}=pointOnAxis(v,u);
+  return [x,z];
+});
+
+// The present-day water layer runs underneath the reconstructed plaza.
+// Skip its mirror only if every ray within reach crosses the solid plinth.
+export function plinthCoversWater({x,y,z},level,reach){
+  if(level>=plinth.y || y<=plinth.y || !inside(footprint,x,z))return false;
+  const radius=reach*(y-plinth.y)/(y-level);
+  for(let i=0,j=footprint.length-1;i<footprint.length;j=i++){
+    const [u,v]=footprint[j],[a,b]=footprint[i];
+    const dx=a-u,dz=b-v;
+    const t=Math.min(1,Math.max(0,((x-u)*dx+(z-v)*dz)/(dx*dx+dz*dz)));
+    if((x-u-t*dx)**2+(z-v-t*dz)**2<=radius*radius)return false;
+  }
+  return true;
+}
 // Formal garden between the two west ranges. Beds and edging are illustrative.
 band('stone',.19,-445,-296,1198,1570);
 for(let v=1210;v<1560;v+=90){

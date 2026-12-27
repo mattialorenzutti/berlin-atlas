@@ -7,12 +7,13 @@ import {mapPosition,touchMap} from './touch-map.js';
 import {stationFront} from './sued-plan.js';
 import {boulevardStreet} from './boulevard-street.js';
 import {waterMotion} from './water-motion.js';
+import {plinthCoversWater} from './tiergarten-plan.js';
 import {forecourtStudy} from './forecourt.js';
 import {historicPatrol} from './historic-patrol.js';
 import {frameBudget} from './frame-budget.js';
 import {preferredEngine} from './renderer-choice.js';
 import {poolMotion} from './reflecting-pool.js';
-import {motionResolution} from './motion-resolution.js';
+import {motionResolution,denseDisplay} from './motion-resolution.js';
 import {lanternFinial} from './historical-view.js';
 import {southApproach} from './south-approach.js';
 import {firstPerson} from './first-person.js';
@@ -244,7 +245,7 @@ async function openMap(overview){
 }
 const land=new THREE.Group(),details=new THREE.Group();
 scene.add(land,details);
-const waterways=waterMotion(compact);
+const waterways=waterMotion(compact,(eye,level,reach)=>mode==='germania' && plinthCoversWater(eye,level,reach));
 const regional=mobileDetail && typeof DecompressionStream==='function';
 let terrainStream;
 async function cityData(stream=regional){
@@ -300,7 +301,7 @@ const fullTerrain=terrain??(progressive?terrainData().catch(warn):null);
 if(initialLayer)base.visible=land.visible=false;
 const southPark=southApproach(precincts);
 if(initialMap)await initialMap.yieldFrame();
-const updateStreet=boulevardStreet(precincts);
+const updateStreet=boulevardStreet(precincts,refreshView);
 const civic=civicSquare(compact);
 if(initialMap)await initialMap.yieldFrame();
 const historic=historicSquare();
@@ -543,7 +544,7 @@ function makeBoxes(arr,parent){
   return mesh;
 }
 
-let city,trees,photo=false,refresh=true,moving=false,settle;
+let city,trees,photo=false,refresh=true,moving=false,settle,walkDetailTimer;
 const updatePlaces=landmarks(details,trial?null:refreshView);
 const treeSwitch=$('#trees');
 treeSwitch.onclick=()=>{
@@ -1044,8 +1045,18 @@ function markMoving(){
   refreshView();
   moving=true;
   clearTimeout(settle);
+  if(walkDetailTimer){
+    clearTimeout(walkDetailTimer);
+    walkDetailTimer=undefined;
+  }
   settle=setTimeout(()=>{
     moving=false;
+    // Let lighting settle first. A pause between two mouse strokes
+    // shouldn't replace the eight nearby tiles with thirty new ones.
+    if(!compact && walk.active)walkDetailTimer=setTimeout(()=>{
+      walkDetailTimer=undefined;
+      refreshView();
+    },360);
     refreshView();
   },160);
 }
@@ -1245,7 +1256,8 @@ renderer.setAnimationLoop(time=>{
   if(refresh)updatePlaces(camera,mode==='germania' && year===1942,
     mode==='germania' && finishes.getAttribute('aria-pressed')==='true');
   if(refresh && city){
-    city.update(camera,controls,photo,moving,trees,mode,treeSwitch.getAttribute('aria-pressed')==='true',moving?quality:1);
+    const travelling=moving || (walking && walkDetailTimer!==undefined);
+    city.update(camera,controls,photo,travelling,trees,mode,treeSwitch.getAttribute('aria-pressed')==='true',moving?quality:1);
     refresh=false;
   }
   $('.north').style.transform='rotate('+controls.getAzimuthalAngle()*180/Math.PI+'deg)';
@@ -1292,7 +1304,7 @@ renderer.setAnimationLoop(time=>{
   applyPortico?.(paving.porticoMode,lightSetting);
   try{
     const draw=(motion,ratio)=>renderLight(camera,controls.target,lightSetting,occlusion,mode==='germania',breezeOnly,civic.group.visible,paving.rays,
-      historic.group.visible && printLook,motion,ratio,quality,animate || waves?sceneSeconds:0);
+      historic.group.visible && printLook,motion,ratio,quality,animate || waves?sceneSeconds:0,walking);
     // Compile the reduced resolution pipeline behind the loader. The last
     // draw must still use the actual camera state and full idle effects.
     if(mapMode && !gpu && !city && adaptive){
@@ -1303,7 +1315,7 @@ renderer.setAnimationLoop(time=>{
       return;
     }
     if(!progressive && firstFramePending && adaptive && !motionPrimed && (!compact || !moving)){
-      draw(true,compact ? resolution.scale() : .9);
+      draw(true,compact || (gpu && denseDisplay(renderer.domElement)) ? resolution.scale() : .9);
     }
     budget.render(()=>draw(moving,scale),time,adaptive && moving);
   }catch(error){

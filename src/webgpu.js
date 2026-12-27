@@ -579,7 +579,7 @@ export function lighting(scene,renderer,water,mobile,precincts,reflectors=[]){
   const parliamentCentre=new GPU.Vector3(places.reichstag.x,0,places.reichstag.z);
   const crowd=reflectors.find(obj=>obj?.userData.visitors);
   let lastReach=0,lastCrowd=-1,lastShadowTime=-Infinity,lastReflection=-Infinity,reflectedVersion;
-  return (camera,target,setting,occlusion=true,plaza=false,breeze=false,civic=false,rays=true,printing=false,moving=false,motionScale=mobile ? .75 : 1,quality=1,time=0)=>{
+  return (camera,target,setting,occlusion=true,plaza=false,breeze=false,civic=false,rays=true,printing=false,moving=false,motionScale=mobile ? .75 : 1,quality=1,time=0,walking=false)=>{
     cameraPosition.copy(camera.position);
     const district=plaza?plazaWeight(target,camera.position.distanceTo(target)):0;
     clock.value=time;
@@ -643,11 +643,14 @@ export function lighting(scene,renderer,water,mobile,precincts,reflectors=[]){
       // can use the same map until the centre leaves its safe margin.
       const version=crowd?.geometry.attributes.position.version??0;
       const footsteps=civic && version!==lastCrowd && time-lastShadowTime>(mobile ? .10 : .066);
+      // The Walk target swings on a 30 m arc even when the observer
+      // stands still. Keep the world-space shadow map under their feet.
+      const anchor=walking?camera.position:target;
       sun.shadow.autoUpdate=!moving && !breeze;
       if(footsteps || (!moving && !breeze) || lastSetting!==setting || lastCivic!==civic ||
-         shadowCentre.distanceToSquared(target)>36 || Math.abs(lastReach-reach)>5){
+         shadowCentre.distanceToSquared(anchor)>36 || Math.abs(lastReach-reach)>5){
         sun.shadow.needsUpdate=true;
-        shadowCentre.copy(target);
+        shadowCentre.copy(anchor);
         lastSetting=setting;
         lastCivic=civic;
         lastReach=reach;
@@ -657,8 +660,8 @@ export function lighting(scene,renderer,water,mobile,precincts,reflectors=[]){
         // Snap only in the light's image plane. Keep the raw target for cache invalidation.
         shadowRight.crossVectors(c.up,direction.value).normalize();
         shadowUp.crossVectors(direction.value,shadowRight);
-        const x=target.dot(shadowRight),y=target.dot(shadowUp);
-        sun.target.position.copy(target)
+        const x=anchor.dot(shadowRight),y=anchor.dot(shadowUp);
+        sun.target.position.copy(anchor)
           .addScaledVector(shadowRight,Math.round(x/texel)*texel-x)
           .addScaledVector(shadowUp,Math.round(y/texel)*texel-y);
         const depth=Math.max(200,reach);

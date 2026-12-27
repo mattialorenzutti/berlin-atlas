@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Box3,Group,Mesh,PerspectiveCamera,PlaneGeometry,Vector3} from 'three';
 import {waterMotion} from '../src/water-motion.js';
+import {waterBounds} from '../src/water-geometry.js';
+import {pointOnAxis} from '../src/alignment.js';
+import {plinthCoversWater} from '../src/tiergarten-plan.js';
 
 function layer(kind,z=-80){
   const mesh=new Mesh(new PlaneGeometry(120,100).rotateX(-Math.PI/2));
@@ -83,8 +86,32 @@ test('reduced motion retains reflections, pauses without catch-up and respects m
   assert.equal(map.userData.waterNear,false);
 });
 
-test('one part of the water must be both visible and within reach of the mirror',async()=>{
-  const {waterBounds}=await import('../src/water-geometry.js');
+test('only the reconstructed plaza hides the mapped water below the Apollo walk',()=>{
+  const eye=new PerspectiveCamera(66,1.6,.3,2000);
+  const {x,z}=pointOnAxis(1540,49);
+  eye.position.set(x,2.13,z);
+  const river=layer('river');
+  river.userData.waterBounds=waterBounds(new Float32Array([
+    x-4,-.07,z-8,x+4,-.07,z-8,x+3,-.07,z-45]));
+  let model=true;
+  const motion=waterMotion(false,(...args)=>model && plinthCoversWater(...args));
+  motion.add(river);
+  motion.update(eye,0,true,true);
+  assert.equal(river.userData.waterNear,false);
+  model=false;
+  motion.update(eye,16,true,true);
+  assert.equal(river.userData.waterNear,true);
+  model=true;
+  eye.position.y=60;
+  eye.lookAt(x,0,z-26);
+  motion.update(eye,32,true,true);
+  assert.equal(river.userData.waterNear,true);
+  assert.equal(plinthCoversWater(eye.position,.93,20),false);
+  const outside=pointOnAxis(1540,310);
+  assert.equal(plinthCoversWater({...outside,y:2.13},-.07,90),false);
+});
+
+test('one part of the water must be both visible and within reach of the mirror',()=>{
   const motion=waterMotion(false),eye=camera(),river=layer('river');
   eye.position.set(0,1,0);
   eye.lookAt(0,1,-1);

@@ -12,7 +12,9 @@ const {values:args}=parseArgs({options:{
 }});
 
 const routes=['walk26','map26','walk42','map42','run','bank','river','return','mapBack',
-  'west','mapWest','west42','mapWest42','platz','mapPlatz','platzLate','mapPlatzLate','arcade'];
+  'west','mapWest','west42','mapWest42','platz','mapPlatz','platzLate','mapPlatzLate','arcade',
+  'mapApollo42','mapArch42','mapAxis42','apollo42','arch42','mapApollo','mapArch','mapAxis','apollo','arch',
+  'turnApollo42','turnArch42','turnApollo','turnArch'];
 const keys=args.routes.split(',');
 assert.ok(keys.every(k=>routes.includes(k)) && Number.isInteger(+args.rounds) && +args.rounds>0);
 assert.ok(['webgpu','webgl'].includes(args.engine));
@@ -24,6 +26,17 @@ if(eyeY!==undefined)assert.ok(eyeY.trim() && Number.isFinite(Number(eyeY)),'Inva
 function pathAt(name,t){
   // Reverse the same ten measured seconds (t=2..12) after the lead-in.
   const angle=Math.sin((name==='mapBack'?14-t:t)*Math.PI/6.25);
+  // Orbit, zoom and cross the district boundary without preloading the
+  // southern district on the direct approach from Runder Platz.
+  const zoom=.5+.5*Math.cos(t*Math.PI/6.25);
+  if(name.startsWith('mapApollo'))return [0,1530,68+120*zoom,.8+1.5*angle,26+116*zoom];
+  if(name.startsWith('mapArch'))return [0,4159.34,176+330*zoom,Math.PI+.89*angle,78+261*zoom];
+  if(name.startsWith('mapAxis'))return [0,1640-zoom*110+Math.max(0,t-2)*255,210,Math.PI+.36*angle,209];
+  // Look around twice while walking, including both long views up the axis.
+  if(name.startsWith('turnApollo'))return [49,1550-3.2*t,-1.5+t*Math.PI*.4,.09*angle];
+  if(name.startsWith('turnArch'))return [0,4075+3.2*t,Math.PI+t*Math.PI*.4,.25+.22*angle];
+  if(name.startsWith('apollo'))return [49,1550-3.2*t,-1.5+.36*angle,.09];
+  if(name.startsWith('arch'))return [0,3915+3.2*t,Math.PI+.28*angle,.22];
   if(name==='run')return [40,914-8*t,0,-.10];
   if(name==='return'){
     const u=Math.max(0,Math.min(1,(t-5)/2));
@@ -84,7 +97,7 @@ function plugin(profile){
     'grove.js':[['if(level!==tree.level){changed=true;', "if(level!==tree.level){window.logPilot('lod',tree.x,tree.z,tree.level,level);changed=true;"]],
     'park-woods.js':[['lastLevels=levels;',"$& window.logPilot('shrub');"]],
     'frame-budget.js':[['last=time;',"$& window.logPilot('gpu',time,result.delta,ms,high);"]],
-    'webgpu.js':[['shadowCentre.copy(target);',"window.logPilot('shadow',+footsteps,reach);$&"]],
+    'webgpu.js':[['lastShadowTime=time;',"window.logPilot('shadow',+footsteps,reach);$&"]],
     'webgpu-waterways.js':[['mirror.reflector.updateBefore({renderer,scene,camera,material:source});',"window.logPilot('mirror',height,reach);$&"]]
   };
   return {name:'walk-benchmark',enforce:'pre',transform(code,id){

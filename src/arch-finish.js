@@ -79,11 +79,44 @@ function archUV(geometry,metal,vault){
   }
 }
 
+// UVs are projected per triangle. Only reuse a corner after projection,
+// when its normal, stone grain and lighting are identical too. One cached
+// vertex per slot bounds the work even for coincident decorative faces.
+function indexSurface(geometry){
+  const {position,normal,color,uv}=geometry.attributes;
+  const p=position.array,n=normal.array,c=color.array,t=uv.array;
+  const slots=new Int32Array(65536).fill(-1),index=new Uint32Array(position.count);
+  let count=0;
+  for(let i=0;i<index.length;i++){
+    const a=i*3,b=i*2;
+    const key=(Math.imul(p[a]*1000,73856093)^Math.imul(p[a+1]*1000,19349663)^Math.imul(p[a+2]*1000,83492791))&65535;
+    const last=slots[key],u=last*3,v=last*2;
+    if(last>=0 && p[a]===p[u] && p[a+1]===p[u+1] && p[a+2]===p[u+2] &&
+      n[a]===n[u] && n[a+1]===n[u+1] && n[a+2]===n[u+2] &&
+      c[a]===c[u] && c[a+1]===c[u+1] && c[a+2]===c[u+2] &&
+      t[b]===t[v] && t[b+1]===t[v+1]){
+      index[i]=last;
+    }else{
+      index[i]=slots[key]=count;
+      position.copyAt(count,position,i);
+      normal.copyAt(count,normal,i);
+      color.copyAt(count,color,i);
+      uv.copyAt(count,uv,i);
+      count++;
+    }
+  }
+  for(const [key,attribute] of Object.entries(geometry.attributes)){
+    const size=attribute.itemSize;
+    geometry.setAttribute(key,new T.BufferAttribute(attribute.array.slice(0,count*size),size));
+  }
+  geometry.setIndex(new T.BufferAttribute(index,1));
+}
+
 // Bake the throw of opposing uplights onto the actual tessellated surfaces.
 // No transparent billboard crosses the void or illuminates the roof.
 function wash(geometry,bronze){
   const {position:p,normal:n,color:c}=geometry.attributes;
-  const overlay=new T.BufferGeometry().setAttribute('position',p);
+  const overlay=new T.BufferGeometry().setAttribute('position',p).setIndex(geometry.index);
   const rgb=new Uint8Array(p.count*3);
   const beam=x=>Math.exp(-x*x);
   for(let i=0;i<p.count;i++){
@@ -107,18 +140,23 @@ function wash(geometry,bronze){
 }
 
 export function archFinish(parent,shaded,plain){
-  const stoneParts=[],cast=[];
+  const stoneParts=[],cast=[],figures=[];
   const add=(...args)=>stoneParts.push(shaded(...args));
   const box=(x,y,z,w,h,d,t)=>add(new T.BoxGeometry(w,h,d),x,y,z,t);
   const drum=(x,y,z,r,h,t,n=32)=>add(new T.CylinderGeometry(r,r,h,n),x,y,z,t);
   buildTriumphbogen({add,box});
-  buildArchSculpture({add,box,drum,bronze:(...args)=>cast.push(shaded(...args))});
+  buildArchSculpture({add,box,drum,figure:(...args)=>figures.push(shaded(...args)),
+    bronze:(...args)=>cast.push(shaded(...args))});
+  // Keep the carved panels and pier profiles at every scale. Put only the
+  // figures at the end of the shared buffer, including in the night wash.
+  const structure=stoneParts.reduce((n,g)=>n+g.attributes.position.count,0);
   function surface(parts,metal){
     for(const part of parts){
       const vault=part.name==='Triumphbogen · vault field'||part.name==='Triumphbogen · vault rim';
       archUV(part,metal,vault);
     }
     const geo=mergeGeometries(parts);
+    indexSurface(geo);
     const mesh=new T.Mesh(geo,plain),light=wash(geo,metal);
     mesh.name=metal?'Triumphbogen · sculpture':'Triumphbogen · masonry';
     light.name=mesh.name+' · light';
@@ -126,7 +164,9 @@ export function archFinish(parent,shaded,plain){
     mesh.add(light);parent.add(mesh);
     return {mesh,light,metal};
   }
-  const surfaces=[surface(stoneParts,false),surface(cast,true)];
+  const surfaces=[surface(stoneParts.concat(figures),false),surface(cast,true)];
+  const stone=surfaces[0],eye=new T.Vector3(),centre=new T.Vector3(0,17,ARCH_DISTANCE);
+  let detailed=true;
   let modern=false,lighting;
   function updateLight(){
     for(const {light} of surfaces){
@@ -136,6 +176,17 @@ export function archFinish(parent,shaded,plain){
     }
   }
   return {
+    update(camera){
+      parent.worldToLocal(camera.getWorldPosition(eye));
+      // A narrower field of view resolves the same carving farther away.
+      const reach=420*camera.zoom/Math.tan(camera.fov*Math.PI/360);
+      const near=eye.distanceTo(centre)<reach*(detailed?1.12:1);
+      if(near===detailed)return;
+      detailed=near;
+      const count=near?Infinity:structure;
+      stone.mesh.geometry.setDrawRange(0,count);
+      stone.light.geometry.setDrawRange(0,count);
+    },
     finish(year,textured){
       modern=year===2026;
       for(const {mesh,metal} of surfaces)mesh.material=textured?finishMaterial(metal,modern):plain;

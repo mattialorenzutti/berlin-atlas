@@ -67,6 +67,23 @@ test('camera changes dispose stale responses and keep wanted tiles',async()=>{
   assert.deepEqual(releases,[1,3,2,5]);
 });
 
+test('moving again stops queued detail without evicting useful in-flight tiles',async()=>{
+  const releases=[],requests=[];
+  const update=pool(async id=>{
+    requests.push(id);
+    return ()=>releases.push(id);
+  },()=>{},assert.fail);
+  update([1,2,3,4,5]);
+  update.pause();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(requests,[1,2,3]);
+  assert.deepEqual(releases,[]);
+  update([1,2,3,5]);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(requests,[1,2,3,5]);
+  assert.deepEqual(releases,[]);
+});
+
 test('landscape layers contain complete XY triangles',()=>{
   for(const layer of ['green','water','roads','bridges']){
     const buf=read(layer+'.bin');
