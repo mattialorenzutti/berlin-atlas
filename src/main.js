@@ -275,7 +275,7 @@ const earlyCity=progressive && !firstLayer?cityData().catch(error=>error):null;
 const terrain=progressive && !firstLayer?terrainData().catch(warn):null;
 const precincts=await prepareDistrict();
 const north=buildNorth(project,plannedMat);
-const proposedCount=precinctCount+3+northBlocks.length+1+headTowers.length;
+const proposedCount=precinctCount+3+northBlocks.length+2+headTowers.length;
 let initialMap;
 const initialLayer=await firstLayer;
 if(progressive){
@@ -607,6 +607,14 @@ $('#places').onchange=event=>{
     stationLoop:detailView([-71,65,4825],[0,1,4910]),
     avenueExit:detailView([61,48,4507],[0,3,4365]),
     boulevardMiddle:detailView([-335,445,3210],[60,0,2660]),
+    nordFront:basinView([49, 61, -1060],[0, 48, -1300]),
+    nordEntry:basinView([17, 5, -1254],[0, 9, -1291]),
+    nordRail:basinView([426, 218, -1128],[32, 24, -1440]),
+    nordTracks:basinView([455, 37, -1470],[147, 18, -1515]),
+    moabit:basinView([-309, 616, -312],[-690, 0, -610]),
+    moabitGate:basinView([-454, 6, -600],[-535, 9, -600]),
+    moabitCourt:basinView([-680, 9, -542],[-680, 11, -830]),
+    northSide:basinView([227, 53, -886],[365, 14, -1022]),
     basinAxis:basinView([28,134,105],[0,38,-847]),
     basinTowers:basinView([234,146,-898],[0,70,-1226]),
     basinPolice:basinView([-62,30,-93],[-272,20,-185]),
@@ -893,6 +901,14 @@ async function load(){
       ['palace-roofs','palacePlan'],['chancellery','walkArcade'],['hall-portico','hallPortico'],
       ['square-1942','historicCourtNight'],['square-2026','civicCourtNight'],
       ['pavilion','civicPavilion'],['pavilion-walk','civicPavilionWalk'],['pavilion-plan','civicPavilionPlan'],
+      ['nord-front','nordFront'],
+      ['nord-entry','nordEntry'],
+      ['nord-rail','nordRail'],
+      ['nord-tracks','nordTracks'],
+      ['moabit','moabit'],
+      ['moabit-gate','moabitGate'],
+      ['moabit-court','moabitCourt'],
+      ['north-side','northSide'],
       ['basin-axis','basinAxis'],['basin-towers','basinTowers'],['basin-police','basinPolice'],
       ['basin-navy','basinNavy'],['basin-walk','basinWalk'],['basin-deck','basinDeck'],
       ['basin-hall','basinHall'],['basin-civic','basinCivic'],['basin-water','basinMirror'],['basin-quay','basinQuay'],['spree-water','spreeMirror'],

@@ -7,7 +7,7 @@ const c=Math.cos(basin.angle),s=Math.sin(basin.angle);
 export function northPoint(x,z){
   return {x:basin.x+c*x+s*z,z:basin.z-s*x+c*z};
 }
-export const northStation={x:0,z:-1351,w:608,d:82,h:38};
+export const northStation={x:0,z:-1351,w:380,d:82,h:39};
 // The 1941 programme constrains the banks, not every individual parcel.
 // Keep the established 400 x 1200 frame. The central eastern compound is
 // set back from the edge, unlike the continuous western frontage.
@@ -20,11 +20,11 @@ export const northBlocks=[
   {name:'East · southern court',x:392,z:-165,w:90,d:174,h:22,bays:1},
   navy,{name:'East · northern court',x:390,z:-1022,w:94,d:196,h:22,bays:1}
 ];
-export const northWings=[northStation];
+export const northWings=[];
 for(const lot of northBlocks){
   const {x,z,w,d,h,bays}=lot;
   for(const side of [-1,1]){
-    const waterfront=side===-Math.sign(x) && [townHall,police,navy].includes(lot);
+    const waterfront=side===-Math.sign(x);
     northWings.push({x:x+side*(w-26)/2,z,w:26,d,h,customFace:waterfront?side:0});
   }
   for(let i=0;i<=bays;i++){
@@ -55,13 +55,14 @@ export const oldBend=[[-1050,-44],[-1120,-101],[-1154,-166],[-1164,-245],
   [-1199,-329],[-1316,-425],[-1438,-462],[-1557,-439],[-1634,-390],
   [-1693,-309],[-1759,-220],[-1826,-171],[-1929,-121]];
 export function mayNorthConflict(x,z,w,d){
-  return !(z-d/2>50 || z+d/2< -2300+northShift.z || x+w/2< -2700 || x-w/2> -800);
+  return !(z-d/2>50 || z+d/2< -2300+northShift.z || x+w/2< -2820 || x-w/2> -800);
 }
 export function northConflict(x,z,w,d){
   if(!mayNorthConflict(x,z,w,d))return false;
   const dx=x-basin.x,dz=z-basin.z,u=c*dx-s*dz,v=s*dx+c*dz;
   const a=(c*w+s*d)/2,b=(s*w+c*d)/2;
   if(u+a>=district.left && u-a<=district.right && v+b>=district.back && v-b<=district.front)return true;
+  if(u+a>=-910 && u-a<=district.left && v+b>=-1170 && v-b<=-32)return true;
   // Quays joining the southern end to the rear of the hall.
   if(x+w/2>=-1650+northShift.x && x-w/2<=-1200+northShift.x && z+d/2>=-760+northShift.z && z-d/2<=-390+northShift.z)return true;
   // Clip each bank segment to the building's X range before testing Z.

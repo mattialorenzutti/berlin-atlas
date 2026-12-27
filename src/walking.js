@@ -1,3 +1,6 @@
+import {moabitFloor,moabitBarriers} from './moabit.js';
+import {stationFloor,stationBarriers} from './north-square.js';
+import {railBarriers} from './north-rail.js';
 import {streetFloor} from './prachtallee-plan.js';
 import {stationFront,terminalBlocked,terminalFloor} from './sued-plan.js';
 import {sideStreets,squareBases,beds} from './boulevard-public-realm.js';
@@ -96,6 +99,9 @@ export function starts(germania,modern,pavilion=true){
     gate,
     {label:'Großes Becken',...northPoint(0,24),yaw:-basin.angle,pitch:.04},
     {label:'Rathaus · promenade',...northPoint(-224,-450),yaw:-basin.angle,pitch:.06},
+    {label:'Nordbahnhof',...northPoint(0,-1260),yaw:-basin.angle,pitch:.15},
+    {label:'Moabit · east gate',...northPoint(-482,-600),yaw:-pi/2-basin.angle,pitch:.06},
+    {label:'Moabit · courtyard',...northPoint(-687.5,-540),yaw:-basin.angle,pitch:.04},
     {label:'Becken · towers',...northPoint(0,-1226),yaw:pi-basin.angle,pitch:.06},
     ...(modern?[{label:'Becken · east landing',...northPoint(178,-602),yaw:-pi/2-basin.angle,pitch:.02}]:[])
   ];
@@ -121,7 +127,7 @@ export function floorAt(x,z,germania,modern=false,pavilion=true){
   if(!germania)return 0;
   if(z< -420){
     const [a,b]=local(x,z,basin,basin.angle);
-    const floor=quayFloor(a,b,modern);
+    const floor=stationFloor(a,b,modern)??moabitFloor(a,b,modern)??quayFloor(a,b,modern);
     if(floor!==null)return floor;
   }
   const [u,v]=local(x,z,AXIS_ORIGIN,AXIS_ANGLE);
@@ -221,6 +227,8 @@ export function barriers(modern,trees=true){
 
 export function walkerCollision({germania,modern,cityBlocked,trees,rows=[],tamms=false,pavilion=true}){
   const rects=germania?barriers(modern,trees):[];
+  const west=germania?moabitBarriers(modern,trees!==false):[];
+  const station=germania?stationBarriers(modern):[];
   const quay=germania?quayBarriers(modern,trees!==false):[];
   return (x,z)=>{
     const [rx,rz]=local(x,z,places.reichstag,places.reichstag.angle);
@@ -244,6 +252,8 @@ export function walkerCollision({germania,modern,cityBlocked,trees,rows=[],tamms
       if(contains(rects,u,v)||boulevardConflict(u,v,.33,.33,true,tamms)||runderConflict(u,v,.33,.33,true,modern))return true;
       if(z< -420){
         const [a,b]=local(x,z,basin,basin.angle);
+        if(a< -462 && contains(west,a,b))return true;
+        if(b< -1255 && (contains(station,a,b)||contains(railBarriers,a,b)))return true;
         const water=Math.abs(a)<basin.width/2 && b<0 && b> -basin.length;
         if((water && quayFloor(a,b,modern)===null)||contains(northWings,a,b)||contains(quay,a,b))return true;
       }

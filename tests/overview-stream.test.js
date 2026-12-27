@@ -12,7 +12,7 @@ test('city packs preserve every cadastral record and the 1942 totals',async t=>{
   const packs=packOverview(original,source);
   t.mock.method(globalThis,'fetch',async url=>new Response(packs.get(url.slice('overview/'.length))));
   const index=await fetchOverviewIndex('overview/');
-  assert.deepEqual([index.count,index.removed,index.restored],[641813,3613,83]);
+  assert.deepEqual([index.count,index.removed,index.restored],[641813,3996,83]);
   assert.deepEqual(index.aerial,original.aerial);
 
   const byTile=new Map();

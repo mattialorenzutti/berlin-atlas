@@ -9,7 +9,7 @@ for(const [lot,depth] of [[townHall,8.4],[police,3.8],[navy,5]]){
   quayObstacles.push({x:x-Math.sign(x)*(w+depth)/2,z,w:depth,d});
 }
 for(const [x,z] of [[347,-165],[-272,-1020],[343,-1022]]){
-  quayObstacles.push({x:x-Math.sign(x)*9,z,w:18,d:74});
+  quayObstacles.push({x:x-Math.sign(x)*3.5,z,w:7,d:38});
 }
 for(const side of [-1,1]){
   for(let z=-24;z>-1200;z-=36){

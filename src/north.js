@@ -1,6 +1,10 @@
+import {nordbahnhof} from './nordbahnhof.js';
+import {northRail} from './north-rail.js';
+import {moabit} from './moabit.js';
+import {stationSquare} from './north-square.js';
 import {basinTowers} from './basin-towers.js';
 import {basinRathaus} from './basin-rathaus.js';
-import {basinFronts} from './basin-fronts.js';
+import {basinFronts,sideCourts} from './basin-fronts.js';
 import {quays} from './basin-quays.js';
 import {townHall,headTowers,navy,police} from './north-plan.js';
 import {riverGardens} from './river-gardens.js';
@@ -36,59 +40,25 @@ function batch(parent,material){
 }
 
 function architecture(stone,ground){
-  const {box,add}=stone;
+  const {box}=stone;
   for(const {x,z,w,h,d} of northWings){
     box(x,h/2,z,w,h,d);
     box(x,h+.7,z,w+1.6,1.4,d+1.6,1.17);
     box(x,h+2.3,z,w-3,2,d-3,.73);
   }
   for(const side of [-1,1]){
-    // Terminal end pavilions.
-    box(278*side,25,-1347,54,50,98);
-    box(278*side,51,-1347,59,2,102);
-    box(278*side,55,-1347,48,6,86,.78);
-    box(278*side,24,-1297,43,38,2,.22);
-    for(let j=-3;j<=3;j++)box(278*side+j*6,24,-1295,2.3,40,5,1.1);
-    for(const y of [5,44,47])box(278*side,y,-1296,51,1.8,6,1.13);
-    for(let j=-5;j<=5;j++)box(305*side,24,-1347+j*7,2,35,3,.27);
     // Service drives beside the train sheds.
     ground.box(347*side,.2,-1410,19,.07,399,'#545454');
     ground.box(side*380,.23,-1275,165,.08,18,'#5c5a56');
     ground.box(side*448,.23,-601,15,.09,1202,'#575752');
-    for(const x of [302,396]){
-      ground.box(x*side,.27,-1487,68,.14,185,'#536653');
-      ground.box(x*side,.38,-1487,6,.09,185,'#b1ac96');
-    }
   }
-  // Concourse faces the water. Vaults run back from it alongside the tracks.
-  box(0,30,-1332,178,60,74);
-  box(0,61,-1332,184,3,78,1.18);
-  ground.box(0,27,-1294,159,46,3,'#45565a');
-  for(let i=-9;i<=9;i++){
-    box(i*8.4,27,-1289,2.9,46,7,1.16);
-    box(i*8.4,51,-1289,4.5,2,9);
-  }
-  box(0,54,-1290,170,5,16);
-  for(let i=0;i<8;i++) box(0,.8+i*.44,-1277-i,179,.48,30-2*i);
-  for(let i=-3;i<=3;i++){
-    const x=i*69;
-    ground.box(x,16,-1495,65,32,204,'#63777c');
-    const vault=()=>new THREE.CylinderGeometry(32,32,204,24,1,false,-Math.PI/2,Math.PI).rotateX(-Math.PI/2);
-    ground.add(vault(),x,32,-1495,'#9db4b6');
-    for(let j=-4;j<=4;j++){
-      const rib=new THREE.TorusGeometry(32.1,.75,5,24,Math.PI);
-      stone.add(rib,x,32,-1495+j*23,1.14);
-    }
-  }
-  // Secondary courtyard entrances.
-  for(const [x,z] of [[-272,-1020],[347,-165],[343,-1022]]){
-    const s=Math.sign(x);
-    box(x-s*4,20,z,16,40,71);
-    box(x-s*12,19,z,1.5,33,62,.24);
-    for(let j=-4;j<=4;j++)box(x-s*16,19,z+j*7,3,34,2.4,1.14);
-    box(x-s*11,37,z,18,3,70);
-    box(x-s*6,41,z,22,2,74,1.14);
-  }
+  // Connect the perimeter streets to both openings in the western precinct.
+  ground.box(-687,.082,-601,446,.164,1138,'#afaa98');
+  ground.box(-897,.21,-601,18,.08,1138,'#585958');
+  for(const z of [-1155,-46])ground.box(-673,.22,z,463,.08,16,'#585958');
+  for(const x of [-477,-891])ground.box(x,.23,-600,29,.08,17,'#aba38e');
+  ground.box(-461,.24,-600,31,.06,17,'#aba38e');
+
 }
 
 function waterfront(group,ground){
@@ -279,7 +249,9 @@ export function buildNorth(project,material){
   ground.finish();
   const trace=diversion(project,baseMaterial);
   const facades=addGermaniaFacades(project,material,{origin:basin,wings:northWings});
-  const changes=[basinTowers(group,headTowers),basinRathaus(group,townHall),basinFronts(group,police,navy)];
+  const western=moabit(group);
+  const changes=[nordbahnhof(group),northRail(group),western,stationSquare(group),sideCourts(group),
+    basinTowers(group,headTowers),basinRathaus(group,townHall),basinFronts(group,police,navy)];
   const promenade=quays(group);
   const eye=new THREE.Vector3();
   let lastYear,lastLight;
@@ -289,7 +261,9 @@ export function buildNorth(project,material){
       for(const change of changes)change(modern,light);
       lastYear=modern;lastLight=light;
     }
-    return promenade.update(group.worldToLocal(eye.copy(camera.position)),modern,light,wind);
+    group.worldToLocal(eye.copy(camera.position));
+    const near=western.trees(eye,modern,wind,promenade.trees.visible);
+    return promenade.update(eye,modern,light,wind)||near;
   }
   return {trace,trees:promenade.trees,update};
 }

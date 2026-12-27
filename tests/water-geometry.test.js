@@ -21,7 +21,10 @@ test('only exposed project waterways have flow, and the basin tapers at the quay
   buildNorth(project,new MeshBasicMaterial());
   const marked=[];
   project.traverse(mesh=>{if(mesh.userData.waterKind)marked.push(mesh)});
-  assert.equal(marked.length,3);
+  assert.equal(marked.length,7);
+  const gardens=marked.filter(mesh=>mesh.userData.waterKind==='garden');
+  assert.equal(gardens.length,4);
+  assert.ok(gardens.every(mesh=>!mesh.parent.visible));
   const basin=marked.find(mesh=>mesh.userData.waterKind==='basin');
   const {position,waterEdge,waterFlow}=basin.geometry.attributes;
   assert.equal(waterEdge.getX(0),0);

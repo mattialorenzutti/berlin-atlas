@@ -1,3 +1,4 @@
+import {northBlocks} from './north-plan.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -174,4 +175,55 @@ export function basinFronts(parent, police, navy) {
     setPolice(modern, light);
     setNavy(modern, light);
   };
+}
+
+// No confirmed programme for these three courts. Vary the bay rhythm,
+// roofline and entrance type without naming a ministry or copying the OKM.
+export function sideCourts(parent){
+  const setters=[];
+  for(const [index,count] of [[2,48],[3,29],[5,27]]){
+    const lot=northBlocks[index],{h,d}=lot;
+    const {box,arch,finish}=facade(parent,lot,-Math.sign(lot.x),lot.name);
+    const pitch=(d-5)/count,levels=index===2?4:3;
+    const step=(h-10)/levels;
+    for(const y of [1,7.7,h-1])box(0,y,.48,d,.7,1.21,'trim');
+    for(let i=0;i<count;i++){
+      const a=(i-(count-1)/2)*pitch;
+      if(Math.abs(a)<17)continue;
+      if(index===5){
+        arch(a,.4,.45,5.35,6.9,.6,'trim');
+        arch(a,.4,.65,4.4,6.3,.36,'recess');
+      }else{
+        box(a,3.74,.28,pitch*.61,5,.65,'recess');
+        box(a,3.74,.7,.23,5,.28,'trim');
+      }
+      if(index===2)box(a-pitch/2,(h+7)/2,.34,.71,h-8,1.2,'trim');
+      for(let j=0;j<levels;j++){
+        const y=8.3+(j+.5)*step;
+        for(const k of [-1,1]){
+          const u=a+k*pitch*.17;
+          box(u,y,.13,pitch*.31,step*.85,.38,'trim');
+          box(u,y,.35,pitch*.235,step*.72,.16,(i*3+j)%7===1?'occupied':'recess');
+        }
+      }
+    }
+    const crown=h+(index===2?5:index===5?8:2);
+    box(0,crown/2,1.8,35,crown,4,'stone');
+    box(0,crown,2.38,37,1.1,5.6,'trim');
+    box(0,3.3,4,28,6.2,.55,'recess');
+    for(let i=-3;i<=3;i++){
+      box(i*4.6,3.5,5,1.05,7,2.5,'trim');
+      if(index===5){
+        arch(i*4.6,9,4,3.8,crown-11,.7,'trim');
+        arch(i*4.6,9,4.18,3,crown-12,.55,i%2?'recess':'occupied');
+      }else{
+        for(let j=0;j<levels;j++){
+          box(i*4.6,9+(j+.5)*(crown-10)/levels,4,2.45,(crown-10)/levels*.72,.48,j===0?'occupied':'recess');
+        }
+      }
+    }
+    box(0,7,5,35,.83,4,'trim');
+    setters.push(finish());
+  }
+  return (modern,light)=>setters.forEach(update=>update(modern,light));
 }
