@@ -557,6 +557,9 @@ $('#places').onchange=event=>{
     avenueStop:detailView([36,3.9,2400],[22,2.3,2365]),
     avenueTurn:detailView([57,43,3818],[0,3,3948]),
     avenuePortal:detailView([-15,4.5,3850],[-24,3,3896]),
+    southSquare:terminalView([318,295,-60],[0,0,-425]),
+    southWalk:terminalView([43,3,-315],[39,6,-450]),
+    southArrival:terminalView([10,10,-58],[0,24,-840]),
     stationLoop:detailView([-71,65,4825],[0,1,4910]),
     avenueExit:detailView([61,48,4507],[0,3,4365]),
     boulevardMiddle:detailView([-335,445,3210],[60,0,2660]),
@@ -800,7 +803,7 @@ async function load(){
     const studyView=new URLSearchParams(location.search).get('view');
     const views=new Map([
       ...boulevardBlocks.map(({name})=>[name,name]),
-      ['boulevard-survey','boulevardSurvey'],['boulevard-reverse','boulevardReverse'],['boulevard-middle','boulevardMiddle'],['avenue-park','avenuePark'],['avenue-stop','avenueStop'],['avenue-turn','avenueTurn'],['avenue-portal','avenuePortal'],['avenue-exit','avenueExit'],['station-loop','stationLoop'],
+      ['boulevard-survey','boulevardSurvey'],['boulevard-reverse','boulevardReverse'],['boulevard-middle','boulevardMiddle'],['avenue-park','avenuePark'],['avenue-stop','avenueStop'],['avenue-turn','avenueTurn'],['avenue-portal','avenuePortal'],['avenue-exit','avenueExit'],['south-square','southSquare'],['south-walk','southWalk'],['south-arrival','southArrival'],['station-loop','stationLoop'],
       ['plaza-1942','historicPlazaStudy'],['plaza-2026','civicPlazaStudy'],
       ['archDetail','archDetail'],
       ['archSide','archSide'],

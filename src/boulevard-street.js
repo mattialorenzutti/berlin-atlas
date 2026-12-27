@@ -1,3 +1,5 @@
+import {marginFloor} from './south-square-plan.js';
+import {squareFurniture,squareTrees,lightSites,squareBarriers} from './south-square.js';
 import {linearPark} from './prachtallee.js';
 import {openLength,rampCentre,rampHalf,avenueTrees,stops,turn,exit} from './prachtallee-plan.js';
 import * as T from 'three';
@@ -47,7 +49,7 @@ for(const side of sides){
 export function archGround(x,z){
   if(Math.abs(x)<=92 && Math.abs(z-arch)<=148)return .59;
   if(Math.abs(x)<=158 && z>=arch+59.5 && z<=AXIS_LENGTH-90)return .5;
-  return null;
+  return marginFloor(x,z);
 }
 
 export function streetBarriers(modern,trees){
@@ -62,6 +64,8 @@ export function streetBarriers(modern,trees){
     }
     if(trees)for(const [x,z] of [...groves,...avenueTrees])rects.push({x,z,w:.6,d:.6});
   }
+  rects.push(...squareBarriers(modern,trees));
+  if(modern)for(const [x,z] of lightSites)rects.push({x,z,w:.2,d:.2});
   return rects;
 }
 
@@ -123,6 +127,7 @@ export function boulevardStreet(parent){
   instances(modern,new T.BoxGeometry(.16,.12,3.65),0xad7042,
     at(seats,.48).flatMap(([x,y,z])=>[-2,-1,0,1,2].map(i=>[x+.19*i,y,z])));
   instances(green,new T.BoxGeometry(2.6,.07,2.6),0x454b41,at(groves,.04));
+  const squareUpdate=squareFurniture(historic,modern);
   let park;
   return (active,civic,light,trees,camera,seconds=0)=>{
     group.visible=active;historic.visible=!civic;modern.visible=civic;green.visible=trees;
@@ -132,7 +137,8 @@ export function boulevardStreet(parent){
     wallPools.setLight(dark,late);
     halos.setLight(dark,late);
     if(!active || !civic || !camera)return false;
-    park??=linearPark(modern,groves);
+    squareUpdate(light,camera);
+    park??=linearPark(modern,[...groves,...squareTrees]);
     return park(seconds,light,trees,camera);
   };
 }

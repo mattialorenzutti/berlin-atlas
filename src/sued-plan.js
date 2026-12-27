@@ -15,6 +15,9 @@ export const platform=-7.95;
 export const stairs=48;
 export const deck=.45;
 export const rise=(deck-platform)/stairs;
+export const entranceDesks=Object.freeze({
+  centers:Object.freeze([-17,17]),z:14,width:8,depth:2.6,
+});
 
 export function terminalFloor(x,z){
   const u=Math.abs(x);
@@ -34,6 +37,8 @@ export function terminalBlocked(x,z){
   if(z<60){
     if(z>=-2.54 && z<.25 && NORTH_ENTRY_POSTS.some(px=>Math.abs(x-px)<.81))return true;
     if(u>=17.22 && u<26.4 && z>=-3.57 && z<=1.84)return true;
+    if(Math.abs(z-entranceDesks.z)<entranceDesks.depth/2+.33 &&
+      entranceDesks.centers.some(px=>Math.abs(x-px)<entranceDesks.width/2+.33))return true;
     return u>=25.67 && u<=201 && z>=-1.5;
   }
   if(z<380){

@@ -1,3 +1,4 @@
+import {stationMargins} from './south-square-plan.js';
 import {stationFront,stationSite} from './sued-plan.js';
 import {sideStreets} from './boulevard-public-realm.js';
 import {riverMargins} from './river-gardens.js';
@@ -40,7 +41,7 @@ for(const footprint of [...riverMargins,forecourt,...links,...sideStreets,...bou
     {x:193*sign,z:HALL_Z+130,w:76,d:56},{x:237.5*sign,z:HALL_Z,w:13,d:136}
   ]),
   ...hallOutlines,{x:0,z:ARCH_DISTANCE,w:170,d:119},
-  ...stationSite]){
+  ...stationMargins,...stationSite]){
   const {z,d}=footprint;
   for(let i=Math.floor((z-d/2)/100);i<=Math.floor((z+d/2)/100);i++){
     if(!strips.has(i))strips.set(i,[]);

@@ -1,32 +1,82 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {ARCH_DISTANCE} from './alignment.js';
-import {buildTriumphbogen} from './triumphbogen.js';
+import {buildTriumphbogen,triumphbogen} from './triumphbogen.js';
 import {buildArchSculpture} from './arch-sculpture.js';
 import {stoneUV,bronzeMap} from './architectural-finishes.js';
 import {relief} from './plaza-light.js';
 
-// The joints are cut into the shell. Apply a continuous, unjointed stone
-// grain here to avoid superimposing the much smaller façade courses.
-function stone(){
-  const size=384,data=new Uint8Array(size*size*4);
+const wave=t=>Math.sin(2*Math.PI*t);
+const finishes=new Map();
+
+// The archived plaster models establish the forms. The grain, colour and
+// weathering are illustrative finishes for the two years of the simulation.
+// The joints are already cut into the shell, so the textures stay unjointed.
+function swatch(metal,modern){
+  const size=256,data=new Uint8ClampedArray(size*size*4);
   let seed=314;
-  const wave=t=>Math.sin(2*Math.PI*t);
-  for(let i=0;i<size*size;i++){
-    seed=(Math.imul(1664525,seed)+1013904223)>>>0;
-    const u=(i%size)/size,v=Math.floor(i/size)/size;
-    const drift=.11*wave(u+2*v)+.04*wave(3*u-v);
-    const vein=wave(8*v+drift)+.65*wave(27*v+u+drift*4)+.34*wave(64*v+2*u+drift*5);
-    const grain=seed/4294967296;
-    const c=231+vein*3+grain*10-(grain<.035?34:0);
-    data.set([c+4,c+1,c-5,255],i*4);
+  for(let j=0;j<size;j++){
+    for(let i=0;i<size;i++){
+      const u=i/size,v=j/size,k=4*(j*size+i);
+      seed=(Math.imul(1664525,seed)+1013904223)>>>0;
+      const grain=seed/4294967296;
+      const drift=.19*wave(u+2*v)+.08*wave(3*u-v);
+      const flecks=wave(31*u+17*v+drift)*wave(23*v-11*u);
+      if(metal){
+        const cast=222+6*wave(9*u+4*v+drift)+4*flecks+14*(grain-.5);
+        data.set([cast+6,cast,cast-9,255],k);
+      }else{
+        const mineral=wave(7*v+2*u+drift)+.45*wave(19*v+3*u+drift*2);
+        const runoff=wave(5*u+.15*wave(v))*wave(2*v+u)+.4*wave(13*u+v+drift);
+        const stain=modern?Math.max(0,runoff+.28)*22:0;
+        const pores=(grain<.052 && flecks>.1?18:0)+Math.max(0,flecks-.4)*12;
+        const tone=239+mineral*4+(grain-.5)*10-pores-stain;
+        data.set([tone+3,tone+1,tone-3+stain*.17,255],k);
+      }
+    }
   }
-  const map=new T.DataTexture(data,size,size);
+  const map=new T.DataTexture(new Uint8Array(data.buffer),size,size);
   map.wrapS=map.wrapT=T.RepeatWrapping;
-  map.generateMipmaps=true;map.minFilter=T.LinearMipmapLinearFilter;
-  map.magFilter=T.LinearFilter;map.colorSpace=T.SRGBColorSpace;
+  map.generateMipmaps=true;
+  map.minFilter=T.LinearMipmapLinearFilter;
+  map.magFilter=T.LinearFilter;
+  map.anisotropy=4;
+  map.colorSpace=T.SRGBColorSpace;
   map.needsUpdate=true;
   return map;
+}
+
+function finishMaterial(metal,modern){
+  const key=Number(metal)*2+Number(modern);
+  if(finishes.has(key))return finishes.get(key);
+  const map=metal && modern?bronzeMap():swatch(metal,modern);
+  const color=metal?(modern?0x7a9a87:0x9f7b55):(modern?0xeee9df:0xfff4e2);
+  const mat=new T.MeshBasicMaterial({map,color,vertexColors:true});
+  mat.sunlit=new T.MeshStandardMaterial({map,color,vertexColors:true,
+    ...relief(map,metal?.022:modern?.042:.034),
+    metalness:metal?(modern?.32:.52):0,roughness:metal?(modern?.68:.45):modern?.91:.81});
+  finishes.set(key,mat);
+  return mat;
+}
+
+function archUV(geometry,metal,vault){
+  const {position,normal}=geometry.attributes;
+  const uv=new T.BufferAttribute(new Float32Array(position.count*2),2);
+  geometry.setAttribute('uv',uv);
+  stoneUV(geometry,metal?2.5:9,metal?3:6);
+  if(!vault)return;
+  // Unwrap the barrel along its centreline. Cross-cut edges keep the planar
+  // projection, as do the narrow radial step faces between coffers.
+  const {spring,span}=triumphbogen;
+  for(let i=0;i<position.count;i+=3){
+    const x=position.getX(i),y=position.getY(i)-spring;
+    const dot=x*normal.getX(i)+y*normal.getY(i);
+    if(Math.abs(dot)<.9*Math.hypot(x,y))continue;
+    for(let j=i;j<i+3;j++){
+      const angle=Math.atan2(Math.max(0,position.getY(j)-spring),position.getX(j));
+      uv.setXY(j,(position.getZ(j)-ARCH_DISTANCE)/9,angle*span/12);
+    }
+  }
 }
 
 // Bake the throw of opposing uplights onto the actual tessellated surfaces.
@@ -64,39 +114,36 @@ export function archFinish(parent,shaded,plain){
   buildTriumphbogen({add,box});
   buildArchSculpture({add,box,drum,bronze:(...args)=>cast.push(shaded(...args))});
   function surface(parts,metal){
-    // Relief meshes include custom shapes without stock UVs.
-    for(const part of parts)part.deleteAttribute('uv');
+    for(const part of parts){
+      const vault=part.name==='Triumphbogen · vault field'||part.name==='Triumphbogen · vault rim';
+      archUV(part,metal,vault);
+    }
     const geo=mergeGeometries(parts);
-    geo.setAttribute('uv',new T.BufferAttribute(new Float32Array(geo.attributes.position.count*2),2));
-    stoneUV(geo,metal?2.5:8,metal?3:5);
-    const map=metal?bronzeMap():stone();
-    const mat=new T.MeshBasicMaterial({map,vertexColors:true});
-    mat.sunlit=new T.MeshStandardMaterial({map,vertexColors:true,...relief(map,metal?.022:.035),
-      metalness:metal?.46:0,roughness:metal?.52:.82});
     const mesh=new T.Mesh(geo,plain),light=wash(geo,metal);
     mesh.name=metal?'Triumphbogen · sculpture':'Triumphbogen · masonry';
     light.name=mesh.name+' · light';
     light.visible=false;
     mesh.add(light);parent.add(mesh);
-    return {mesh,light,mat};
+    return {mesh,light,metal};
   }
   const surfaces=[surface(stoneParts,false),surface(cast,true)];
-  let modern=false;
+  let modern=false,lighting;
+  function updateLight(){
+    for(const {light} of surfaces){
+      light.visible=lighting==='night'||lighting==='late';
+      light.material.color.set(modern?0xc2eaff:0xffdeb5);
+      light.material.opacity=lighting==='late'?.12:modern?.97:.58;
+    }
+  }
   return {
     finish(year,textured){
       modern=year===2026;
-      surfaces.forEach(({mesh,mat},i)=>{
-        mat.color.set(i?(modern?0x628f81:0x997346):(modern?0xe1dbce:0xfff3db));
-        mat.sunlit.color.copy(mat.color);
-        mesh.material=textured?mat:plain;
-      });
+      for(const {mesh,metal} of surfaces)mesh.material=textured?finishMaterial(metal,modern):plain;
+      updateLight();
     },
     light(setting){
-      for(const {light} of surfaces){
-        light.visible=setting==='night'||setting==='late';
-        light.material.color.set(modern?0xc2eaff:0xffdeb5);
-        light.material.opacity=setting==='late'?.12:modern?.97:.58;
-      }
+      lighting=setting;
+      updateLight();
     }
   };
 }

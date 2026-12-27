@@ -120,6 +120,10 @@ export function buildNorth({ box, add }) {
   box(0, 8.70, -.80, 42.9, 4, 4, 'stone', .92);
   box(0, 8.68, -2.91, 35.8, 2.43, .20, 'trim', .83);
   box(0, 8.68, -3.01, 34.9, 1.88, .14, 'stone', .95);
+  for (const side of directions) {
+    box(0, 8.68 + side * .99, -3.11, 35.07, .14, .18, 'trim');
+    box(side * 17.51, 8.68, -3.11, .13, 2.12, .18, 'trim');
+  }
   cornice(0, 43.2, 10.5, -2.75, 2.4, .8);
   block(-26, 26, 11.64, 12.55, .2, 7.0, 'stone');
 
@@ -132,9 +136,13 @@ export function buildNorth({ box, add }) {
     box(0, bottom + .31, .83, 52, .62, 2.06, 'trim', .98);
     for (let i = -2; i <= 2; i++) {
       const x = i * screenPitch;
-      sash(x, bottom + .55, 1.36, 7.30, 6.61, 5, 3);
+      sash(x, bottom + .55, 1.52, 7.30, 6.61, 7, 2);
+      for (const side of directions) {
+        block(x + side * 3.66, x + side * 4.04, bottom + .73, bottom + 7.15,
+          -.13, 1.59, 'trim', side === -1 ? .87 : .94);
+      }
       box(x, bottom + .70, .39, 7.9, .28, 1.52, 'trim');
-      box(x, bottom + 7.15, .52, 7.9, .48, 1.62, 'stone', .90);
+      box(x, bottom + 7.15, .52, 7.9, .48, 1.62, 'trim', .90);
     }
     for (let i = 0; i < 6; i++) {
       const x = (i - 2.5) * screenPitch;
@@ -148,7 +156,9 @@ export function buildNorth({ box, add }) {
     }
   }
   block(-26, 26, 50.8, 53.3, -.08, 6.3, 'stone');
-  teeth(0, 52, 53.65, -.05, 1.1, .90);
+  // Higher, closely spaced upright teeth distinguish the screen from the wings.
+  teeth(0, 52, 53.36, -.25, 1.46, .78);
+  box(0, 52.53, -.29, 52.2, .18, 1.2, 'trim', .97);
   cornice(0, 52, 54.25, -.35, 6.15, .9);
   block(-26, 26, 54.5, 55.2, 5.7, 60, 'roof');
   for (const x of [-19.5, -6.5, 6.5, 19.5]) {
@@ -166,7 +176,7 @@ export function buildNorth({ box, add }) {
     // stepped attic. Long sides enclose the unpierced entrance walls.
     block(side * 26, side * 46, ground, 55.4, 0, 43, 'stone');
     box(x, 1.35, 21.2, 20.48, 1.8, 43.0, 'granite', .94);
-    ashlar(x, 20.44, 2.08, -.28, 5, 1.18, 4.23);
+    ashlar(x, 20.44, 2.08, -.28, 5, 1.18, 3.48);
     for (let row = 0; row < 5; row++) {
       for (let i = 0; i < 10; i++) {
         box(side * 46.04, 2.08 + (row + .5) * 1.18, 2.15 + 4.25 * i,
@@ -174,10 +184,7 @@ export function buildNorth({ box, add }) {
       }
     }
     cornice(x, 20.56, 7.95, -.45, 43, .60);
-    for (let course = 0; course < 22; course++) {
-      const tone = .984 + .009 * (course % 4);
-      box(x, 9.9 + 2.012 * course, -.048, 20, 1.96, .19, 'stone', tone);
-    }
+    box(x, 30.96, -.05, 20, 44.1, .18, 'stone');
     box(x, 54.45, 21.42, 20.6, .65, 43.38, 'trim');
     box(x, 55.55, 21.45, 20.4, .70, 43.15, 'trim', .83);
     teeth(x, 20.6, 55.55, -.13, .70, .75);
@@ -233,8 +240,9 @@ export function buildNorth({ box, add }) {
       ashlar(center + 2.16, 1.58, 2.15, .64, 5, 1.035, 1.10);
       box(center, 7.59, .64, 5.90, .54, .35, 'granite', .99);
       for (const sub of [-1.5, 1.5]) {
-        sash(center + sub, 35.68, 14.25, 2.07, 12.79, 2, 7);
+        sash(center + sub, 35.68, 14.44, 2.07, 12.79, 2, 8);
         box(center + sub, 35.68, 13.67, 2.29, .24, 1.49, 'trim');
+        box(center + sub, 48.43, 13.63, 2.44, .31, 1.6, 'trim', .92);
       }
       for (const sub of [-3, 0]) {
         box(center + sub, 42.25, 13.54, .84, 13.5, 2.38, 'stone', .97);

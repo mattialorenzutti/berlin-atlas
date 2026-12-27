@@ -4,13 +4,14 @@ import {stoneUV} from './architectural-finishes.js';
 import {stationFront} from './sued-plan.js';
 import {buildNorth} from './sued-north.js';
 import {buildSouth} from './sued-south.js';
-import {buildFittings,wayfinding} from './sued-fittings.js';
+import {buildEntrance,buildFittings,wayfinding} from './sued-fittings.js';
 import {buildTrains,buildSteam,buildElectric} from './sued-trains.js';
 import {buildConcourse} from './sued-concourse.js';
 
 const palette={
   stone:0xe3d9c5,trim:0xf9f0df,granite:0xafa38f,metal:0x786858,
-  glass:0x516878,shadow:0x37332f,roof:0x777c79,light:0xffefd5
+  glass:0x516878,shadow:0x37332f,roof:0x777c79,light:0xffefd5,
+  timber:0x6b4533,contemporary:0x609894,tactile:0xb89b61,
 };
 
 export function southernTerminal(parent,finishes,plain){
@@ -60,6 +61,10 @@ export function southernTerminal(parent,finishes,plain){
     zone=name;
     build({box,add,steam:false});
   }
+  for(const [name,modern] of [['entry1942',false],['entry2026',true]]){
+    zone=name;
+    buildEntrance({box},modern);
+  }
   materials.masonry=finishes.stone;
   function attach(key,mesh){
     const [area,kind,fine]=key.split('/');
@@ -88,21 +93,31 @@ export function southernTerminal(parent,finishes,plain){
   pieces.clear();batch.clear();
   const signs=wayfinding(root);
   let modern=false;
+  let distance=0;
   const centre=new T.Vector3(0,15,stationFront+220);
   const position=new T.Vector3();
+  function updateMeshes(){
+    for(const {mesh,fine,area} of meshes){
+      const train=area==='steam'||area==='electric';
+      const entry=area==='entry1942'||area==='entry2026';
+      mesh.visible=(!fine||distance<1300)&&
+        (!train||(distance<690&&(area==='electric')===modern))&&
+        (!entry||(distance<800&&(area==='entry2026')===modern));
+    }
+  }
+  updateMeshes();
   return {
     update(camera){
       position.copy(centre).applyMatrix4(parent.matrixWorld);
-      const distance=position.distanceTo(camera.position);
+      distance=position.distanceTo(camera.position);
       root.visible=distance<12000;
       signs.group.visible=distance<800;
-      for(const {mesh,fine,area} of meshes){
-        const train=area==='steam'||area==='electric';
-        mesh.visible=(!fine||distance<1300)&&(!train||(distance<690 && (area==='electric')===modern));
-      }
+      updateMeshes();
     },
     finish(year,textured){
       modern=year===2026;
+      signs.finish(modern);
+      updateMeshes();
       for(const {mesh,surface} of meshes)mesh.material=textured?surface:plain;
       for(const [name,tint] of [['roof',year===1942?0x797a75:0x66847e],['metal',year===1942?0x786858:0x466467]]){
         materials[name].color.setHex(tint);
