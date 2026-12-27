@@ -340,11 +340,11 @@ export function visitors(parent,people,compact,flow=plazaFlow(people),defer=fals
   mesh.userData.visitors=true;
   parent.add(mesh);
   const far=compact?290:500;
-  const stages=packVisitors(mesh,people,compact,flow,far);
-  let update;
+  let stages,update;
   // Pack complete people between frames. A direct arrival or a lamp bake
   // can finish the very same build immediately, including midway through.
   function prepare(end=Infinity){
+    stages??=packVisitors(mesh,people,compact,flow,far,end!==Infinity);
     while(!update){
       const result=stages.next();
       if(result.done)update=result.value;
@@ -383,9 +383,17 @@ export function visitors(parent,people,compact,flow=plazaFlow(people),defer=fals
   return draw;
 }
 
-function* packVisitors(mesh,people,compact,flow,far){
-  // Pack each figure as we go to avoid growing multi-million-element JS arrays.
+function packedNormals(geometry){
+  geometry.computeVertexNormals();
+  const normals=geometry.attributes.normal.array;
+  const packed=new Int8Array(normals.length);
+  for(let i=0;i<packed.length;i++)packed[i]=Math.round(normals[i]*127);
+  return packed;
+}
 
+function* packVisitors(mesh,people,compact,flow,far,incremental){
+  // Pack each figure as we go to avoid growing multi-million-element JS arrays.
+  const scratch=incremental?new THREE.BufferGeometry():null;
   const parts=[],ranges=[],casters=[];
   let vertices=0,count=0;
   for(const [id,person] of people.entries()){
@@ -393,8 +401,17 @@ function* packVisitors(mesh,people,compact,flow,far){
     function append(close){
       const {pos,colors:rgb,indices,limbs,height,stride}=figure(person,id,close,route);
       const start=count;
-      for(let i=0;i<indices.length;i++)indices[i]+=vertices;
-      parts.push({offset:vertices*3,start,pos:new Float32Array(pos),rgb:new Uint8Array(rgb),indices:new Uint32Array(indices)});
+      const part={offset:vertices*3,start,pos:new Float32Array(pos),rgb:new Uint8Array(rgb),indices:new Uint32Array(indices)};
+      // Figures share no vertices. Calculate the very same normals before
+      // rebasing indices, so the last slice doesn't scan the whole crowd.
+      if(scratch){
+        scratch.setAttribute('position',new THREE.BufferAttribute(part.pos,3));
+        scratch.setIndex(new THREE.BufferAttribute(part.indices,1));
+        part.normals=packedNormals(scratch);
+        scratch.deleteAttribute('normal');
+      }
+      for(let i=0;i<part.indices.length;i++)part.indices[i]+=vertices;
+      parts.push(part);
       vertices+=pos.length/3;
       count+=indices.length;
       if(!close)bounds.setFromArray(pos);
@@ -420,18 +437,17 @@ function* packVisitors(mesh,people,compact,flow,far){
   for(const caster of casters)envelope.union(caster.bounds);
   geometry.boundingSphere=envelope.expandByScalar(2).getBoundingSphere(new THREE.Sphere());
   const positions=new Float32Array(vertices*3),colors=new Uint8Array(vertices*3),triangles=new Uint32Array(count);
+  let packed=incremental?new Int8Array(vertices*3):null;
   for(const part of parts){
     positions.set(part.pos,part.offset);
     colors.set(part.rgb,part.offset);
     triangles.set(part.indices,part.start);
+    if(packed)packed.set(part.normals,part.offset);
   }
   geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));
   geometry.setAttribute('color',new THREE.BufferAttribute(colors,3,true));
   geometry.setIndex(new THREE.BufferAttribute(triangles,1));
-  geometry.computeVertexNormals();
-  const normals=geometry.attributes.normal;
-  const packed=new Int8Array(normals.array.length);
-  for(let i=0;i<packed.length;i++)packed[i]=Math.round(normals.array[i]*127);
+  packed??=packedNormals(geometry);
   geometry.setAttribute('normal',new THREE.BufferAttribute(packed,3,true));
   // Preserve bind-pose normals for turns along the route.
   for(const item of ranges)if(item.route){

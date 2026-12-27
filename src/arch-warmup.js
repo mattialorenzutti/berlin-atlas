@@ -28,10 +28,10 @@ export function archWarmup(){
       const range=mesh.userData.warmRange;
       if(!mesh.visible && !range)return;
       if(!mesh.material.isMeshBasicMaterial || mesh.userData.waterKind)return;
-      if(!view.intersectsObject(mesh) || live.intersectsObject(mesh))return;
       for(let group=mesh.parent;group;group=group.parent)if(!group.visible)return;
       if(range && mesh.geometry.boundingBox.distanceToPoint(
         mesh.worldToLocal(eye.copy(target.position)))>range)return;
+      if(!view.intersectsObject(mesh) || live.intersectsObject(mesh))return;
       items.push(mesh);
     });
     return items.sort((a,b)=>Number(!!b.material.sunlit?.map)-Number(!!a.material.sunlit?.map)
