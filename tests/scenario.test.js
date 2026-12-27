@@ -8,7 +8,7 @@ import {buildPrecincts} from '../src/germania.js';
 import * as THREE from 'three';
 
 test('proposed wings, internal courts and plaza are covered by the scenario mask',()=>{
-  assert.equal(precinctCount,72);
+  assert.equal(precinctCount,66); // 51 existing groups and 15 traced southern lots.
   for(const {x,z} of [...wings,...courts,circle]){
     const p=pointOnAxis(z,x);
     assert.ok(conflicts(p.x,p.z,1,1));

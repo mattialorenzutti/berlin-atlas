@@ -27,7 +27,10 @@
 - [x] 10.6 · Applicati tre tipi di portale per analogia su 25 ingressi della pianta di febbraio. Tenere separati i fronti su disegno.
 - [x] [11J · Mobilità e vita urbana nel 2026](phase-11-prachtallee.md#11j--mobilità-e-vita-urbana-nel-2026). Coordinati quattro incroci, quattro svolte protette e dodici banchine. Aggiunti passeggeri, precedenze in ciclabile e due partenze a piedi.
 
-### Südbahnhof · prima restituzione 3D
+### Südbahnhof · stazione e quartiere sud
+
+- [x] [11J.1 A–H · Quartiere tra arco e Südbahnhof](quartiere-sud-11j1.md). Sostituiti i 21 isolati schematici con 15 gruppi tracciati sulla pianta del febbraio 1942. Verificati corti, prospetti interpretativi, percorsi e variante 2026.
+- [ ] Confermare le attribuzioni edilizie e il margine est su tavole quotate. Verificare la compatibilità della strada di servizio con la variante storica.
 
 [Modello e limiti](suedbahnhof.md) · [Otto confronti con le fonti](suedbahnhof.html). Restano da verificare le sezioni ferroviarie, gli interni delle ali e i raccordi esterni.
 

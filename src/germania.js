@@ -161,8 +161,14 @@ export function* precinctStages(project,material,{tamms=false,compact=false,prog
   const box=(x,y,z,w,h,d,t)=>add(new THREE.BoxGeometry(w,h,d),x,y,z,t);
   const drum=(x,y,z,r,h,t,n=64)=>add(new THREE.CylinderGeometry(r,r,h,n),x,y,z,t);
   function buildWings(entries){
-    for(const {x,z,w,d,h,round,custom} of entries){
+    for(const {x,z,w,d,h,round,custom,lot} of entries){
       if(custom)continue;
+      if(lot){
+        // One plain mass per traced range. The district batches furnish
+        // exposed walls and roofs without cornices through shared walls.
+        box(x,h/2,z,w,h,d);
+        continue;
+      }
       if(round){
         add(new THREE.CylinderGeometry(1,1,h,32).scale(w/2,1,d/2),x,h/2,z);
         for(let i=0;i<48;i++){

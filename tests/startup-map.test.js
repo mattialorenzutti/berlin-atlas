@@ -14,7 +14,7 @@ test('first map includes the four terrain layers and shares the city solid resou
     root.add(boxes);
     return boxes;
   });
-  assert.equal(layer.count,641813-3996);
+  assert.equal(layer.count,641813-4324);
   assert.equal(layer.layer.children.length,5);
   const [buildings,...terrain]=layer.layer.children;
   assert.ok(buildings.count>10000);

@@ -337,7 +337,7 @@ export function addGermaniaFacades(project,material,north=null,{tamms=false}={})
   }
   for(const wing of north?.wings ?? wings){
     const {x,z,w,d,h,round,custom}=wing;
-    if(custom)continue;
+    if(custom || wing.lot)continue;
     if(!north && dressedWings.has(wing)){
       const profile=southWings.includes(wing)?(x<0?'chancellery':'okw'):undefined;
       for(const face of exposedFronts(wing)){

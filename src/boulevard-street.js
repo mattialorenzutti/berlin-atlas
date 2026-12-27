@@ -1,3 +1,5 @@
+import {districtElevations} from './south-district-elevations.js';
+import {districtRealm,districtBarriers} from './south-district-realm.js';
 import {signalBarriers} from './avenue-signals.js';
 import {turns} from './avenue-turns.js';
 import {marginFloor} from './south-square-plan.js';
@@ -70,6 +72,7 @@ export function streetBarriers(modern,trees){
     }
     if(trees)for(const [x,z] of [...groves,...avenueTrees])rects.push({x,z,w:.6,d:.6});
   }
+  rects.push(...districtBarriers(modern,trees));
   rects.push(...squareBarriers(modern,trees));
   if(modern)for(const [x,z] of lightSites)rects.push({x,z,w:.2,d:.2});
   return rects;
@@ -134,7 +137,8 @@ export function boulevardStreet(parent){
     at(seats,.48).flatMap(([x,y,z])=>[-2,-1,0,1,2].map(i=>[x+.19*i,y,z])));
   instances(green,new T.BoxGeometry(2.6,.07,2.6),0x454b41,at(groves,.04));
   const squareUpdate=squareFurniture(historic,modern);
-  let park;
+  const updateRealm=districtRealm(group);
+  let park,updateElevations;
   return (active,civic,light,trees,camera,seconds=0)=>{
     group.visible=active;historic.visible=!civic;modern.visible=civic;green.visible=trees;
     const dark=light==='night',late=light==='late';
@@ -142,7 +146,13 @@ export function boulevardStreet(parent){
     marker.material=dark||late?night:unlit;
     wallPools.setLight(dark,late);
     halos.setLight(dark,late);
-    if(!active || !civic || !camera)return false;
+    if(!active || !camera)return false;
+    updateRealm(civic,light,trees,camera);
+    // Avoid constructing the close architectural batches on first load
+    // at the Great Hall. The axis is almost parallel to world Z.
+    if(!updateElevations && camera.position.z>1800)updateElevations=districtElevations(group);
+    updateElevations?.(civic,light,camera);
+    if(!civic)return false;
     squareUpdate(light,camera);
     park??=linearPark(modern,[...groves,...squareTrees]);
     return park(seconds,light,trees,camera);

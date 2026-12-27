@@ -106,6 +106,25 @@ export function squareFurniture(historic,modern){
     now.push([x,3.53,z,.19,6,.19,0x414643],[x,6.48,z,.45,.24,2.1,0x414643]);
     bulbs.push([x,6.34,z,.42,.08,1.98,0xffebbf]);
   }
+  // Transverse arrival court in Sep. 368.3 and the February plan.
+  // Preserve the bus loop and the two axial rows. Frame both side fields
+  // with paired inlays and carry the approach across the service street.
+  for(const s of sides){
+    for(const inset of [0,3.6]){
+      const left=41+inset,right=166-inset;
+      const a=front-176+inset,b=front-50-inset;
+      const tint=inset?border:0x776e61,width=inset?.48:1.12;
+      for(const x of [left,right])line(shared,s*x,(a+b)/2,width,b-a+width,tint,.57);
+      for(const z of [a,b])line(shared,s*(left+right)/2,z,right-left-width,width,tint,.57);
+    }
+    // A clear transverse walk south of the loop connects the side streets.
+    for(const dz of [-2.4,2.4])line(shared,s*84,front-39+dz,168,.35,stone,.562);
+  }
+  for(const z of [front-39,front-184,front-514.5]){
+    for(let k=-4;k<=4;k++)line(now,175.5,z+k*.86,12.95,.42,0xf1ebdd,.45);
+    for(const x of [166.8,184.2])line(now,x,z,1.15,8.2,0xd4b06e,.554);
+    line(now,194,z,18,.45,0xb69863,.552);
+  }
   for(let i=0;i<16;i++){
     const z=front-775+i*50;
     line(shared,-163,z,10,.48,border);
