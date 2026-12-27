@@ -153,7 +153,9 @@ export function linearPark(parent,outerTrees){
   const move=traffic(root);
   const eye=new T.Vector3();
   const waitingPassengers=visitors(root,waiting,true,{byPerson:new Map()},true);
-  root.children.at(-1).name='2026 · waiting passengers';
+  const passengers=root.children.at(-1);
+  passengers.name='2026 · waiting passengers';
+  passengers.userData.warmPassengers=waitingPassengers.prepare;
   return (time,light,green,camera)=>{
     trees.visible=green;
     pools.setLight(light==='night',light==='late');

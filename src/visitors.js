@@ -340,8 +340,20 @@ export function visitors(parent,people,compact,flow=plazaFlow(people),defer=fals
   mesh.userData.visitors=true;
   parent.add(mesh);
   const far=compact?290:500;
+  const stages=packVisitors(mesh,people,compact,flow,far);
+  let update;
+  // Pack complete people between frames. A direct arrival or a lamp bake
+  // can finish the very same build immediately, including midway through.
+  function prepare(end=Infinity){
+    while(!update){
+      const result=stages.next();
+      if(result.done)update=result.value;
+      else if(end!==Infinity && performance.now()>=end)return false;
+    }
+    return true;
+  }
   if(!defer){
-    const update=packVisitors(mesh,people,compact,flow,far);
+    prepare();
     update({x:0,y:1,z:281});
     return update;
   }
@@ -355,27 +367,23 @@ export function visitors(parent,people,compact,flow=plazaFlow(people),defer=fals
   for(const {x,z,base} of people)bounds.expandByPoint(new THREE.Vector3(x,base+1,z));
   // Include the walking routes beyond the initial market positions.
   bounds.expandByScalar(50);
-  let update;
-  function prepare(){
-    mesh.geometry.boundingSphere=mesh.geometry.boundingBox=null;
-    delete mesh.userData.lampCaster;
-    update=packVisitors(mesh,people,compact,flow,far);
-  }
   // Night lighting can bake the shadow map before the first close view.
   Object.defineProperty(mesh.userData,'lampCaster',{configurable:true,get(){
     prepare();
     return mesh.userData.lampCaster;
   }});
-  return (camera,time,night,frustum)=>{
+  function draw(camera,time,night,frustum){
     if(!update){
       if(bounds.distanceToPoint(camera)>far)return false;
       prepare();
     }
     return update(camera,time,night,frustum);
-  };
+  }
+  draw.prepare=prepare;
+  return draw;
 }
 
-function packVisitors(mesh,people,compact,flow,far){
+function* packVisitors(mesh,people,compact,flow,far){
   // Pack each figure as we go to avoid growing multi-million-element JS arrays.
 
   const parts=[],ranges=[],casters=[];
@@ -401,8 +409,10 @@ function packVisitors(mesh,people,compact,flow,far){
     const far=append(false);
     casters.push({start:far.start,end:far.end,bounds,walker:!!route});
     ranges.push({person,route,far,near:append(true),level:-1});
+    yield;
   }
   const geometry=mesh.geometry;
+  geometry.boundingBox=null;
   // The first view from the park should not scan every vertex of both
   // detail levels just to cull the crowd. We already have one box per
   // figure. Leave room for clothing and extend for people who walk away.
@@ -445,6 +455,7 @@ function packVisitors(mesh,people,compact,flow,far){
   const capacity=extra+ranges.reduce((sum,r)=>sum+r.far.end-r.far.start,0);
   const active=new THREE.BufferAttribute(new Uint32Array(capacity),1).setUsage(THREE.DynamicDrawUsage);
   geometry.setIndex(active);
+  delete mesh.userData.lampCaster;
   mesh.userData.lampCaster=casters;
   mesh.userData.lampIndex=all;
   const attribute=geometry.attributes.position;

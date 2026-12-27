@@ -9,6 +9,30 @@ import {bakeLampLight} from '../src/lamp-shadows.js';
 const poses=['walk','stand','sit','talk','phone'].map((pose,i)=>
   ({pose,base:.52,x:i*2,z:270,angle:i*.7}));
 
+test('a transfer during passenger preparation completes exactly the original crowd',()=>{
+  function make(){
+    const group=new THREE.Group();
+    const draw=visitors(group,poses,true,{byPerson:new Map()},true);
+    return {mesh:group.children[0],draw};
+  }
+  const reference=make(),partial=make(),ready=make();
+  assert.equal(partial.draw.prepare(0),false);
+  assert.equal(partial.mesh.geometry.attributes.position.count,0);
+  while(!ready.draw.prepare(0))assert.equal(ready.mesh.visible,false);
+  const eye=new THREE.Vector3(2,2,270);
+  reference.draw(eye);
+  for(const {mesh,draw} of [partial,ready]){
+    assert.equal(mesh.visible,false);
+    draw(eye);
+    assert.equal(mesh.visible,true);
+    assert.deepEqual(mesh.geometry.drawRange,reference.mesh.geometry.drawRange);
+    assert.deepEqual(mesh.geometry.index.array,reference.mesh.geometry.index.array);
+    for(const name of ['position','normal','color']){
+      assert.deepEqual(mesh.geometry.attributes[name].array,reference.mesh.geometry.attributes[name].array);
+    }
+  }
+});
+
 test('deferred crowd bounds cover both moving detail levels without a first-frame vertex scan',()=>{
   const group=new THREE.Group(),camera=new THREE.PerspectiveCamera(45,1,.1,150);
   const people=[{pose:'walk',angle:Math.PI/2,x:0,z:281,base:.54}];

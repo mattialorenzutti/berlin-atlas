@@ -47,6 +47,7 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 function axis(label,x,z,heading,pitch){
   return {label,...pointOnAxis(z,x),yaw:heading-AXIS_ANGLE,pitch};
 }
+export const archNorth={...axis('Triumphbogen · north',0,ARCH_DISTANCE-244,pi,.19),view:'arch-north'};
 export function museumPose(label,r,station,turn=0,pitch=0,side=1){
   const {x,z,angle}=museumPoint(r,station);
   return axis(label,side*x,z,side*(angle+turn),pitch);
@@ -81,7 +82,7 @@ export function starts(germania,modern,pavilion=true){
     axis('OKW',37,465,0,.07),
     axis('OKH · court',-370.5,1355,pi,.25),
     axis('Soldatenhalle',-40,1305,-1.04,.42),
-    {...axis('Triumphbogen · north',0,ARCH_DISTANCE-244,pi,.19),view:'arch-north'},
+    {...archNorth},
     {...axis('Triumphbogen · vault',0,ARCH_DISTANCE+24,0,.74),view:'arch-vault'},
     {...axis('Triumphbogen · south',0,ARCH_DISTANCE+255,0,.2),view:'arch-south'},
     axis('West · Circular court',-163,stationFront-514.5,-pi/2,.04),

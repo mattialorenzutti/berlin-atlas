@@ -355,6 +355,7 @@ function* elevationStages(parent){
       if(mesh.userData.noSunCast)mesh.userData.receiveOnly=true;
       mesh.castShadow=kind==='shell';
       const modernOnly=kind==='adaptations' || kind==='reusedGlazing';
+      if(!modernOnly)mesh.userData.warmRange=ranges[kind];
       mesh.visible=!modernOnly;
       root.add(mesh);
       meshes.push({range:ranges[kind],mesh,modernOnly});

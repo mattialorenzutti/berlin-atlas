@@ -6,6 +6,7 @@ import {parliament,fosterGlass,extensionFinish} from './webgpu-reichstag.js';
 import {granite} from './webgpu-stone.js';
 import {bakeLampLight} from './lamp-shadows.js';
 import {effects} from './webgpu-effects.js';
+import {archWarmup} from './arch-warmup.js';
 import {waterways,waterWind,waterReflectionLayer} from './webgpu-waterways.js';
 import * as GPU from 'three/webgpu';
 import {instancedBufferAttribute, positionGeometry, uniform, sin, fwidth, length, mix, clamp, positionWorldDirection, dot, vec3, vec2, texture, smoothstep, reflector, cameraPosition as eyePosition, uv, attribute, step, positionWorld, positionLocal, normalLocal, positionView, materialColor, atan, normalMap, float} from 'three/tsl';
@@ -435,6 +436,7 @@ export function lighting(scene,renderer,water,mobile,precincts,reflectors=[]){
   });
   for(const obj of reflected)obj?.layers.enable(29);
   const original=scene.background;
+  const arrival=renderer.isWebGPURenderer && !mobile?archWarmup():null;
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=GPU.PCFShadowMap;
   sun.castShadow=true;
@@ -676,6 +678,7 @@ export function lighting(scene,renderer,water,mobile,precincts,reflectors=[]){
     const saved=[];
     if(preset)rivers.begin(camera);
     try{
+      if(walking && plaza && preset && !moving)arrival?.prepare(scene,camera,civic);
       scene.traverseVisible(obj=>{
         if(!obj.isMesh)return;
         const source=obj.material;
@@ -706,6 +709,7 @@ export function lighting(scene,renderer,water,mobile,precincts,reflectors=[]){
         obj.visible=true;
         obj.material=source;
       }
+      arrival?.restore();
     }
   };
 }

@@ -54,6 +54,7 @@ export function boulevardArchitecture(root,shaded,finishes,tamms){
     meshes.push({mesh,kind});
     if(layer!=='structure'){
       geo.computeBoundingBox();
+      mesh.userData.warmRange=layer==='detail'?260:680;
       decorations.push({mesh,layer,bounds:geo.boundingBox,
         margin:geo.boundingBox.clone().expandByScalar(30)});
     }
@@ -70,7 +71,7 @@ export function boulevardArchitecture(root,shaded,finishes,tamms){
       // Leave room for an off-screen facade to cast shadows across the view.
       // Separate enter and exit distances avoid flicker at a tier boundary.
       for(const {mesh,layer,bounds,margin} of decorations){
-        const reach=layer==='detail'?(compact?170:260):(compact?440:680);
+        const reach=compact?(layer==='detail'?170:440):mesh.userData.warmRange;
         mesh.visible=bounds.distanceToPoint(eye)<reach+(mesh.visible?35:0) && frustum.intersectsBox(margin);
       }
     },
