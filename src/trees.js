@@ -1,3 +1,5 @@
+import {parkTrees} from './tiergarten-plan.js';
+import {woodBarriers} from './park-woods.js';
 import {streetGrove,canopyOptions} from './grove.js';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -18,6 +20,28 @@ export function treeIndex(buffer){
     i+=n*6;
   }
   return index;
+}
+
+// Mask close duplicates only in the proposal. All original records remain
+// in the tail of each tile for Berlin, including those by the west stream.
+const nearbyPlanting=new Map();
+const key=(x,z)=>Math.floor(x/10)*512+Math.floor(z/10);
+for(const [x,z] of [...parkTrees,...[false,true].flatMap(modern=>
+  woodBarriers(modern).map(p=>[p.x,p.z]))]){
+  if(z<490 || z>1090)continue;
+  for(const dx of [-5,5])for(const dz of [-5,5]){
+    const cell=key(x+dx,z+dz);
+    if(!nearbyPlanting.has(cell))nearbyPlanting.set(cell,[]);
+    nearbyPlanting.get(cell).push([x,z]);
+  }
+}
+const c=Math.cos(AXIS_ANGLE),s=Math.sin(AXIS_ANGLE);
+export function parkTreeOverlap(x,z){
+  const dx=x-AXIS_ORIGIN.x,dz=z-AXIS_ORIGIN.z;
+  if(Math.abs(dx)>460 || dz<450 || dz>1130)return false;
+  const u=dx*c-dz*s,v=dx*s+dz*c;
+  if(u>=-391 && u<=-370 && v>=813 && v<=829)return true;
+  return nearbyPlanting.get(key(u,v))?.some(([a,b])=>(u-a)**2+(v-b)**2<25)??false;
 }
 
 function colorFaces(geometry,color){
@@ -142,7 +166,7 @@ export async function addTrees(scene,redraw,warn,onPark,detailed=false,mobile=fa
       const i=source.start+j*6;
       if(records.has(i)){rows.push(j);continue}
       const tree=treeAt(data,source,i),[x,z,,d]=tree;
-      place(j,conflicts(x,z,d,d)?--removed:kept++,tree);
+      place(j,(conflicts(x,z,d,d)||parkTreeOverlap(x,z))?--removed:kept++,tree);
     }
     // Instance order allows switching year without reloading or doubling trunks.
     rows.forEach((j,k)=>place(j,kept+k,treeAt(data,source,source.start+j*6)));

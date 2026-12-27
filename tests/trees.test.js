@@ -124,3 +124,16 @@ test('a missing regional file falls back to the original tree data once',async(t
   assert.deepEqual(calls,['index.json','0_0.bin','trees.bin']);
   assert.equal(scene.children.length,2);
 });
+
+test('Tiergarten removes coincident municipal planting locally and preserves remote trees',async()=>{
+  const {parkTreeOverlap}=await import('../src/trees.js');
+  const {parkTrees}=await import('../src/tiergarten-plan.js');
+  for(const [u,v] of parkTrees){
+    if(v<490 || v>1090)continue;
+    const p=pointOnAxis(v,u);
+    assert.equal(parkTreeOverlap(p.x,p.z),true);
+    assert.equal(parkTreeOverlap(p.x-2000,p.z),false);
+  }
+  const deck=pointOnAxis(820,-383);
+  assert.ok(parkTreeOverlap(deck.x,deck.z));
+});

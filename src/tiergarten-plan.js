@@ -25,9 +25,22 @@ export const avenuePlans=[
 // Shared by the ground mesh, collision checks and the plan comparison.
 export const surfaces=[],surfaces2026=[];
 const planting=[];
+// Bucket by 64 m cells as patches are added. Some planting is generated
+// before the plan is complete and must see just the surfaces built so far.
+const groundCells=new Map();
+const groundKey=(i,j)=>i*1024+j;
 let phase=0;
 function patch(kind,y,points){
   const piece={kind,y,points,phase};
+  const xs=points.map(p=>p[0]),zs=points.map(p=>p[1]);
+  const right=Math.floor(Math.max(...xs)/64),end=Math.floor(Math.max(...zs)/64);
+  for(let i=Math.floor(Math.min(...xs)/64);i<=right;i++){
+    for(let j=Math.floor(Math.min(...zs)/64);j<=end;j++){
+      const key=groundKey(i,j);
+      if(!groundCells.has(key))groundCells.set(key,[]);
+      groundCells.get(key).push(piece);
+    }
+  }
   if(phase!==2026)surfaces.push(piece);
   if(phase!==1942)surfaces2026.push(piece);
 }
@@ -77,6 +90,9 @@ band('grass',.22,-634,-517,443,462);
 band('grass',.22,-485,-384,443,462);
 band('stone',.32,-634,-360,462,477);
 
+function mouths(side){
+  return side<0?[[898,3],[1069,3]]:[[772,2],[898,3],[1069,3]];
+}
 const corners=[];
 for(const s of [-1,1]){
   const outer=s<0?-360:308;
@@ -95,9 +111,13 @@ for(const s of [-1,1]){
     [s*92,boulevardStart],[s*60,boulevardStart],[s*halfRoad,boulevardFlare]]);
   patch('edge',.47,[[s*halfRoad,z+r-7],[s*(halfRoad+.5),z+r-7],[s*(halfRoad+.5),boulevardFlare],
     [s*60.5,boulevardStart],[s*60,boulevardStart],[s*halfRoad,boulevardFlare]]);
-  for(const [a,b] of [[490.38,near],[far,1084]]){
-    band('grass',.42,s*walkEdge,s*55,a,b);
+  band('grass',.42,s*walkEdge,s*55,490.38,near);
+  let start=far;
+  for(const [v,r] of mouths(s)){
+    band('grass',.42,s*walkEdge,s*55,start,v-r);
+    start=v+r;
   }
+  band('grass',.42,s*walkEdge,s*55,start,1084);
   for(let v=515;v<near(s*treeLine)-8;v+=13)planting.push([s*treeLine,v]);
   for(let v=608;v<1081;v+=13)planting.push([s*treeLine,v]);
   // Short lateral rows inferred from the film model, clipped by the approach.
@@ -143,14 +163,14 @@ band('stone',.42,-33,33,405,477);
 for(const x of [-30,-28,28,30])band('edge',.435,x-.16,x+.16,405,477);
 // Pale granite crossings between the walks, including a refuge on the median.
 for(const dir of [-1,1])
-  band('crossing',.43,-33,33,x=>crossingAt(x)+dir*32,x=>crossingAt(x)+dir*38);
+  band('crossing',.43,-33.6,33.6,x=>crossingAt(x)+dir*32,x=>crossingAt(x)+dir*38);
 for(const side of [-1,1]){
   band('crossing',.43,side*51,side*57,x=>crossingAt(x)-17,x=>crossingAt(x)+17);
   for(let v=-15;v<16;v+=2)
     band('mark',.445,side*52,side*56,x=>crossingAt(x)+v,x=>crossingAt(x)+v+.85);
 }
 for(const v of [898,1069]){
-  band('crossing',.43,-33,33,v-4,v+4);
+  band('crossing',.43,-33.6,33.6,v-4,v+4);
   for(const side of [-1,1])
     for(let x=9;x<32;x+=2)band('mark',.445,side*x,side*(x+.8),v-3,v+3);
 }
@@ -288,16 +308,33 @@ connector([[324,1118,6],[324,1209,6],[328,1256,6],[333,1281,6]],.315);
 phase=0;
 // Park paths terminate at the outer walks. The west path stops east
 // of the current watercourse, whose historic crossing is unresolved.
-strip('path',.24,[[-375,821,3],[-293,858,3],[-199,866,3],[-108,878,3],[-45,888,3]]);
-strip('path',.24,[[-344,948,3],[-185,1004,3],[-45,1071,3]]);
-strip('path',.24,[[45,907,3],[140,938,3],[242,965,3],[293,982,3]]);
-strip('path',.25,[[45,1068,3],[138,1040,3],[237,1007,3],[293,982,3],[351,933,3]]);
-strip('path',.26,[[45,772,2],[100,821,2],[179,895,2],[293,982,2]]);
+strip('path',.24,[[-375,821,3],[-293,858,3],[-199,866,3],[-108,878,3],[-63,898,3],[-44,898,3]]);
+strip('path',.24,[[-344,948,3],[-185,1004,3],[-63,1069,3],[-44,1069,3]]);
+strip('path',.24,[[44,898,3],[63,898,3],[140,938,3],[242,965,3],[293,982,3]]);
+strip('path',.25,[[44,1069,3],[63,1069,3],[138,1040,3],[237,1007,3],[293,982,3],[351,933,3]]);
+strip('path',.26,[[44,772,2],[63,772,2],[100,821,2],[179,895,2],[293,982,2]]);
 // Illustrative walks close the two lawn circuits on the landward side.
 strip('path',.255,[[-293,858,2.3],[-318,894,2.3],[-344,948,2.3]]);
-strip('path',.235,[[-76,far(-76)-.3,2.4],[-87,649,2.4],
+strip('path',.235,[[-76,far(-76)-.3,2.4],[-76,far(-76)+10,2.4],[-96,642,2.4],
   [-168,723,2.4],[-199,866,2.4]]);
-strip('path',.27,[[111,far(111)-.3,2.4],[97,620,2.4],[164,700,2.4],[100,821,2.4]]);
+strip('path',.27,[[111,far(111)-.3,2.4],[111,far(111)+10,2.4],[97,620,2.4],[164,700,2.4],[100,821,2.4]]);
+// Triangulate each little ramp separately. Its top covers the last
+// few centimetres of edging, and the other end meets the gravel flush.
+for(const side of [-1,1])for(const [v,r] of mouths(side)){
+  const h=v===772?.26:side>0 && v===1069?.25:.24;
+  band('apron',.49,side*44.4,side*55,v-r,v+r);
+  band('apron',.49,side*55,side*62,v-r,v+r);
+  surfaces.at(-1).rise=(x,z)=>.49-(.49-h-.0003)*(Math.abs(x)-55)/7;
+}
+for(const x of [-76,111]){
+  const h=x<0?.235:.27;
+  band('apron',.465,x-2.4,x+2.4,far,u=>far(u)+9);
+  surfaces.at(-1).rise=(u,v)=>.465-(.465-h-.0003)*(v-far(u))/9;
+}
+// Local widening at the fork, a street landing and a dry western lookout.
+band('apron',.271,98,102,819,823);
+band('apron',.253,346,354,928,938);
+band('apron',.245,-389,-372,815,827);
 // Replace the modern strip of buildings north of the new cross street with
 // planting, leaving gaps along the diagonal paths and the edge of the road.
 for(let x=164;x<=308;x+=16)for(let v=990;v<=1070;v+=16){
@@ -347,6 +384,24 @@ export const linkTrees=[...promenadeTrees,[54,1151],[66,1157],[78,1163],[90,1164
   [56,1322],[70,1320],[84,1318],[99,1316],[115,1314],[129,1312],
   [90,1472],[101,1463],[112,1454],[148,1483],[161,1488],[174,1493],
   [275,1330],[286,1322],[297,1314],[308,1306]];
+// Low, shielded route markers are confined to the contemporary park.
+export const pathLights=[];
+for(const {points} of paths){
+  const line=points.slice(0,points.length/2).map(([x,z],i)=>
+    [(x+points.at(-1-i)[0])/2,(z+points.at(-1-i)[1])/2]);
+  for(let j=1;j<line.length;j++){
+    const [a,b]=line[j-1],[c,d]=line[j],length=Math.hypot(c-a,d-b);
+    const n=Math.round(length/33);
+    for(let i=0;i<n;i++){
+      const t=(i+.5)/n,u=a+(c-a)*t,v=b+(d-b)*t;
+      const x=u-(d-b)*3.75/length,z=v+(c-a)*3.75/length;
+      if(Math.abs(x)<60 || Math.abs(x)>344 || surfaceHeight(x,z,true)>.1 ||
+        parkTrees.some(([m,k])=>Math.hypot(x-m,z-k)<3) ||
+        pathLights.some(p=>Math.hypot(x-p.x,z-p.z)<18))continue;
+      pathLights.push({x,z,u,v,w:.22,d:.22});
+    }
+  }
+}
 export const avenueLights=[];
 for(const side of [-1,1]){
   for(const v of [504,526,619,651,683,715,747,783,815,847,879,917,949,981,1013,1045,1078])
@@ -359,10 +414,12 @@ for(const side of [-1,1]){
 export const trees2026=[...sharedTrees,...linkTrees];
 
 export function surfaceHeight(x,z,modern=false){
-  let height=0;
-  for(const {points,y} of modern?surfaces2026:surfaces){
-    if(y<=height)continue;
-    if(inside(points,x,z))height=y;
+  let height=modern && x>=-389 && x<=-372 && z>=815 && z<=827 ? .272 : 0;
+  const cell=groundCells.get(groundKey(Math.floor(x/64),Math.floor(z/64)));
+  const year=modern?2026:1942;
+  for(const {points,y,rise,phase} of cell??[]){
+    if(y<=height || (phase && phase!==year))continue;
+    if(inside(points,x,z))height=rise?Math.max(height,rise(x,z)):y;
   }
   if(avenuePlans.some(p=>inside(p,x,z)))height=Math.max(height,.4);
   return height;

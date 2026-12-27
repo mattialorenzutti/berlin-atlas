@@ -1,3 +1,5 @@
+import {parkWoods} from './park-woods.js';
+import {parkFurniture} from './park-furniture.js';
 import {roadEdges} from './road-edges.js';
 import {parkLighting} from './park-lights.js';
 import * as THREE from 'three';
@@ -6,6 +8,37 @@ import {parkTrees,surfaces,surfaces2026,linkTrees,sharedTrees,seats,lights,prome
 export {parkTrees};
 import {plantGrove} from './grove.js';
 import {surface,roadFinish} from './street.js';
+
+// A short guard on the waterside of the west landing, open at the walk.
+function westLanding(modern){
+  const parts=[];
+  const box=(x,y,z,w,h,d,tint)=>{
+    const g=new THREE.BoxGeometry(w,h,d).translate(x,y,z);
+    const color=new THREE.Color(tint),n=g.attributes.normal;
+    const rgb=new Float32Array(n.count*3);
+    for(let i=0;i<n.count;i++)color.toArray(rgb,i*3);
+    g.setAttribute('color',new THREE.BufferAttribute(rgb,3));
+    parts.push(g);
+  };
+  const metal=modern?0x354648:0x4d4b40,cap=modern?0xa17a51:0xbfb49e;
+  for(let i=0;i<=8;i++){
+    const z=815.2+1.45*i;
+    box(-388.8,.785,z,.12,1.08,.12,metal);
+    if(!modern)box(-388.8,.41,z,.36,.33,.36,cap);
+  }
+  for(let i=0;i<4;i++)box(-388.8,.45+i*.23,821,.055,.05,11.6,metal);
+  box(-388.8,1.34,821,.22,.095,11.8,cap);
+  for(const k of [-1,1]){
+    const z=821+k*5.8;
+    for(let i=1;i<=3;i++)box(-388.8+i*1.45,.785,z,.12,1.08,.12,metal);
+    for(let i=0;i<4;i++)box(-386.625,.45+i*.23,z,4.35,.05,.055,metal);
+    box(-386.625,1.34,z,4.45,.095,.22,cap);
+  }
+  if(modern)for(let i=0;i<39;i++)box(-388.75+i*.425,.258,821,.406,.028,11.96,i%3?0xa58361:0x987658);
+  const mesh=new THREE.Mesh(mergeGeometries(parts),new THREE.MeshBasicMaterial({vertexColors:true}));
+  mesh.name='Tiergarten · west landing';
+  return mesh;
+}
 
 function promenadeFurniture(){
   const pieces=[];
@@ -39,7 +72,9 @@ export function southApproach(parent){
   const group=new THREE.Group();
   group.name='Tiergarten · southern approach';
   parent.add(group);
+  const woods=parkWoods(group),rest=parkFurniture(group);
   const palette={
+    apron:[0xc4bca9,'stone'],
     walkBorder:[0x988d79,'stone'],crossing:[0x8e8980,'stone'],lawn:[0x5e804b],
     inlay:[0xa25838],mark:[0xf4eddc],stone:[0xd1c5ae,'stone'],edge:[0x9a907f,'stone'],grass:[0x708650],
     park:[0x305342],plinth:[0x938979],street:[0x766f66,'asphalt'],fillet:[0x766f66,'asphalt'],
@@ -52,6 +87,10 @@ export function southApproach(parent){
   group.add(furniture);
   const variants=[{mesh:furniture,phase:2026}];
   for(const phase of [1942,2026]){
+    const guard=westLanding(phase===2026);
+    guard.visible=phase===1942;
+    group.add(guard);
+    variants.push({mesh:guard,phase});
     const mesh=roadEdges(phase===2026);
     mesh.visible=phase===1942;
     group.add(mesh);
@@ -65,10 +104,12 @@ export function southApproach(parent){
   }
   let lastLight;
   const layers=[...surfaces,...surfaces2026.filter(s=>s.phase===2026)];
-  for(const {points,y,kind,phase} of layers){
+  for(const {points,y,kind,phase,rise} of layers){
     const shape=new THREE.Shape(points.map(([x,z])=>new THREE.Vector2(x,-z)));
     const g=new THREE.ShapeGeometry(shape).rotateX(-Math.PI/2);
     const {uv,position}=g.attributes;
+    if(rise)for(let i=0;i<position.count;i++)
+      position.setY(i,rise(position.getX(i),position.getZ(i))-y);
     const road=palette[kind][1]==='asphalt',scale=road?1:.25;
     for(let i=0;i<uv.count;i++)uv.setXY(i,position.getX(i)*scale,position.getZ(i)*(road?-scale:scale));
     const key=kind+phase;
@@ -110,9 +151,11 @@ export function southApproach(parent){
     setLight(setting){
       if(setting===lastLight)return;
       lastLight=setting;
+      rest(year===2026,setting);
       for(const lamps of lighting)lamps.setLight(setting);
     },
     setYear(next){
+      if(year!==next)rest(next===2026,lastLight??'day');
       year=next;
       alleys.visible=year===2026 && trees.visible;
       for(const {mesh,phase} of variants)mesh.visible=phase===year;
@@ -126,9 +169,11 @@ export function southApproach(parent){
     update(camera,visible,wind){
       trees.visible=visible;
       alleys.visible=visible && year===2026;
+      group.worldToLocal(local.copy(camera.position));
+      const nearWoods=woods(local,year===2026,wind,visible);
       if(!visible)return false;
       grove.wind.value=wind;
-      const near=grove.update(group.worldToLocal(local.copy(camera.position)),include);
+      const near=grove.update(local,include)||nearWoods;
       if(!alleys.visible || !rowsGrove)return near;
       rowsGrove.wind.value=wind;
       return rowsGrove.update(local) || near;

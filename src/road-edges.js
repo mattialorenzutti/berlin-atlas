@@ -15,7 +15,7 @@ export function roadEdges(modern){
   const layers=modern?surfaces2026:surfaces;
   const roads=layers.filter(s=>s.kind==='street'||s.kind==='ring'||s.kind==='fillet');
   roads.push(...avenuePlans.map(points=>({points,y:.4,kind:'avenue'})));
-  const masks=modern?layers.filter(s=>s.kind==='stone' && s.y===.39):[];
+  const masks=modern?layers.filter(s=>(s.kind==='stone' && s.y===.39) || s.kind==='crossing'):[];
   const bounds=[...roads,...masks].map(road=>{
     const xs=road.points.map(p=>p[0]),zs=road.points.map(p=>p[1]);
     return {road,x0:Math.min(...xs),x1:Math.max(...xs),z0:Math.min(...zs),z1:Math.max(...zs)};

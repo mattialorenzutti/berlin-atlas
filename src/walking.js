@@ -1,3 +1,5 @@
+import {woodBarriers} from './park-woods.js';
+import {furnitureBarriers,furnitureFloor} from './park-furniture.js';
 import {moabitFloor,moabitBarriers} from './moabit.js';
 import {stationFloor,stationBarriers} from './north-square.js';
 import {railBarriers} from './north-rail.js';
@@ -21,7 +23,7 @@ import {tammsPlan} from './boulevard-squares.js';
 import {boulevardConflict} from './boulevard-plan.js';
 import {boulevardFloor} from './boulevard-paving.js';
 import {runderConflict} from './runder-plan.js';
-import {avenueLights,parkTrees,trees2026,seats,lights,surfaceHeight,boulevardStart,approachEnd} from './tiergarten-plan.js';
+import {pathLights,avenueLights,parkTrees,trees2026,seats,lights,surfaceHeight,boulevardStart,approachEnd} from './tiergarten-plan.js';
 import {AXIS_ANGLE,RUNDER_PLATZ,HALL_Z,AXIS_ORIGIN,ARCH_DISTANCE,AXIS_LENGTH,pointOnAxis} from './alignment.js';
 import {quayFloor,quayBarriers} from './basin-paths.js';
 import {basin,northWings,northPoint} from './north-plan.js';
@@ -69,6 +71,8 @@ export function starts(germania,modern,pavilion=true){
     {...axis('Portico test',3.9,HALL_Z+170.6,1.06,.34),test:'portico'},
     {...axis('Steps test',2.7,HALL_Z+178.7,-.95,.09),test:'steps'},
     reich,
+    axis('Tiergarten · west bank',-365,825.5,-1.16,.04),
+    axis('Tiergarten · east meadow',140,938,1.83,.04),
     axis('Tiergarten',0,526,0,.17),
     {...axis('Tiergarten · avenue',40,712,-.05,.055),view:'tiergartenWalk'},
     axis('OKW',37,465,0,.07),
@@ -162,6 +166,10 @@ export function floorAt(x,z,germania,modern=false,pavilion=true){
   if(canal!==null)return canal;
   if(v>=443 && (v<=boulevardStart || (u>92 && v<=approachEnd))){
     const ground=surfaceHeight(u,v,modern);
+    if(v>640 && v<1060){
+      const bay=furnitureFloor(u,v,modern);
+      if(bay!==null)return Math.max(ground,bay);
+    }
     if(ground || v>=477)return ground;
   }
   if(v>2000 && sideStreets.some(p=>Math.abs(u-p.x)<=p.w/2 && Math.abs(v-p.z)<=p.d/2))return .47;
@@ -204,8 +212,13 @@ export function barriers(modern,trees=true){
   for(const [x,z] of modern?civicLights:historicLights)add(x,z,modern ? .25 : 1.6);
   for(const [x,z] of lamps)add(x,z,1);
   for(const [x,z] of avenueLights)add(x,z,.84);
+  add(-388.8,821,.22,11.8);
+  for(const z of [815.2,826.8])add(-386.625,z,4.45,.22);
+  rects.push(...furnitureBarriers(modern));
+  if(trees)rects.push(...woodBarriers(modern));
   if(trees)for(const [x,z] of modern?trees2026:parkTrees)add(x,z,.46);
   if(modern){
+    rects.push(...pathLights);
     for(const [x,z] of seats)add(x,z,2.5,2.1);
     for(const [x,z] of lights)add(x,z,.18);
     if(trees)for(const [x,z] of groves)add(x,z,.46);
