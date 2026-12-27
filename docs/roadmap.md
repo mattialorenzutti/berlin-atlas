@@ -34,7 +34,8 @@
 
 - [x] [Stazioni](stazioni-11.md) · [Bacino](bacino-11.md) · [Altre aree](altre-fonti-11.md) · [Archivio consultabile](archivio-asse.html).
 - [ ] Confrontare varianti del Nordbahnhof e del Südbahnhof, individuare il piano di stazione nord e stabilire le quote dei binari.
-- [ ] Registrare le rive, i due corpi a torre isolati e gli edifici del bacino. Verificare l’inversione del lato dell’OKM e la posizione della polizia prima di spostare volumi.
+- [x] [Fase 11F](bacino-11.md) · Distinguere le torri di testata dal Rathaus, spostare l’OKM sulla riva est e la polizia a sud del municipio, differenziare le banchine del 1942 e del 2026.
+- [ ] Verificare scala del bacino e lotti sul foglio R 4606 KS 3575, poi completare il recinto di Moabit e identificare gli edifici minori.
 - [ ] Confrontare il modello corrente di OKH, Soldatenhalle, Reichsmarschallamt e Reichstag con i nuovi disegni e fotografie. Priorità LAB 83 e Sep. 381, 409 e 440.
 
 ## 1. Großer Platz e complesso di governo

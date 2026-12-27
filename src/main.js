@@ -26,7 +26,7 @@ import {lighting,renderRatio,avenueHorizon} from './lighting.js';
 import {roadFinish as sharedRoad} from './street.js';
 import {palaceFront} from './square.js';
 import {buildNorth} from './north.js';
-import {northPoint,northBlocks,river} from './north-plan.js';
+import {northPoint,northBlocks,headTowers,river} from './north-plan.js';
 import {addGermaniaFacades} from './germania-facades.js';
 import {precinctStages,addAvenue} from './germania.js';
 import {boulevardBlocks,bz,eastAxes} from './boulevard-plan.js';
@@ -275,7 +275,7 @@ const earlyCity=progressive && !firstLayer?cityData().catch(error=>error):null;
 const terrain=progressive && !firstLayer?terrainData().catch(warn):null;
 const precincts=await prepareDistrict();
 const north=buildNorth(project,plannedMat);
-const proposedCount=precinctCount+3+northBlocks.length+1;
+const proposedCount=precinctCount+3+northBlocks.length+1+headTowers.length;
 let initialMap;
 const initialLayer=await firstLayer;
 if(progressive){
@@ -572,6 +572,10 @@ $('#places').onchange=event=>{
     return {x:a.x+k*dx,z:a.z+k*dz,y:y+k*(h-y),eye:[-k*dx,y,-k*dz],aspect:0};
   };
   const terminalView=([x,y,z],[u,v,w])=>detailView([x,y,z+stationFront],[u,v,w+stationFront]);
+  const basinView=([x,y,z],[a,h,b])=>{
+    const eye=northPoint(x,z),target=northPoint(a,b);
+    return {...target,y:h,eye:[eye.x-target.x,y,eye.z-target.z],aspect:0};
+  };
   const hallDetail=([u,y,v],[x,h,z])=>detailView([u,y,v+HALL_Z],[x,h,z+HALL_Z]);
   const pedestrian=(x,z,tx,tz)=>{
     const eye=pointOnAxis(z,x),target=pointOnAxis(tz,tx);
@@ -603,6 +607,14 @@ $('#places').onchange=event=>{
     stationLoop:detailView([-71,65,4825],[0,1,4910]),
     avenueExit:detailView([61,48,4507],[0,3,4365]),
     boulevardMiddle:detailView([-335,445,3210],[60,0,2660]),
+    basinAxis:basinView([28,134,105],[0,38,-847]),
+    basinTowers:basinView([234,146,-898],[0,70,-1226]),
+    basinPolice:basinView([-62,30,-93],[-272,20,-185]),
+    basinNavy:basinView([-184,62,-700],[298,23,-590]),
+    basinWalk:basinView([-223,5,-447],[-226,8,-690]),
+    basinDeck:basinView([154,18,-524],[213,3,-602]),
+    basinHall:basinView([174,134,-1143],[-26,19,10]),
+    basinCivic:basinView([146,73,-590],[-272,41,-610]),
     basinMirror:{x:HALL.x-64,z:HALL.z-489,y:1,eye:[-46,13,-356],aspect:.72},
     basinQuay:{...northPoint(-16,-191),y:1,eye:[-197,6.4,42],aspect:0},
     spreeMirror:{x:-1075,z:-42,y:1,eye:[123,8,-15],aspect:0},
@@ -881,7 +893,9 @@ async function load(){
       ['palace-roofs','palacePlan'],['chancellery','walkArcade'],['hall-portico','hallPortico'],
       ['square-1942','historicCourtNight'],['square-2026','civicCourtNight'],
       ['pavilion','civicPavilion'],['pavilion-walk','civicPavilionWalk'],['pavilion-plan','civicPavilionPlan'],
-      ['basin-water','basinMirror'],['basin-quay','basinQuay'],['spree-water','spreeMirror'],
+      ['basin-axis','basinAxis'],['basin-towers','basinTowers'],['basin-police','basinPolice'],
+      ['basin-navy','basinNavy'],['basin-walk','basinWalk'],['basin-deck','basinDeck'],
+      ['basin-hall','basinHall'],['basin-civic','basinCivic'],['basin-water','basinMirror'],['basin-quay','basinQuay'],['spree-water','spreeMirror'],
       ['spree-bend','spreeBend'],['canal-water','canalMirror'],
       ['basin-front','historicBasinFront'],
       ['basin-loggia','historicBasinLoggia'],
@@ -1175,11 +1189,12 @@ renderer.setAnimationLoop(time=>{
     refresh=false;
   }
   $('.north').style.transform='rotate('+controls.getAzimuthalAngle()*180/Math.PI+'deg)';
+  let basinBreeze=false;
   if(project.visible){
     updateFacades(camera);
     north.trees.visible=treeSwitch.getAttribute('aria-pressed')==='true';
     civic.trees.visible=north.trees.visible;
-    north.update(camera);
+    basinBreeze=north.update(camera,year===2026,lightSetting,civic.wind.value);
   }
   // Keep city tile requests and local detail selection on the short
   // frustum. The avenue and arch are already resident in the scene.
@@ -1211,6 +1226,7 @@ renderer.setAnimationLoop(time=>{
   civic.setLighting(lightSetting);
   nearGrove=project.visible && civic.updateTrees(camera,walkers?sceneSeconds:undefined,lightSetting==='night');
   if(project.visible && civic.group.visible && study.update(camera,civic.wind.value,civic.trees.visible,finishes.getAttribute('aria-pressed')==='true'))nearGrove=true;
+  if(basinBreeze)nearGrove=true;
   if(project.visible && southPark.update(camera,north.trees.visible,civic.wind.value))nearGrove=true;
   applyPaving?.(paving.mode,camera.position.y);
   applyPortico?.(paving.porticoMode,lightSetting);

@@ -356,7 +356,7 @@ export function addGermaniaFacades(project,material,north=null,{tamms=false}={})
     }
     for(const s of [-1,1]){
       front(x,z+s*d/2,s===1?0:Math.PI,w,h);
-      front(x+s*w/2,z,s*Math.PI/2,d,h);
+      if(wing.customFace!==s)front(x+s*w/2,z,s*Math.PI/2,d,h);
     }
   }
   if(!north)for(const {outer,holes,h,year,name} of [...runderBlocks,corner2026]){

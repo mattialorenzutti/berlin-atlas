@@ -20,6 +20,7 @@ import {boulevardFloor} from './boulevard-paving.js';
 import {runderConflict} from './runder-plan.js';
 import {avenueLights,parkTrees,trees2026,seats,lights,surfaceHeight,boulevardStart,approachEnd} from './tiergarten-plan.js';
 import {AXIS_ANGLE,RUNDER_PLATZ,HALL_Z,AXIS_ORIGIN,ARCH_DISTANCE,AXIS_LENGTH,pointOnAxis} from './alignment.js';
+import {quayFloor,quayBarriers} from './basin-paths.js';
 import {basin,northWings,northPoint} from './north-plan.js';
 import {wings} from './precincts.js';
 import {palaceBlocks} from './palace.js';
@@ -93,7 +94,10 @@ export function starts(germania,modern,pavilion=true){
       axis('Return to Runder Platz',292,1301,-2.22,.07),
       axis('Park walk',225,1553,.31,.04)]:[]),
     gate,
-    {label:'Großes Becken',...northPoint(0,24),yaw:-basin.angle,pitch:.04}
+    {label:'Großes Becken',...northPoint(0,24),yaw:-basin.angle,pitch:.04},
+    {label:'Rathaus · promenade',...northPoint(-224,-450),yaw:-basin.angle,pitch:.06},
+    {label:'Becken · towers',...northPoint(0,-1226),yaw:pi-basin.angle,pitch:.06},
+    ...(modern?[{label:'Becken · east landing',...northPoint(178,-602),yaw:-pi/2-basin.angle,pitch:.02}]:[])
   ];
 }
 
@@ -115,6 +119,11 @@ export function museumLiftAt(x,z){
 
 export function floorAt(x,z,germania,modern=false,pavilion=true){
   if(!germania)return 0;
+  if(z< -420){
+    const [a,b]=local(x,z,basin,basin.angle);
+    const floor=quayFloor(a,b,modern);
+    if(floor!==null)return floor;
+  }
   const [u,v]=local(x,z,AXIS_ORIGIN,AXIS_ANGLE);
   if(modern && pavilion){
     const height=museumFloor(u,v);
@@ -212,6 +221,7 @@ export function barriers(modern,trees=true){
 
 export function walkerCollision({germania,modern,cityBlocked,trees,rows=[],tamms=false,pavilion=true}){
   const rects=germania?barriers(modern,trees):[];
+  const quay=germania?quayBarriers(modern,trees!==false):[];
   return (x,z)=>{
     const [rx,rz]=local(x,z,places.reichstag,places.reichstag.angle);
     if(Math.abs(rx+1)<49 && Math.abs(rz)<69 || rx< -48 && rx> -71 && Math.abs(rz)<18)return true;
@@ -234,7 +244,8 @@ export function walkerCollision({germania,modern,cityBlocked,trees,rows=[],tamms
       if(contains(rects,u,v)||boulevardConflict(u,v,.33,.33,true,tamms)||runderConflict(u,v,.33,.33,true,modern))return true;
       if(z< -420){
         const [a,b]=local(x,z,basin,basin.angle);
-        if((Math.abs(a)<basin.width/2 && b<0 && b> -basin.length) || contains(northWings,a,b))return true;
+        const water=Math.abs(a)<basin.width/2 && b<0 && b> -basin.length;
+        if((water && quayFloor(a,b,modern)===null)||contains(northWings,a,b)||contains(quay,a,b))return true;
       }
     }
     return !!cityBlocked?.(x,z,germania);

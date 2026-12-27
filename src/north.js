@@ -1,3 +1,8 @@
+import {basinTowers} from './basin-towers.js';
+import {basinRathaus} from './basin-rathaus.js';
+import {basinFronts} from './basin-fronts.js';
+import {quays} from './basin-quays.js';
+import {townHall,headTowers,navy,police} from './north-plan.js';
 import {riverGardens} from './river-gardens.js';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -37,33 +42,7 @@ function architecture(stone,ground){
     box(x,h+.7,z,w+1.6,1.4,d+1.6,1.17);
     box(x,h+2.3,z,w-3,2,d-3,.73);
   }
-  // Paired towers and the raised middle section of the Rathaus.
-  box(-285,30,-610,74,60,114);
-  box(-285,61,-610,78,3,119,1.12);
-  box(-285,65,-610,66,6,103,.76);
-  box(-247,26,-610,3,44,96,.23);
-  for(let j=-6;j<=6;j++){
-    add(new THREE.CylinderGeometry(1.6,1.9,43,10),-241,26,-610+7*j,1.14);
-  }
-  box(-242,49,-610,14,4,100);
-  for(let j=0;j<7;j++)box(-237-j,1+j*.6,-610,23-j*2,.62,98);
   for(const side of [-1,1]){
-    const z=-610+side*72;
-    box(-267,43,z,35,86,34);
-    for(const y of [42,77,86])box(-267,y,z,38,2,37,1.15);
-    for(let j=-2;j<=2;j++){
-      box(-249,61,z+j*5,1.3,26,3,.25);
-      box(-267+5*j,61,z+17.2*side,3,26,1.3,.25);
-    }
-    box(-267,91,z,26,9,26,.84);
-    box(-267,96,z,29,2,29,1.12);
-    for(let j=-2;j<=2;j++){
-      for(let floor=0;floor<5;floor++){
-        const y=7+floor*7;
-        box(-249,y,z+j*5,1,4.8,2.7,.21);
-        box(-248.6,y-2.4,z+j*5,1.5,.38,3.3,1.2);
-      }
-    }
     // Terminal end pavilions.
     box(278*side,25,-1347,54,50,98);
     box(278*side,51,-1347,59,2,102);
@@ -101,8 +80,8 @@ function architecture(stone,ground){
       stone.add(rib,x,32,-1495+j*23,1.14);
     }
   }
-  // Raised academy entrance and smaller waterfront loggias.
-  for(const [x,z] of [[272,-590],[-272,-185],[-272,-1020],[272,-180],[272,-1016]]){
+  // Secondary courtyard entrances.
+  for(const [x,z] of [[-272,-1020],[347,-165],[343,-1022]]){
     const s=Math.sign(x);
     box(x-s*4,20,z,16,40,71);
     box(x-s*12,19,z,1.5,33,62,.24);
@@ -149,19 +128,6 @@ function waterfront(group,ground){
   markWater(surface,'basin',flow,edge);
   surface.updateWorldMatrix(true,false);
   surface.userData.waterBounds=[water.boundingBox.clone().applyMatrix4(surface.matrixWorld)];
-  // Stone landings and parallel walks along the two quays.
-  for(const side of [-1,1]){
-    for(const stop of [-252,-602,-952]){
-      for(const dz of [-12,12]){
-        ground.box(210*side,1.5,stop+dz,16,3,2.4,'#ccc4b2');
-      }
-      ground.box(190*side,.79,stop,32,1.52,6,'#cfc9b8');
-      ground.box(176*side,.86,stop,4,1.6,19,'#d5cdbd');
-    }
-    for(const z of [-368,-842]){
-      ground.box(347*side,.26,z,184,.14,11,'#575752');
-    }
-  }
   // Steps descend on all four sides without crossing the waterline.
   for(const sign of [-1,1]){
     for(let i=0;i<5;i++){
@@ -170,23 +136,12 @@ function waterfront(group,ground){
       ground.box(0,y/2,-length/2+sign*(length/2+offset),width+6*(i+1),y,3,'#d9d1bd');
     }
     ground.box(sign*226,1,-length/2,22,2,length+30,'#c6beac');
-    ground.box(sign*240,.43,-length/2,6,.7,length,'#586d53');
-    ground.box(sign*248,.36,-length/2,8,.5,length,'#6f6b64');
   }
+  for(const {x,z,w,d} of headTowers)ground.box(x,.995,z,w,1.99,d,'#c6beac');
+  ground.add(new THREE.BoxGeometry(474,.1,Math.hypot(19,1.625)).rotateX(-Math.atan2(1.625,19)),0,1.1375,-1246.5,'#c6beac');
   ground.box(0,1,-1226,474,2,22,'#c6beac');
+  ground.box(0,1,26,474,2,22,'#c6beac');
   ground.box(0,.28,-1262,623,.19,48,'#aba797');
-  // Reuse one tree geometry and respect the existing Trees switch.
-  const trees=new THREE.Group();
-  const row=batch(trees,new THREE.MeshBasicMaterial({vertexColors:true}));
-  for(const side of [-1,1])for(let i=0;i<78;i++){
-    const z=-16-i*15;
-    if(Math.abs(z+610)<90 || Math.abs(z+185)<39 || Math.abs(z+1020)<39)continue;
-    row.box(240*side,3,z,.8,6,.8,'#685848');
-    row.add(new THREE.IcosahedronGeometry(4.5,1).scale(1,1.4,1),240*side,9,z,'#80a76d');
-  }
-  row.finish();
-  group.add(trees);
-  return trees;
 }
 
 function diversion(project,baseMaterial){
@@ -319,10 +274,22 @@ export function buildNorth(project,material){
   const baseMaterial=new THREE.MeshBasicMaterial({vertexColors:true});
   const stone=batch(group,material),ground=batch(group,baseMaterial);
   architecture(stone,ground);
-  const trees=waterfront(group,ground);
+  waterfront(group,ground);
   stone.finish();
   ground.finish();
   const trace=diversion(project,baseMaterial);
-  const update=addGermaniaFacades(project,material,{origin:basin,wings:northWings});
-  return {trace,trees,update};
+  const facades=addGermaniaFacades(project,material,{origin:basin,wings:northWings});
+  const changes=[basinTowers(group,headTowers),basinRathaus(group,townHall),basinFronts(group,police,navy)];
+  const promenade=quays(group);
+  const eye=new THREE.Vector3();
+  let lastYear,lastLight;
+  function update(camera,modern=false,light='day',wind=0){
+    facades(camera);
+    if(lastYear!==modern || lastLight!==light){
+      for(const change of changes)change(modern,light);
+      lastYear=modern;lastLight=light;
+    }
+    return promenade.update(group.worldToLocal(eye.copy(camera.position)),modern,light,wind);
+  }
+  return {trace,trees:promenade.trees,update};
 }
