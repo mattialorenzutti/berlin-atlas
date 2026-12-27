@@ -1,4 +1,5 @@
 import {aggregate} from './road-finish.js';
+import {relief} from './plaza-light.js';
 import {stations,bins,plates} from './berlin-furniture.js';
 import * as THREE from 'three';
 
@@ -20,6 +21,10 @@ export function surface(kind){
     pixels.fill(Math.min(255,Math.round(value)),4*i,4*i+3);
     pixels[4*i+3]=255;
   }
+  return repeatMap(pixels,n);
+}
+
+function repeatMap(pixels,n){
   const texture=new THREE.DataTexture(pixels,n,n);
   texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
   texture.generateMipmaps=true;
@@ -37,8 +42,42 @@ export function roadFinish(){
     const map=surface('asphalt');
     map.repeat.set(1/16,1/16);
     finish=new THREE.MeshBasicMaterial({map,color:0x808084});
+    // Leave headroom for the reflected sky so lane paint stays legible.
+    finish.sunlit=new THREE.MeshStandardMaterial({
+      color:0x737376,map,metalness:0,roughness:.93,...relief(map,.033)
+    });
+    finish.sunlit.userData.asphalt=true;
   }
   return finish;
+}
+
+// A four metre repeat with 1 × 0.5 m slabs. Shift the stone grain for each
+// cut, with a narrow recessed joint and a lighter arris on either side.
+function sidewalkMaps(grain){
+  const n=512,pixels=new Uint8Array(n*n*4);
+  const {width,data}=grain.image;
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+    const row=y>>6,u=(x+64*(row%2))%n;
+    const id=4*row+(u>>7);
+    const i=(x+43*id)%width,j=(y+17*id)%width;
+    const edge=Math.min(u%128,127-u%128,y%64,63-y%64);
+    const joint=edge===0?-70:edge===1?-16:edge===2?6:0;
+    const tone=data[(j*width+i)*4]+(id*23%15)-7+joint;
+    const k=4*(y*n+x);
+    pixels.fill(Math.min(tone,255),k,k+3);
+    pixels[k+3]=255;
+  }
+  const map=repeatMap(pixels,n);
+  map.repeat.set(.25,.25);
+  return {map,...relief(map,.049,{roughness:false})};
+}
+
+let slabs;
+export function sidewalkFinish(color,flatMap){
+  slabs??=sidewalkMaps(flatMap);
+  const basic=new THREE.MeshBasicMaterial({color,map:flatMap});
+  basic.sunlit=new THREE.MeshLambertMaterial({color,...slabs});
+  return basic;
 }
 
 // Each batch reuses a single unit cube with baked face shading.

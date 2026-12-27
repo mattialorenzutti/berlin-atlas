@@ -153,6 +153,8 @@ Il confronto deve far capire l’epoca anche senza cambiare colori o leggere l�
 
 ## 4. Estensione
 
+[Piano di integrazione tra Germania e Berlino](superpowers/plans/2026-12-26-germania-context.md) · Conservare lo sfondo urbano e curare prima i raccordi fra Große Halle, Tiergarten e Potsdamer Platz. Verificare poi le banchine e i collegamenti con Moabit e Nordbahnhof.
+
 Applicare il metodo al viale, al Runder Platz, al bacino e alle stazioni. Prima di ogni pubblicazione confrontare viste panoramiche e pedonali, controllare collisioni e accessibilità, ripetere i test e aggiornare le fonti.
 
 ### Stato del tratto campione

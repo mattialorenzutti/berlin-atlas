@@ -1,18 +1,33 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {surface} from './street.js';
 import {relief} from './plaza-light.js';
 
 // Illustrative habits, not an inventory. Dimensions are metres at unit scale.
 const species=[
-  {name:'Lime',height:12,width:3.9,tint:'#809c43',taper:.58},
-  {name:'Plane',height:13,width:4.6,tint:'#93a84f',taper:.19},
-  {name:'Oak',height:10.8,width:4.7,tint:'#607e3a',taper:.12},
-  {name:'Maple',height:10.6,width:3.7,tint:'#799444',taper:.36}
+  {name:'Lime',height:12,width:3.9,tint:'#91ad53',taper:.58,fork:2.65,bark:0xaa9783},
+  {name:'Plane',height:13,width:4.6,tint:'#809e5e',taper:.19,fork:3.28,bark:0xbdb59a},
+  {name:'Oak',height:10.8,width:4.7,tint:'#54743f',taper:.12,fork:2.43,bark:0x8b7867},
+  {name:'Maple',height:10.6,width:3.7,tint:'#829443',taper:.36,fork:2.91,bark:0xa88e75}
 ];
+const palette=species.map(s=>new THREE.Color(s.tint));
+const barkPalette=species.map(s=>new THREE.Color(s.bark));
 const tau=2*Math.PI;
 function random(seed){
   return ()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+}
+
+// Use the inventory's decimetre precision even after a trip through
+// Float32 instance matrices. Mix both axes so regular rows do not cycle.
+export function streetHabit(x,z,tint=new THREE.Color()){
+  let seed=Math.imul(Math.round(x*10),73856093)^Math.imul(Math.round(z*10),19349663);
+  seed=Math.imul(seed^(seed>>>16),0x45d9f3b);
+  seed=(seed^(seed>>>16))>>>0;
+  const type=seed%species.length;
+  const warmth=((seed>>>8)&255)/255-.5;
+  tint.copy(palette[type]).multiplyScalar(.79+.43*(seed>>>24)/255);
+  tint.r*=1+.38*warmth;
+  tint.b*=1-.44*warmth;
+  return {type,seed,tint};
 }
 
 // Forked twigs meet at the centre of each spray. Keep the outer texels
@@ -20,34 +35,37 @@ function random(seed){
 function leafSpray(cluster=false){
   const n=256,pixels=new Uint8ClampedArray(n*n*4),rnd=random(1066);
   for(let i=0;i<pixels.length;i+=4)pixels.fill(186,i,i+3);
-  function mark(x,y,tone){
+  function mark(x,y,tone,warmth=0){
     if(x<0 || y<0 || x>=n || y>=n)return;
     const k=4*(y*n+x);
-    pixels[k]=tone;pixels[k+1]=tone;pixels[k+2]=tone*.93;pixels[k+3]=255;
+    pixels[k]=tone+warmth;pixels[k+1]=tone;pixels[k+2]=tone*.96-warmth;pixels[k+3]=255;
   }
   function leaf(x,y,a){
-    const dx=Math.cos(a),dy=Math.sin(a),r=6+7*rnd(),width=.38+.28*rnd();
+    const dx=Math.cos(a),dy=Math.sin(a),r=(cluster?6:7.5)+7*rnd(),width=.36+.32*rnd();
     const tone=153+91*rnd(),cx=x+dx*r,cy=y+dy*r;
+    const warmth=(rnd()-.5)*38,curve=.31*(rnd()-.5);
     for(let j=Math.floor(cy-r);j<=cy+r;j++)for(let i=Math.floor(cx-r);i<=cx+r;i++){
-      const u=((i-cx)*dx+(j-cy)*dy)/r,v=((j-cy)*dx-(i-cx)*dy)/(width*r);
-      if(Math.abs(u)**1.45+v*v>1)continue;
-      mark(i,j,tone+(Math.abs(v)<.09?22:v>0?7:-10)-12*Math.abs(v));
+      const u=((i-cx)*dx+(j-cy)*dy)/r;
+      const v=((j-cy)*dx-(i-cx)*dy)/(width*r)-curve*(1-u*u);
+      if(Math.abs(u)**1.4+v*v>1-.16*u)continue;
+      const midrib=Math.abs(v)<.085?22:v>0?9:-10;
+      mark(i,j,tone+midrib-12*Math.abs(v)+10*u,warmth);
     }
   }
   if(cluster){
     // Dense overlapping tufts keep an irregular edge even in the smaller mip levels.
-    for(let i=0;i<64;i++){
-      const a=i*2.4,r=Math.sqrt(rnd())*93,x=128+r*Math.cos(a),y=128+r*Math.sin(a);
-      for(let j=0;j<25;j++)leaf(x+32*(rnd()-.5),y+32*(rnd()-.5),rnd()*tau);
+    for(let i=0;i<54;i++){
+      const a=i*2.4,r=Math.sqrt(rnd())*(91+10*Math.sin(5*a)),x=128+r*Math.cos(a),y=128+r*Math.sin(a);
+      for(let j=0;j<22;j++)leaf(x+32*(rnd()-.5),y+32*(rnd()-.5),rnd()*tau);
     }
     for(let y=125;y<=131;y++)for(let x=125;x<=131;x++)mark(x,y,219);
-  }else for(let i=0;i<16;i++){
+  }else for(let i=0;i<19;i++){
     const a=i*2.4+.35*rnd(),len=59+42*rnd(),bend=rnd()-.5;
     let x=128,y=128;
     for(let j=0;j<len;j++){
       const angle=a+bend*j/len;
       x+=Math.cos(angle);y+=Math.sin(angle);
-      mark(Math.floor(x),Math.floor(y),87);
+      mark(Math.floor(x),Math.floor(y),83,39);
       if(j>11 && j%6===0)leaf(x,y,angle+(j%12?1:-1)*(.58+.83*rnd()));
     }
     leaf(x,y,a+bend);
@@ -61,18 +79,34 @@ function leafSpray(cluster=false){
   return map;
 }
 
-// Vertical fissures with a continuous seam around the trunk.
+// Interrupted furrows and patches of lichen. Integer wave counts wrap
+// the fissures across both seams, including the base of each branch.
 function barkTexture(){
-  const map=surface('wood'),{data,width}=map.image;
+  const width=256,data=new Uint8ClampedArray(width*width*4);
   const rnd=random(83);
   for(let y=0;y<width;y++)for(let x=0;x<width;x++){
-    const u=tau*x/width,v=tau*y/width;
-    const ridge=u*10+.68*Math.sin(2*v+3*u)+.42*Math.sin(4*v-u);
-    const crack=Math.pow(.5+.5*Math.cos(ridge),7);
-    const value=197-81*crack+12*Math.sin(3*ridge+v)+33*(rnd()-.5);
-    data.fill(Math.round(value),4*(y*width+x),4*(y*width+x)+3);
+    const k=4*(y*width+x),u=tau*x/width,v=tau*y/width;
+    const warp=Math.sin(2*v+3*u)+.57*Math.sin(4*v-u)+.17*Math.sin(9*v+5*u);
+    const ridge=u*21+1.7*warp+1.4*Math.sin(7*u+v);
+    const gap=.65+.35*Math.sin(3*v+7*u+warp);
+    const crack=Math.pow(.5+.5*Math.cos(ridge),6)*gap;
+    const flake=Math.sin(1.9*warp+v*4+u*3)+.56*Math.sin(11*u-7*v);
+    const moss=THREE.MathUtils.smoothstep(flake+.37*rnd(),.73,1.4);
+    const value=184-91*crack+12*Math.sin(3*ridge+v)+13*Math.sin(ridge+v)+46*(rnd()-.5);
+    data[k]=value+13*moss;
+    data[k+1]=value+29*moss;
+    data[k+2]=value+18*moss;
+    data[k+3]=255;
   }
-  return map;
+  const map=new THREE.DataTexture(new Uint8Array(data.buffer),width,width);
+  map.wrapS=map.wrapT=THREE.RepeatWrapping;
+  map.minFilter=THREE.LinearMipmapLinearFilter;
+  map.magFilter=THREE.LinearFilter;
+  map.generateMipmaps=true;
+  map.anisotropy=4;
+  map.colorSpace=THREE.SRGBColorSpace;
+  map.needsUpdate=true;
+  return {map,...relief(map,.048)};
 }
 
 const up=new THREE.Vector3(0,1,0);
@@ -80,10 +114,36 @@ function limb(a,b,base,tip,sides){
   const axis=b.clone().sub(a);
   const geometry=new THREE.CylinderGeometry(tip,base,axis.length(),sides,1,true);
   const uv=geometry.attributes.uv;
-  for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*3,uv.getY(i)*axis.length()*.58);
+  for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i),uv.getY(i)*axis.length()*.42);
   geometry.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up,axis.normalize()));
   const mid=a.clone().lerp(b,.5);
   return geometry.translate(mid.x,mid.y,mid.z);
+}
+
+// Keep a single tapered surface through the shoulder and elbow. Rings
+// 2 and 4 land on the control points where smaller branches attach.
+function bough(root,elbow,joint,tip,thickness){
+  const path=new THREE.CatmullRomCurve3([root,elbow,joint,tip]);
+  const g=new THREE.CylinderGeometry(1,1,1,6,6,true);
+  const {position,normal,uv}=g.attributes;
+  const radius=[thickness,.5*(thickness+.088),.088,.074,.06,.042,.024];
+  const dir=new THREE.Vector3(),turn=new THREE.Quaternion(),last=root.clone();
+  let distance=0;
+  for(let j=0;j<=6;j++){
+    const p=path.getPoint(j/6);
+    distance+=p.distanceTo(last);
+    last.copy(p);
+    turn.setFromUnitVectors(up,path.getTangent(j/6));
+    for(let i=0;i<=6;i++){
+      const k=(6-j)*7+i;
+      dir.fromBufferAttribute(normal,k).applyQuaternion(turn);
+      normal.setXYZ(k,dir.x,dir.y,dir.z);
+      dir.multiplyScalar(radius[j]).add(p);
+      position.setXYZ(k,dir.x,dir.y,dir.z);
+      uv.setXY(k,i/6,distance*.42);
+    }
+  }
+  return g;
 }
 
 // A continuous buttressed base avoids visible seams where the roots
@@ -101,17 +161,17 @@ function bole(type,fork){
     const bend=.064*Math.sin(t*Math.PI*1.85)*Math.sin(t*Math.PI);
     position.setXYZ(i,fork.x*t+bend+radius*Math.sin(angle),y,
       fork.z*t+.041*Math.sin(t*Math.PI)+radius*Math.cos(angle));
-    uv.setXY(i,u*3,y*.58);
+    uv.setXY(i,u,y*.42);
   }
   g.computeVertexNormals();
   return g;
 }
 
 function prototypeTree(type,level){
-  const {height:h,width:w,taper}=species[type];
+  const {height:h,width:w,taper,fork:forkHeight}=species[type];
   const branches=[],leaves=[],rnd=random(199+type),jitter=random(2026+type);
   const point=(a,r,y)=>new THREE.Vector3(Math.cos(a)*r,y,Math.sin(a)*r);
-  const base=point(0,0,0),fork=point(.3,.11+type*.036,2.75);
+  const base=point(0,0,0),fork=point(.3,.11+type*.036,forkHeight);
   branches.push(level===0?bole(type,fork):limb(base,fork,.27,.19,6),
     limb(fork,point(1,.22,h*.91),.21,.035,8));
   function spray(p,r,azimuth,tilt){
@@ -135,27 +195,31 @@ function prototypeTree(type,level){
       v.multiplyScalar(.24).addScaledVector(outward,.68)
         .addScaledVector(new THREE.Vector3().fromBufferAttribute(pos,i),.52/r).normalize();
       normal.setXYZ(i,v.x,v.y,v.z);
-      const light=.51+.62*p.y/h+.22*jitter()+.13*Math.min(1,Math.hypot(p.x,p.z)/w);
-      shade.set([light*(.87+.27*jitter()),light,light*(.72+.4*jitter())],3*i);
+      // Bake a little occlusion into the crown interior. Exposed tips are
+      // brighter and slightly more yellow, including in the cheaper LODs.
+      const exposure=THREE.MathUtils.clamp(.66*p.y/h+.48*Math.hypot(p.x,p.z)/w+.15*v.y,0,1);
+      const light=.41+.86*exposure+.16*jitter();
+      shade.set([light*(.76+.29*exposure+.15*jitter()),light,light*(1.15-.27*exposure+.12*jitter())],3*i);
     }
     g.setAttribute('color',new THREE.BufferAttribute(shade,3));
     leaves.push(g.translate(p.x,p.y,p.z));
   }
   for(let i=0;i<17;i++){
     const t=i/16,a=i*2.4+rnd()*.87;
-    const radius=w*(.67+.35*rnd())*(1-t*t*t*.75)*(1-t*taper);
-    const y=3.88+(h-5.18)*t+.64*(rnd()-.5);
-    const root=fork.clone().lerp(point(1,.22,h*.91),t*.84);
-    const joint=point(a-.31+.39*rnd(),radius*.49,y-.62);
+    // Rising plane branches, a spreading oak and more tapered lime and maple.
+    const spread=type===1?.68+.41*Math.sin(t*2.4):type===2?1.08-.2*t:1;
+    const radius=w*spread*(.67+.4*rnd())*(1-t*t*t*.75)*(1-t*taper);
+    const y=forkHeight+1.21+(h-forkHeight-2.51)*t+.87*(rnd()-.5);
+    const root=fork.clone().lerp(point(1,.22,h*.91),t*.79);
+    const joint=point(a-.31+.39*rnd(),radius*.49,y-.48);
     const tip=point(a,radius*.84,y+.38*rnd());
     if(level<2){
       if(level===0){
         const elbow=root.clone().lerp(joint,.44);
-        elbow.y+=.22*(1-t);
+        elbow.y+=.31*(1-t);
         elbow.x+=.12*Math.sin(a);
-        branches.push(limb(root,elbow,.122-.052*t,.087,7),limb(elbow,joint,.091,.059,6));
-      }else branches.push(limb(root,joint,.104-.052*t,.059,5));
-      branches.push(limb(joint,tip,.061,.024,5));
+        branches.push(bough(root,elbow,joint,tip,.122-.035*t));
+      }else branches.push(limb(root,joint,.104-.052*t,.059,5),limb(joint,tip,.061,.024,5));
     }
     for(let k=-1;k<=1;k++){
       const start=k===0?tip:joint;
@@ -165,23 +229,33 @@ function prototypeTree(type,level){
         // horizontal tuft for views from above, thinning it in the distance.
         const centre=end.clone().lerp(start,.23);
         centre.y+=.26;
-        spray(centre,3.56,a+k*1.13,.38*Math.sin(i+k));
-        if(level===1 || k===0)spray(end,2.95,a+k,-1.12);
+        const size=3.14+.83*jitter();
+        spray(centre,size,a+k*1.13,.46*Math.sin(i+k));
+        if(level===1 || k===0)spray(end,size*.85,a+k,-.9-.51*jitter());
         continue;
       }
       branches.push(limb(start,end,.043,.018,5));
-      const count=9;
+      const count=7;
       for(let j=0;j<count;j++){
         const angle=j*2.4+a+jitter()*.7;
         const pivot=start.clone().lerp(end,.45+.55*jitter());
         const offset=point(angle,.34+jitter()*.99,jitter()*1.57-.49);
         const shoot=pivot.clone().add(offset);
         branches.push(limb(pivot,shoot,.016,.004,3));
-        spray(shoot,1.47+.63*jitter(),angle);
+        spray(shoot,1.42+.66*jitter(),angle);
       }
     }
   }
-  return [mergeGeometries(branches),mergeGeometries(leaves)];
+  const wood=mergeGeometries(branches),p=wood.attributes.position;
+  const color=new Uint8Array(p.count*3);
+  for(let i=0;i<p.count;i++){
+    const foot=THREE.MathUtils.smoothstep(p.getY(i),0,.65);
+    const inside=THREE.MathUtils.smoothstep(p.getY(i),forkHeight,h*.69);
+    const tone=(.46+.54*foot)*(1-.28*inside);
+    color.set([241*tone,255*tone,247*tone],3*i);
+  }
+  wood.setAttribute('color',new THREE.BufferAttribute(color,3,true));
+  return [wood,mergeGeometries(leaves)];
 }
 
 export function groveLevel(distance){
@@ -195,17 +269,22 @@ function geometryFor(type,level){
   return prototypes.get(key);
 }
 
-let clusters;
+let clusters,bark,spray;
 export function canopyOptions(){
   return {map:clusters??=leafSpray(true),alphaTest:.32,side:THREE.DoubleSide,vertexColors:true};
 }
 
+export function sprayOptions(){
+  return {map:spray??=leafSpray(),alphaTest:.34,side:THREE.DoubleSide,vertexColors:true};
+}
+
 function groveMaterials(){
-  const bark=barkTexture(),spray=leafSpray(),wind={value:0};
-  const wood=new THREE.MeshBasicMaterial({color:'#78614c',map:bark});
-  wood.sunlit=new THREE.MeshStandardMaterial({color:wood.color,map:bark,roughness:.95,...relief(bark,.032)});
-  const foliage=new THREE.MeshBasicMaterial({map:spray,alphaTest:.34,side:THREE.DoubleSide,vertexColors:true});
-  foliage.sunlit=new THREE.MeshStandardMaterial({map:spray,alphaTest:.34,side:THREE.DoubleSide,vertexColors:true,roughness:.89});
+  bark??=barkTexture();
+  const wind={value:0};
+  const wood=new THREE.MeshBasicMaterial({map:bark.map,vertexColors:true});
+  wood.sunlit=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,...bark});
+  const foliage=new THREE.MeshBasicMaterial(sprayOptions());
+  foliage.sunlit=new THREE.MeshLambertMaterial(sprayOptions());
   foliage.userData.foliage=wind;
   foliage.sunlit.onBeforeCompile=shader=>{
     shader.uniforms.breeze=wind;
@@ -217,7 +296,7 @@ function groveMaterials(){
     shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
       #if NUM_DIR_LIGHTS > 0
         float through=max(0.,-dot(normal,directionalLights[0].direction));
-        outgoingLight+=diffuseColor.rgb*directionalLights[0].color*through*.17;
+        outgoingLight+=diffuseColor.rgb*directionalLights[0].color*vec3(.135,.122,.075)*through;
       #endif
       #include <opaque_fragment>
     `);
@@ -229,13 +308,13 @@ function groveMaterials(){
 
 export function plantGrove(group,positions){
   const {wood,foliage,distant,wind}=groveMaterials();
-  const rnd=random(73);
-  const trees=positions.map(([x,z],i)=>{
-    const type=(i+Math.floor(i/9))%4;
-    const scale=.87+rnd()*.22;
+  const trees=positions.map(([x,z])=>{
+    const {type,seed,tint}=streetHabit(x,z),rnd=random(seed);
+    const scale=.81+rnd()*.31;
     const matrix=new THREE.Matrix4().makeRotationY(rnd()*tau)
-      .scale(new THREE.Vector3(scale,scale*(.94+rnd()*.15),scale)).setPosition(x,.55,z);
-    return {type,x,z,matrix,tint:new THREE.Color(species[type].tint).multiplyScalar(.84+rnd()*.38),level:-1};
+      .scale(new THREE.Vector3(scale,scale*(.91+rnd()*.22),scale*(.86+rnd()*.26))).setPosition(x,.55,z);
+    const barkTint=barkPalette[type].clone().multiplyScalar(.79+.37*rnd());
+    return {type,x,z,matrix,tint,barkTint,level:-1};
   });
   const batches=species.map(({name},type)=>[0,1,2].map(level=>{
     const capacity=trees.filter(t=>t.type===type).length;
@@ -265,7 +344,8 @@ export function plantGrove(group,positions){
     for(const tree of trees){
       if(tree.level<0)continue;
       const [trunk,crown]=batches[tree.type][tree.level];
-      trunk.setMatrixAt(trunk.count++,tree.matrix);
+      trunk.setMatrixAt(trunk.count,tree.matrix);
+      trunk.setColorAt(trunk.count++,tree.barkTint);
       crown.setMatrixAt(crown.count,tree.matrix);
       crown.setColorAt(crown.count++,tree.tint);
     }
@@ -278,15 +358,15 @@ export function plantGrove(group,positions){
     }
     return near;
   }
-  const plainWood=new THREE.MeshBasicMaterial({color:'#705e4c'});
+  const plainWood=new THREE.MeshBasicMaterial({color:'#b1b1b1'});
   function setMaterials(enabled){
     for(const levels of batches)for(const [trunk] of levels)trunk.material=enabled ? wood : plainWood;
   }
   return {update,wind,setMaterials};
 }
 
-// Replace only the nearest municipal instances. Tile matrices are axis-aligned
-// scales (diameter, height, diameter) and must retain their scenario ordering.
+// Replace only the nearest municipal instances. Save the original rotated
+// basis so a tile can resume its existing instance order without drift.
 export function streetGrove(parent,limit=64){
   const {wood,foliage}=groveMaterials();
   const batches=species.map(({name},type)=>geometryFor(type,0).map((g,j)=>{
@@ -315,25 +395,24 @@ export function streetGrove(parent,limit=64){
     if(nearby.length===previous.length && nearby.every(({mesh,k},i)=>
       previous[i].mesh===mesh && previous[i].k===k))return;
 
-    for(const {mesh,k,height,width} of previous){
-      const a=mesh.instanceMatrix.array;
-      a[k]=a[k+10]=width;
-      a[k+5]=height;
+    for(const {mesh,k,basis} of previous){
+      mesh.instanceMatrix.array.set(basis,k);
       mesh.instanceMatrix.needsUpdate=true;
     }
     for(const pair of batches)for(const mesh of pair)mesh.count=0;
     for(const item of nearby){
       const {mesh,k,x,z}=item,a=mesh.instanceMatrix.array;
-      const width=item.width=a[k],height=item.height=a[k+5];
-      const seed=Math.abs(Math.round(x*137+z*53));
-      const type=seed%species.length,kind=species[type];
+      item.basis=a.slice(k,k+11);
+      const width=Math.hypot(a[k],a[k+2]),height=a[k+5];
+      const {type,seed}=streetHabit(x,z,tint),kind=species[type];
       const [trunk,crown]=batches[type];
       const radius=width/(kind.width*2);
       matrix.makeRotationY(seed*.73).scale(scale.set(radius,height/kind.height,radius)).setPosition(x,0,z);
-      trunk.setMatrixAt(trunk.count++,matrix);
+      trunk.setMatrixAt(trunk.count,matrix);
+      trunk.setColorAt(trunk.count++,barkPalette[type]);
       crown.setMatrixAt(crown.count,matrix);
-      crown.setColorAt(crown.count++,tint.set(kind.tint).multiplyScalar(.82+(seed%29)*.013));
-      a[k]=a[k+5]=a[k+10]=0;
+      crown.setColorAt(crown.count++,tint);
+      a[k]=a[k+2]=a[k+5]=a[k+8]=a[k+10]=0;
       mesh.instanceMatrix.needsUpdate=true;
     }
     previous=nearby;

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {plantGrove} from './grove.js';
+import {plantGrove,sprayOptions,canopyOptions} from './grove.js';
+import {fernGeometry} from './fern.js';
 import {pathLights,parkTrees,trees2026,surfaceHeight} from './tiergarten-plan.js';
 
 // These pockets sit against the existing irregular groves. The west bank,
@@ -77,81 +78,49 @@ export function woodBarriers(modern){
   return editions[+Boolean(modern)].trees.map(([x,z])=>({x,z,w:.7,d:.7}));
 }
 
-function foliage(fern,detail){
-  const parts=[],leaves=[],colors=[],rnd=random(fern?589:881),detailRandom=random(127);
-  const shade=new THREE.Color();
-  function piece(geometry,color){
-    shade.set(color);
-    const {position:attr,normal}=geometry.attributes;
-    const rgb=new Float32Array(attr.count*3);
-    for(let i=0;i<attr.count;i++){
-      const light=THREE.MathUtils.clamp(.82+attr.getY(i)*.15+normal.getY(i)*.16+normal.getX(i)*.05,.68,1.18);
-      shade.clone().multiplyScalar(light).toArray(rgb,3*i);
+// Several arching stems per shrub. Both LODs sample the tree cutouts:
+// the open sprays reveal stems up close, denser tufts hold up farther away.
+function shrubGeometry(detail){
+  const parts=[],rnd=random(881),scatter=random(127);
+  const tip=new THREE.Vector3(),up=new THREE.Vector3(0,1,0),v=new THREE.Vector3();
+  for(let i=0;i<(detail?15:9);i++){
+    const a=i*angleStep,r=.12+.65*rnd(),h=.43+.62*rnd(),width=.25+.16*rnd();
+    tip.set(r*Math.cos(a),h,r*Math.sin(a));
+    const green=new THREE.Color([0x769047,0x70984d,0x93a656,0x517542][i%4]);
+    if(detail){
+      const branch=new THREE.CylinderGeometry(.008,.021,tip.length(),4,1,true);
+      branch.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up,v.copy(tip).normalize()));
+      branch.translate(tip.x*.5,h*.5,tip.z*.5);
+      const uv=branch.attributes.uv;
+      for(let k=0;k<uv.count;k++)uv.setXY(k,.5,.5);
+      branch.setAttribute('color',new THREE.BufferAttribute(new Float32Array(uv.count*3).fill(.68),3));
+      parts.push(branch);
     }
-    geometry.setAttribute('color',new THREE.BufferAttribute(rgb,3));
-    // Keep geometry attributes consistent with the procedural leaf triangles.
-    geometry.deleteAttribute('uv');
-    parts.push(geometry.index?geometry.toNonIndexed():geometry);
-  }
-  function leaf(x,y,z,a,l,w,color){
-    const u=Math.cos(a),v=Math.sin(a),rise=.32*l;
-    const near=[x,y,z],end=[x+l*u,y+rise,z+l*v];
-    const left=[x+.47*l*u-w*v,y+.1*l,z+.47*l*v+w*u];
-    const right=[x+.47*l*u+w*v,y+.1*l,z+.47*l*v-w*u];
-    const middle=[x+.47*l*u,y+.22*l,z+.47*l*v];
-    leaves.push(...near,...middle,...left,...middle,...end,...left,
-      ...near,...right,...middle,...middle,...right,...end);
-    shade.set(color);
-    for(let i=0;i<12;i++)shade.clone().multiplyScalar(i<6?1:.84).toArray(colors,colors.length);
-  }
-  if(fern){
-    for(let i=0;i<(detail?10:6);i++){
-      const a=i*angleStep,u=Math.cos(a),v=Math.sin(a);
-      const length=.64+.56*rnd(),height=.48+.28*rnd(),n=detail?8:4;
-      const color=[0x719a4b,0x55783b,0x78964b][i%3];
-      for(let j=0;j<n;j++){
-        const t=(j+.6)/n;
-        const y=height*Math.sin(t*2.25);
-        const size=length*(.22*Math.sin(t*2.75)+.04);
-        for(const side of [-1,1])
-          leaf(u*t*length,y,v*t*length,a+side*1.06,size,size*.26,color);
+    for(let j=0;j<(detail?5:3);j++){
+      const span=width*(detail?2.32:2.74),steps=detail?2:1;
+      const g=new THREE.PlaneGeometry(span,span*.88,steps,steps);
+      const {position:p,normal:n}=g.attributes;
+      for(let k=0;k<p.count;k++)p.setZ(k,-.47*(p.getX(k)**2+p.getY(k)**2)/span);
+      const yaw=a+j*angleStep;
+      g.computeVertexNormals();
+      g.rotateZ(scatter()*tau).rotateX(j===0?-1.36:-.18-.59*scatter()).rotateY(yaw);
+      g.translate(tip.x,h*(1-.095*j),tip.z);
+      const rgb=new Float32Array(p.count*3);
+      for(let k=0;k<p.count;k++){
+        v.fromBufferAttribute(n,k).multiplyScalar(.52);
+        v.x+=p.getX(k)*.68;
+        v.z+=p.getZ(k)*.68;
+        v.y+=p.getY(k)-.28;
+        v.normalize();
+        n.setXYZ(k,v.x,v.y,v.z);
+        const light=.49+.79*THREE.MathUtils.smoothstep(p.getY(k),.04,1.18);
+        rgb.set([green.r*light,green.g*light,green.b*(.28+.73*light)],3*k);
       }
-    }
-  }else{
-    const v=new THREE.Vector3(),tip=new THREE.Vector3(),up=new THREE.Vector3(0,1,0);
-    const partsCount=detail?15:7;
-    for(let i=0;i<partsCount;i++){
-      const a=i*angleStep,r=.12+.65*rnd(),h=.43+.62*rnd();
-      const x=r*Math.cos(a),z=r*Math.sin(a);
-      const width=.24+.17*rnd();
-      if(detail && i%2===0){
-        tip.set(x,h,z);
-        v.copy(tip).normalize();
-        const branch=new THREE.CylinderGeometry(.012,.032,tip.length(),5);
-        branch.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up,v)).translate(x*.5,h*.5,z*.5);
-        piece(branch,0x615341);
-      }
-      const crown=new THREE.IcosahedronGeometry(1,0).rotateY(a);
-      crown.scale(width,width*.76,width*.92).translate(x,h,z);
-      const color=[0x506b35,0x607b3b,0x6d8844,0x465f36][i%4];
-      piece(crown,color);
-      if(detail)for(let j=0;j<7;j++){
-        const direction=a+j*angleStep;
-        leaf(x+.68*width*Math.cos(direction),h+width*(detailRandom()-.35),
-          z+.68*width*Math.sin(direction),direction,.16+.13*detailRandom(),.075,color);
-      }
+      g.setAttribute('color',new THREE.BufferAttribute(rgb,3));
+      parts.push(g);
     }
   }
-  if(leaves.length){
-    const g=new THREE.BufferGeometry();
-    g.setAttribute('position',new THREE.Float32BufferAttribute(leaves,3));
-    g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
-    g.computeVertexNormals();
-    parts.push(g);
-  }
-  const geometry=mergeGeometries(parts);
-  for(const part of parts)part.dispose();
-  return geometry;
+  return mergeGeometries(parts);
 }
 
 export function parkWoods(parent){
@@ -164,12 +133,12 @@ export function parkWoods(parent){
   const historicCount=editions[0].trees.length;
   const grove=plantGrove(trees,editions.flatMap(({trees})=>trees));
   const include=[i=>i<historicCount,i=>i>=historicCount];
-  const finish={side:THREE.DoubleSide,vertexColors:true};
-  const material=new THREE.MeshBasicMaterial(finish);
-  material.sunlit=new THREE.MeshLambertMaterial(finish);
   const batches=[false,true].map(fern=>[true,false].map(detail=>{
     const capacity=Math.max(...editions.map(({plants})=>plants.filter(p=>p.fern===fern).length));
-    const mesh=new THREE.InstancedMesh(foliage(fern,detail),material,capacity);
+    const finish=fern?{side:THREE.DoubleSide,vertexColors:true}:detail?sprayOptions():canopyOptions();
+    const material=new THREE.MeshBasicMaterial(finish);
+    material.sunlit=new THREE.MeshLambertMaterial(finish);
+    const mesh=new THREE.InstancedMesh(fern?fernGeometry(detail):shrubGeometry(detail),material,capacity);
     mesh.name=`Tiergarten · ${fern?'ferns':'shrub thickets'} · ${detail?'near':'far'}`;
     mesh.userData.noSunCast=true;
     mesh.count=0;

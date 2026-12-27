@@ -68,8 +68,14 @@ export function landscapeVertices(xy,y,partition,angles,extent=4000){
   return {vertices,centreCount:front/3,flow};
 }
 export const landscapePalette={green:0x305342,roads:0x525258,water:0x207eaa,bridges:0x85858a};
+export function landscapeMaterial(name){
+  const material=new THREE.MeshBasicMaterial({color:landscapePalette[name],side:THREE.DoubleSide,depthWrite:false});
+  if(name==='roads')material.userData.cityRoad=true;
+  if(name==='green')material.userData.cityPark=true;
+  return material;
+}
 export async function addLandscape(scene,partition=false) {
-  await Promise.all(Object.entries(landscapePalette).map(async ([name,color],i)=>{
+  await Promise.all(Object.keys(landscapePalette).map(async (name,i)=>{
     const [data,flowData]=await Promise.all([
       binary(name),name==='water'?binary('water-flow').catch(()=>null):null
     ]);
@@ -78,8 +84,7 @@ export async function addLandscape(scene,partition=false) {
     const {vertices,centreCount,flow}=landscapeVertices(xy,-.15+.04*i,partition,angles,centralExtent);
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position',new THREE.BufferAttribute(vertices,3));
-    const material = new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide,depthWrite:false});
-    const mesh = new THREE.Mesh(geometry,material);
+    const mesh = new THREE.Mesh(geometry,landscapeMaterial(name));
     if(partition)mesh.userData.centreCount=centreCount;
     mesh.renderOrder = i-5;
     scene.add(mesh);
@@ -180,7 +185,9 @@ function shadedMesh(points,material) {
   }
   geometry.setAttribute('normal',new THREE.BufferAttribute(normals,3,true));
   geometry.setAttribute('color',new THREE.BufferAttribute(colors,3,true));
-  return new THREE.Mesh(geometry,material);
+  const mesh=new THREE.Mesh(geometry,material);
+  mesh.userData.cityShell=true;
+  return mesh;
 }
 
 function detailBytes(meshes,facades,potsdamer){

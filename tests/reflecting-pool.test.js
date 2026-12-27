@@ -76,7 +76,7 @@ test('only visible close water renders, reusing a static view and restoring the 
   scene.add(civic,hall);
   const camera=new THREE.PerspectiveCamera(65,1.6,.3,2000);
   camera.position.set(gardens[1].x,2,gardens[1].z+28);
-  const original={},preset={horizon:0xddddff};
+  const original={},preset={horizon:0xddddff,zenith:0x638abb,dir:[1,1,0],sun:0xffeedd};
   let output=original,count=0;
   const renderer={capabilities:{maxSamples:4},shadowMap:{enabled:true},getDrawingBufferSize:v=>v.set(2400,1500),
     getRenderTarget:()=>output,setRenderTarget:target=>{output=target},
@@ -112,6 +112,9 @@ test('only visible close water renders, reusing a static view and restoring the 
   camera.position.y=400;
   camera.rotation.set(-Math.PI/2,0,0);
   assert.ok(!render());
+  assert.equal(water.material.uniforms.strength.value,0);
+  assert.equal(water.material.uniforms.zenith.value.getHex(),0x638abb);
+  assert.ok(Math.abs(water.material.uniforms.solar.value.length()-1)<1e-6);
   pass.setActive(false);
   assert.equal(water.material,plain);
   assert.equal(count,2);

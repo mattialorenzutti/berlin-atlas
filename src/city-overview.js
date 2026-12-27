@@ -82,6 +82,7 @@ export function mobileOverview(base,makeBoxes){
 export function boxInstances(geometry,material,records){
   if(!records.length)return null;
   const mesh=new T.InstancedMesh(geometry,material,records.length/5);
+  mesh.userData.cityShell=true;
   const matrix=new T.Matrix4(),bounds=new T.Box3(),point=new T.Vector3();
   for(let i=0;i<records.length;i+=5){
     const x=records[i],z=records[i+1],w=records[i+2],d=records[i+3],h=records[i+4];

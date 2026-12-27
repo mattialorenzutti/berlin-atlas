@@ -6,11 +6,15 @@ import {parliament,fosterGlass,extensionFinish} from './webgpu-reichstag.js';
 import {granite} from './webgpu-stone.js';
 import {bakeLampLight} from './lamp-shadows.js';
 import {effects} from './webgpu-effects.js';
-import {waterways,waterReflectionLayer} from './webgpu-waterways.js';
+import {waterways,waterWind,waterReflectionLayer} from './webgpu-waterways.js';
 import * as GPU from 'three/webgpu';
-import {instancedBufferAttribute, positionGeometry, uniform, sin, fwidth, length, mix, clamp, positionWorldDirection, dot, vec3, vec2, texture, smoothstep, reflector, positionViewDirection, normalView, uv, attribute, step, positionWorld, positionLocal, normalLocal, positionView, materialColor, atan, normalMap, float} from 'three/tsl';
-import {cloudNoise} from './atmosphere.js';
-import {presets} from './lighting.js';
+import {instancedBufferAttribute, positionGeometry, uniform, sin, fwidth, length, mix, clamp, positionWorldDirection, dot, vec3, vec2, texture, smoothstep, reflector, cameraPosition as eyePosition, uv, attribute, step, positionWorld, positionLocal, normalLocal, positionView, materialColor, atan, normalMap, float} from 'three/tsl';
+import {mirrorNear,mirrorFar,poolReflection} from './reflecting-pool.js';
+import {cloudBase,cloudSpan,cloudNoise,cloudDrift} from './cloud-field.js';
+import {volumetricClouds} from './webgpu-clouds.js';
+import {moonlight,nightSky,nightCity} from './webgpu-night.js';
+import {shadow} from 'three/tsl';
+import {cityDaylight,presets} from './lighting.js';
 import {HALL_Z} from './alignment.js';
 import {rotundaZ} from './square.js';
 
@@ -28,33 +32,47 @@ export async function create(){
   return renderer;
 }
 
-// Reuse the same deterministic field as the WebGL sky, sampled in world space.
-function atmosphere(horizon,zenith,direction,glow,late,dark,noise,clock){
+// Both decks retain the high cirrus, solar disc and haze at full resolution.
+function atmosphere(horizon,zenith,direction,glow,late,dark,noise,drift,volume){
   const ray=positionWorldDirection;
-  const h=clamp(ray.y,0,1);
-  const mu=clamp(dot(ray,direction),0,1);
-  const top=zenith.mul(mix(vec3(.48,.68,.91),vec3(.22,.32,.62),late));
-  const phase=mu.mul(-1.6).add(1.64).pow(-1.25).mul(.028);
-  const sky=mix(horizon,top,h.mul(-3.9).exp().oneMinus())
-    .add(late.mul(vec3(.23,.053,.028)).mul(h.sub(.17).pow2().mul(-22).exp()))
-    .add(glow.mul(phase.add(mu.pow(256).mul(.15))));
-  const wind=vec2(ray.x.mul(.92).sub(ray.z.mul(.39)),ray.x.mul(.39).add(ray.z.mul(.92)));
-  let p=wind.div(h.add(.085)).mul(vec2(2.4,5.9)).add(vec2(31,48)).add(clock.mul(vec2(.012,.003)));
-  let field=texture(noise,p.add(.5).div(256)).r.mul(.48);
-  for(let i=1;i<5;i++){
-    p=vec2(p.x.mul(1.72).sub(p.y.mul(1.13)),p.x.mul(1.13).add(p.y.mul(1.72))).add(19.2);
-    field=field.add(texture(noise,p.add(.5).div(256)).r.mul(.48*.53**i));
-  }
-  const opacity=smoothstep(.43,.68,field).mul(smoothstep(.01,.21,h));
-  const light=mix(vec3(1,.99,.96),vec3(1,.59,.32),late);
-  const shade=mix(vec3(.44,.55,.68),vec3(.46,.33,.39),late);
-  const clouds=mix(light,shade,smoothstep(.48,.79,field)).add(glow.mul(phase.mul(.42)));
-  return mix(sky,mix(clouds,vec3(.037,.055,.102),dark),opacity.mul(mix(.76,.42,dark)))
-    .add(vec3(.022,.010,.005).mul(dark).mul(h.mul(-11).exp()))
-    .add(glow.mul(smoothstep(.99992,.99998,mu)).mul(opacity.oneMinus()));
+  const h=clamp(ray.y,0,1),mu=clamp(dot(ray,direction),0,1);
+  const air=smoothstep(0,.13,h);
+  const top=zenith.mul(mix(vec3(.32,.57,.92),vec3(.21,.31,.61),late));
+  const phase=mu.mul(-1.54).add(1.57).pow(-1.24).mul(.021);
+  const sky=mix(horizon,top,h.mul(-4.5).exp().oneMinus()).add(air.mul(
+    glow.mul(phase.add(mu.pow(240).mul(.17)))
+      .add(late.mul(vec3(.235,.049,.042)).mul(h.sub(.155).pow2().mul(-27).exp()))
+      .add(dark.mul(vec3(.014,.005,.002)).mul(h.mul(-11).exp()))));
+
+  const slope=ray.xz.div(h.max(.052));
+  const ice=texture(noise,drift.mul(1.35).add(vec2(.53,.24)).add(slope.mul(.31))).b;
+  const light=mix(vec3(1.04,1.03,1),vec3(1.19,.59,.32),late);
+  const wisps=smoothstep(.535,.8,ice).mul(smoothstep(.05,.5,h));
+  const backdrop=mix(sky,light,wisps.mul(.24).mul(dark.oneMinus()));
+  const disc=smoothstep(.999935,.999989,mu);
+  if(volume)return volume.composite(ray,backdrop,glow,late,phase,mu,disc);
+
+  const layer=eyePosition.y.negate().add(cloudBase).max(900);
+  const p=drift.add(eyePosition.xz.add(slope.mul(layer)).div(cloudSpan));
+  const base=texture(noise,p);
+  const crest=texture(noise,p.add(slope.mul(.007)));
+  const edge=texture(noise,p.mul(4.1)).g.sub(.54);
+  const upstream=texture(noise,p.add(direction.xz.mul(float(.012).div(direction.y.max(.32))))).a;
+  const detail=smoothstep(.085,.42,h);
+  const density=mix(base.a,base.r.max(crest.r.sub(.054)).add(edge.mul(.17)),detail);
+  const opacity=smoothstep(.543,.7,density).mul(smoothstep(.034,.295,h))
+    .mul(smoothstep(950,cloudBase,eyePosition.y).oneMinus());
+  const ridge=density.sub(upstream);
+  const body=smoothstep(.54,.78,base.a.mul(.58).add(upstream.mul(.42)).sub(ridge.mul(.35)).add(edge.mul(.08)));
+  const shade=mix(vec3(.31,.413,.56),vec3(.31,.218,.339),late);
+  const silver=smoothstep(.026,.19,ridge);
+  const cloud=mix(light,shade,body).add(glow.mul(phase.mul(.34).add(silver.mul(mu.pow(6).mul(.59).add(.19)))));
+  return mix(backdrop,mix(cloud,vec3(.046,.061,.098),dark),opacity.mul(mix(.92,.45,dark)))
+    .add(glow.mul(disc).mul(dark.oneMinus()).mul(opacity.oneMinus()).mul(1.45));
 }
 
-function reflectingWater(water,mobile,dark,horizon){
+function reflectingWater(water,mobile,lighting){
+  const {dark,horizon,zenith,direction,glow,noise}=lighting;
   const mirror=reflector({resolutionScale:mobile ? .35 : .55,bounces:false});
   mirror.target.rotation.x=-Math.PI/2;
   water.add(mirror.target);
@@ -70,13 +88,25 @@ function reflectingWater(water,mobile,dark,horizon){
   const short=vec2(a.mul(.3).add(c.mul(.24)),a.add(b.mul(.52)).add(c.mul(.45))).mul(calm);
   const swell=sin(z.mul(3.8).add(x.mul(.9)).sub(t.mul(.92)).add(sin(x.mul(1.7).sub(z.mul(2.2)).add(t.mul(.42)))));
   const long=vec2(sin(x.sub(z.mul(1.5)).add(t.mul(.73))).mul(.22),swell.mul(.65)).mul(smoothstep(.12,.8,footprint).oneMinus());
-  const fresnel=clamp(dot(positionViewDirection,normalView),0,1).oneMinus().pow(4);
   const extent=uniform(water.userData.poolExtent);
   const margin=vec2(.5).sub(uv().sub(.5).abs()).mul(extent);
   const edge=margin.x.min(margin.y);
-  mirror.uvNode=mirror.uvNode.add(short.add(long).mul(.0032).mul(smoothstep(.39,2.1,edge)));
-  const bed=mix(horizon.mul(vec3(.047,.115,.138)),vec3(.009,.034,.048),dark)
-    .mul(smoothstep(.2,4,edge).mul(.28).add(.72));
+  const sight=eyePosition.sub(positionWorld);
+  const eye=sight.normalize();
+  const {colour,wind}=waterWind(lighting,eye.y.oneMinus());
+  // Small sheltered waves. Break up the long straight reflections of the
+  // colonnade, keeping the water nearly still against the stone coping.
+  const chop=texture(noise,positionLocal.xz.mul(vec2(.071,.19)).add(t.mul(vec2(.009,.026)))).gr;
+  const slope=short.add(long).add(chop.sub(vec2(.54,.52)).mul(vec2(1.25,2.25)))
+    .mul(wind.mul(1.4).add(1).clamp(.68,1.27)).mul(smoothstep(.08,1.6,edge)).toVar();
+  mirror.uvNode=mirror.uvNode.add(slope.mul(.0038));
+  const n=vec3(slope.x.mul(-.025),1,slope.y.mul(-.025)).normalize();
+  const fresnel=clamp(dot(eye,n),0,1).oneMinus().pow(3.8).mul(.9).add(.065);
+  const ray=eye.negate().reflect(n);
+  const sheen=dot(n,eye.add(direction).normalize()).max(0);
+  const sun=glow.mul(sheen.pow(96).mul(.14).add(sheen.pow(640).mul(.46).mul(calm)));
+  const clear=smoothstep(.12,3.6,edge);
+  const bed=mix(colour.mul(.53),vec3(.007,.024,.034),dark);
   const ripple=sin(z.mul(.51).add(x.mul(.16)).sub(t.mul(.59)).add(sin(x.mul(.37).sub(z.mul(.24)))))
     .mul(smoothstep(1.2,3.8,footprint).oneMinus());
   const across=x.abs().sub(54).abs().min(x.abs().sub(159).abs());
@@ -84,12 +114,16 @@ function reflectingWater(water,mobile,dark,horizon){
   const glint=across.pow2().mul(-.0042).sub(along.pow2().mul(.033)).exp();
   const strip=z.abs().sub(10).abs().mul(-.55).exp();
   const spill=vec3(1,.66,.32).mul(dark).mul(glint.mul(.12).add(strip.mul(.065))).mul(ripple.mul(.12).add(.88));
-  const distant=horizon.mul(.23);
+  const distant=mix(horizon,zenith,smoothstep(0,.82,ray.y)).mul(.78);
   // Fade to a sky approximation without scheduling a distant mirror pass.
   const blend=uniform(1);
   material.reflectionStrength=blend;
-  const surface=sky=>mix(bed,sky,fresnel.mul(.82).add(.12)).mul(ripple.mul(.055).add(.97)).add(spill);
-  material.colorNode=surface(mix(distant,mirror.rgb.mul(vec3(.85,.945,.98)),blend));
+  const distance=sight.length();
+  const aerial=smoothstep(mirrorNear,mirrorFar,distance).mul(smoothstep(.04,.32,eye.y));
+  const surface=sky=>mix(mix(bed,sky,fresnel),colour,aerial.mul(.78))
+    .mul(ripple.mul(.055).add(.97)).mul(mix(.64,1,clear)).add(spill).add(sun);
+  const localBlend=smoothstep(mirrorNear,mirrorFar,distance).oneMinus();
+  material.colorNode=surface(mix(distant,mirror.rgb.mul(vec3(.84,.95,.99)),blend.min(localBlend)));
   material.distant=new GPU.MeshBasicNodeMaterial();
   material.distant.colorNode=surface(distant);
   material.mirror=mirror.reflector;
@@ -321,6 +355,24 @@ function travertine(lit,late,daylight){
   return node;
 }
 
+// Match the street-level falloff in lighting.js. positionLocal includes
+// the overview instance transform. Vary the roof palette at vertex cost.
+function cityShell(options){
+  const material=new GPU.MeshLambertNodeMaterial(options);
+  const wall=mix(.44,.8,clamp(positionLocal.y.div(20),0,1));
+  const slate=mix(vec3(.59,.68,.79),vec3(1.15,.91,.78),positionLocal.y.mul(.73).fract());
+  const shade=mix(vec3(1.05,1,.93).mul(wall),slate,smoothstep(.12,.85,normalLocal.y.abs())).toVarying();
+  material.colorNode=materialColor.rgb.mul(shade);
+  return material;
+}
+
+function cityPark(options,map){
+  const node=new GPU.MeshLambertNodeMaterial(options);
+  const st=positionLocal.xz.mul(vec2(map.repeat.x,-map.repeat.y)).toVarying();
+  node.colorNode=materialColor.rgb.mul(texture(map,st).rgb);
+  return node;
+}
+
 export function lighting(scene,renderer,water,mobile,precincts,reflectors=[]){
   const sky=new GPU.HemisphereLight();
   const sun=new GPU.DirectionalLight();
@@ -328,14 +380,25 @@ export function lighting(scene,renderer,water,mobile,precincts,reflectors=[]){
   const direction=uniform(new GPU.Vector3()),glow=uniform(new GPU.Color());
   const late=uniform(0),dark=uniform(0),daylight=uniform(new GPU.Color());
   const noise=cloudNoise(),clock=uniform(0),modern=uniform(0),probes=new Map();
-  const gradient=atmosphere(horizon,zenith,direction,glow,late,dark,noise,clock);
-  const shade=cloudShade(noise,direction,clock,dark);
+  const drift=uniform(new GPU.Vector2());
+  const gradient=atmosphere(horizon,zenith,direction,glow,late,dark,noise,drift);
+  const volume=renderer.isWebGPURenderer && new URLSearchParams(globalThis.location?.search).get('clouds')!=='layered'
+    ?volumetricClouds(renderer,mobile,noise,direction,drift,dark):null;
+  const daySky=volume?atmosphere(horizon,zenith,direction,glow,late,dark,noise,drift,volume):gradient;
+  let moonSky,cityLights;
+  // Attenuate only direct light. Preserve the sky fill and existing PCF shadows.
+  if(volume)sun.shadow.shadowNode=shadow(sun).mul(volume.transmission);
+  const shade=volume?null:cloudShade(noise,direction,drift,dark);
+  const city=cityDaylight(options=>shaded(cityShell(options)),(options,map)=>shaded(cityPark(options,map)));
   function shaded(node){
-    node.colorNode=node.colorNode.mul(shade);
+    if(shade)node.colorNode=node.colorNode.mul(shade);
     return node;
   }
-  const pool=reflectingWater(water,mobile,dark,horizon);
-  const rivers=waterways(renderer,scene,{horizon,zenith,direction,glow,late,dark},mobile);
+  const glint=volume?glow.mul(volume.glint):glow;
+  const waterLight={horizon,zenith,direction,glow:glint,late,dark,noise,clock};
+  const pool=reflectingWater(water,mobile,waterLight);
+  const reflectionStrength=poolReflection(water);
+  const rivers=waterways(renderer,scene,waterLight,mobile);
   scene.add(sky,sun,sun.target);
   for(const light of [sky,sun])light.layers.enable(waterReflectionLayer);
   // Layer 29 mirrors only the square, as on the WebGL path. Never draw
@@ -369,7 +432,7 @@ export function lighting(scene,renderer,water,mobile,precincts,reflectors=[]){
     if(mesh.name==='Bronze trim')node.emissiveNode=node.emissiveNode.add(cofferLights(interior,modern));
     return node;
   }
-  function surface(source,mesh){
+  function surface(source,mesh,camera){
     if(mesh.userData.waterKind)return rivers.surface(source,mesh);
     const nightKind=source.sunlit?.userData.nightKind;
     if(dark.value && (mesh===precincts || mesh.userData.includesBoulevard) && source.sunlit?.isMeshStandardMaterial){
@@ -429,8 +492,7 @@ export function lighting(scene,renderer,water,mobile,precincts,reflectors=[]){
       return cache.get(source);
     }
     if(mesh===water){
-      const distance=cameraPosition.distanceTo(mesh.getWorldPosition(poolCentre));
-      pool.reflectionStrength.value=1-GPU.MathUtils.smoothstep(distance,160,260);
+      pool.reflectionStrength.value=reflectionStrength(camera);
       return pool.reflectionStrength.value>0?pool:pool.distant;
     }
     if(source.isShaderMaterial && source.sunlit){
@@ -485,6 +547,7 @@ export function lighting(scene,renderer,water,mobile,precincts,reflectors=[]){
   const cameraPosition=new GPU.Vector3(),poolCentre=new GPU.Vector3();
   let post,lastSetting,lastCivic;
   const shadowCentre=new GPU.Vector3(Infinity,Infinity,Infinity);
+  const shadowRight=new GPU.Vector3(),shadowUp=new GPU.Vector3();
   const parliamentCentre=new GPU.Vector3(places.reichstag.x,0,places.reichstag.z);
   const crowd=reflectors.find(obj=>obj?.userData.visitors);
   let lastReach=0,lastCrowd=-1,lastShadowTime=-Infinity,lastReflection=-Infinity,reflectedVersion;
@@ -492,6 +555,7 @@ export function lighting(scene,renderer,water,mobile,precincts,reflectors=[]){
     cameraPosition.copy(camera.position);
     const district=plaza?plazaWeight(target,camera.position.distanceTo(target)):0;
     clock.value=time;
+    cloudDrift(drift.value,time);
     modern.value=Number(civic);
     pool.waveTime.value=water.userData.waveTime.value;
     // Refresh moving silhouettes in the water at a lower cadence than the ripples.
@@ -505,21 +569,26 @@ export function lighting(scene,renderer,water,mobile,precincts,reflectors=[]){
     dark.value=Number(setting==='night');
     interior.value=interiorLevel(setting,civic);
     litNight.value=Number(civic && setting==='night');
-    const fast=moving && (mobile || motionScale<1);
     if(civic && presets[setting])pool.mirror.getVirtualCamera(camera).layers.set(29);
-    const preset=presets[setting];
+    const moon=volume && setting==='night';
+    const preset=moon?moonlight:presets[setting];
+    if(moon){
+      moonSky??=nightSky(volume,noise,direction,horizon,zenith);
+      cityLights??=nightCity();
+    }
     if(preset && !probes.has(setting))probes.set(setting,skyProbe(preset,mobile));
     scene.environment=preset?probes.get(setting):null;
     scene.environmentIntensity=setting==='day' ? .33 : setting==='late' ? .27 : .15;
     sun.visible=sky.visible=!!preset;
-    scene.backgroundNode=preset?gradient:null;
+    scene.backgroundNode=preset?(moon?moonSky:daySky):null;
     scene.background=preset?null:original;
     if(preset){
       horizon.value.set(preset.horizon);
       zenith.value.set(preset.zenith);
       daylight.value.set(preset.sun).multiply(new GPU.Color(1,.82,.64))
         .multiplyScalar(setting==='night' ? .035 : setting==='late' ? .72 : .6);
-      glow.value.set(setting==='night'?0:preset.sun);
+      glow.value.set(preset.sun);
+      if(dark.value)glow.value.multiplyScalar(moon ? .36 : 0);
       direction.value.fromArray(preset.dir).normalize();
       scene.fog.color.copy(horizon.value);
       sky.color.set(preset.sky);
@@ -538,7 +607,10 @@ export function lighting(scene,renderer,water,mobile,precincts,reflectors=[]){
       const west=cameraPosition.distanceTo(parliamentCentre);
       const close=100+100*GPU.MathUtils.smoothstep(west,125,215);
       const reach=GPU.MathUtils.clamp(camera.position.distanceTo(target)*.85,Math.min(close,minimum),2200);
-      sun.shadow.normalBias=GPU.MathUtils.lerp(mobile?.065:.036,.14,GPU.MathUtils.smoothstep(reach,140,680));
+      // A fixed centimetre offset leaves stripes on roofs when each
+      // shadow pixel covers metres. Keep the close offset at street level.
+      const texel=2*reach/sun.shadow.mapSize.x;
+      sun.shadow.normalBias=GPU.MathUtils.lerp(mobile?.065:.036,1.15*texel,GPU.MathUtils.smoothstep(reach,200,660));
       // The orthographic map is in world space. Small camera movements
       // can use the same map until the centre leaves its safe margin.
       const version=crowd?.geometry.attributes.position.version??0;
@@ -553,11 +625,20 @@ export function lighting(scene,renderer,water,mobile,precincts,reflectors=[]){
         lastReach=reach;
         lastCrowd=version;
         lastShadowTime=time;
-        sun.target.position.copy(target);
-        const depth=Math.max(200,reach);
-        sun.position.copy(target).addScaledVector(direction.value,depth*2);
         const c=sun.shadow.camera;
-        Object.assign(c,{left:-reach,right:reach,bottom:-reach,top:reach,near:1,far:depth*4});
+        // Snap only in the light's image plane. Keep the raw target for cache invalidation.
+        shadowRight.crossVectors(c.up,direction.value).normalize();
+        shadowUp.crossVectors(direction.value,shadowRight);
+        const x=target.dot(shadowRight),y=target.dot(shadowUp);
+        sun.target.position.copy(target)
+          .addScaledVector(shadowRight,Math.round(x/texel)*texel-x)
+          .addScaledVector(shadowUp,Math.round(y/texel)*texel-y);
+        const depth=Math.max(200,reach);
+        sun.position.copy(sun.target.position).addScaledVector(direction.value,depth*2);
+        c.left=c.bottom=-reach;
+        c.right=c.top=reach;
+        c.near=1;
+        c.far=depth*4;
         c.updateProjectionMatrix();
       }
     }else if(original?.isColor)scene.fog.color.copy(original);
@@ -574,19 +655,16 @@ export function lighting(scene,renderer,water,mobile,precincts,reflectors=[]){
         }
         if(!preset && !source.isShaderMaterial)return;
         saved.push([obj,source,obj.castShadow,obj.receiveShadow,obj.layers.mask]);
-        obj.material=surface(source,obj);
-        if(preset && !obj.userData.waterKind && !obj.userData.poolExtent && source.colorWrite &&
-           (source.depthWrite || source.transparent || obj.renderOrder===-2)){
-          obj.layers.enable(waterReflectionLayer);
-        }
+        obj.material=(moon && cityLights(obj)) || (preset && !dark.value && city(obj)) || surface(source,obj,camera);
         obj.castShadow=!!preset && !obj.userData.waterKind && !obj.userData.receiveOnly && !obj.userData.noSunCast &&
           obj.material.depthWrite && !obj.material.transparent;
         obj.receiveShadow=!!preset;
       });
       if(renderer.isWebGPURenderer && preset){
-        rivers.capture(camera,setting,civic,breeze);
+        volume?.update(camera,setting,moving,time);
+        rivers.capture(camera,setting,civic,breeze,saved);
         post??=effects(renderer,scene,camera,sun,mobile);
-        post(setting,occlusion,rays,printing,camera.position.distanceTo(target),fast,motionScale,quality,time>0);
+        post(setting,occlusion,rays,printing,camera.position.distanceTo(target),moving,motionScale,quality,time>0);
       }else renderer.render(scene,camera);
     }finally{
       for(const [obj,source,cast,receive,layers] of saved){

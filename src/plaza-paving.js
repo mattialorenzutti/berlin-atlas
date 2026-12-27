@@ -4,6 +4,36 @@ import * as THREE from 'three';
 // tangent frame as the normal map, even when the hall is rotated.
 const repeatM=5;
 const fullRelief=6,endRelief=12;
+
+// One texel per metre-wide flag, shared across the apron, square and crossing.
+// R/G vary by stone. B/A carry broader mineral changes and wear that survive
+// minification. Integer wave counts keep those channels periodic at the seam.
+export const pavingSpan=256;
+let variation;
+export function pavingVariation(){
+  if(variation)return variation;
+  const n=pavingSpan,data=new Uint8Array(n*n*4);
+  let seed=1741;
+  const random=()=> (seed=Math.imul(seed,1664525)+1013904223>>>0)>>>24;
+  const lots=Uint8Array.from({length:n*n/128},random);
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+    const k=4*(j*n+i),x=i*2*Math.PI/n,y=j*2*Math.PI/n;
+    const lot=lots[(j>>3)*(n/16)+(i>>4)];
+    const vein=Math.sin(3*x+2*y+Math.sin(5*y))*Math.sin(4*y-x);
+    data[k]=random();
+    data[k+1]=random();
+    data[k+2]=Math.round(76+.4*lot+48*vein+23*Math.sin(7*x-5*y));
+    data[k+3]=Math.round(128+58*Math.sin(4*x-y)+37*vein+28*Math.cos(5*y));
+  }
+  variation=new THREE.DataTexture(data,n,n);
+  variation.wrapS=variation.wrapT=THREE.RepeatWrapping;
+  variation.generateMipmaps=true;
+  variation.minFilter=THREE.LinearMipmapLinearFilter;
+  variation.magFilter=THREE.LinearFilter;
+  variation.needsUpdate=true;
+  return variation;
+}
+
 const trace=`
   float distanceM=length(vViewPosition);
   if(distanceM<${endRelief.toFixed(1)}){
@@ -42,7 +72,8 @@ function finish(source,map,normalMap,surface,parallax){
   lit.onBeforeCompile=shader=>{
     // Build Three's tangent frame from the original metre UVs before
     // shifting any sample. This also works on the cut-out civic floor.
-    shader.fragmentShader=shader.fragmentShader
+    shader.uniforms.stoneVariation={value:pavingVariation()};
+    shader.fragmentShader='uniform sampler2D stoneVariation;\n'+shader.fragmentShader
       .replace('#include <normal_fragment_begin>','')
       .replace('#include <map_fragment>',`
       #include <normal_fragment_begin>
@@ -54,13 +85,12 @@ function finish(source,map,normalMap,surface,parallax){
       vec2 metres=(stoneUV-vec2(.095,0.))*${repeatM.toFixed(1)};
       float span=max(footprint.x,footprint.y);
       float fade=1.-smoothstep(.12,.65,span);
-      vec2 flag=floor(metres);
-      float slab=(fract(sin(dot(flag,vec2(127.1,311.7)))*43758.5453)-.5)*fade;
-      float warmth=(fract(sin(dot(flag+17.,vec2(127.1,311.7)))*43758.5453)-.5)*fade;
-      // Broad changes in aggregate remain visible after the flags blend.
-      vec2 wear=(vMapUv-vec2(.095,.8))*${repeatM.toFixed(1)};
-      float aggregate=1.+.037*sin(dot(wear,vec2(.081,.049)))*sin(dot(wear,vec2(-.032,.091)))
-        +.019*sin(dot(wear,vec2(.174,-.117)));
+      const float cell=1./${pavingSpan.toFixed(1)};
+      vec2 flag=mix(metres,floor(metres)+.5,fade);
+      vec4 variation=textureGrad(stoneVariation,flag*cell,du*5.*cell,dv*5.*cell)-.5;
+      float slab=variation.r*fade;
+      float warmth=variation.g*fade;
+      float aggregate=1.+.34*variation.b;
       vec4 properties=textureGrad(roughnessMap,stoneUV,du,dv);
       vec3 albedo=textureGrad(map,stoneUV,du,dv).rgb;
       // Soften the repeating mineral clouds once the scan is minified.
@@ -70,7 +100,7 @@ function finish(source,map,normalMap,surface,parallax){
         *(1.+.31*slab+vec3(.1,.017,-.09)*warmth)*(1.-.42*joint);
       #define vAoMapUv stoneUV
     `).replace('#include <roughnessmap_fragment>',`
-      float roughnessFactor=clamp(properties.g-.2+.19*slab+.12*joint,.34,.95);
+      float roughnessFactor=clamp(properties.g-.16+.16*slab+.15*joint+.13*variation.a,.39,.95);
     `).replace('#include <normal_fragment_maps>',`
       vec3 stoneNormal=textureGrad(normalMap,stoneUV,du,dv).xyz*2.-1.;
       stoneNormal.xy*=1.65*fade;

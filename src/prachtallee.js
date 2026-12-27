@@ -4,7 +4,7 @@ import {sideStreets} from './boulevard-public-realm.js';
 import {plantGrove} from './grove.js';
 import {underpass} from './prachtallee-tunnel.js';
 import {rampPanels,exit,stationTurn,cycleTurn,circuit,avenueTrees,gardens,turn,stops,crossings} from './prachtallee-plan.js';
-import {roadFinish,surface} from './street.js';
+import {roadFinish,surface,sidewalkFinish} from './street.js';
 import {glows} from './forecourt.js';
 import {visitors} from './visitors.js';
 import {traffic} from './prachtallee-traffic.js';
@@ -139,7 +139,7 @@ export function linearPark(parent,outerTrees){
     const mesh=new T.Mesh(geo,material);mesh.name=name;mesh.userData.noSunCast=true;root.add(mesh);
   }
   const map=surface('stone');map.repeat.set(.18,.18);
-  ground(paving,new T.MeshBasicMaterial({map,color:0xd0c6b1}),'2026 · pedestrian promenade');
+  ground(paving,sidewalkFinish(0xd0c6b1,map),'2026 · pedestrian promenade');
   ground(road,roadFinish(),'2026 · carriageways');
   instances(root,new T.BoxGeometry(),details,'2026 · planting beds, markings and stations');
   instances(root,new T.BoxGeometry(),panes,'2026 · shelter glass',

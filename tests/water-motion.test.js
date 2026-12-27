@@ -17,6 +17,33 @@ function camera(){
   camera.lookAt(0,0,-70);
   return camera;
 }
+test('a thin band of distant water skips the city mirror until it grows on screen',()=>{
+  const motion=waterMotion(false),eye=camera(),river=layer('river',-310),basin=layer('basin',-520);
+  motion.add(river);
+  motion.add(basin);
+  eye.position.y=2;
+  eye.lookAt(0,0,-420);
+  motion.update(eye,0,true,true);
+  assert.equal(river.userData.waterNear,false);
+  assert.equal(basin.userData.waterNear,false);
+  assert.ok(river.userData.waterRange<260);
+  eye.zoom=3;
+  eye.updateProjectionMatrix();
+  motion.update(eye,10,true,true);
+  assert.equal(river.userData.waterNear,true);
+  assert.equal(basin.userData.waterNear,true);
+  eye.zoom=1;
+  eye.updateProjectionMatrix();
+  eye.position.y=15;
+  motion.update(eye,20,true,true);
+  assert.equal(river.userData.waterRange,360);
+  assert.equal(basin.userData.waterRange,720);
+  eye.position.set(0,2,-245);
+  motion.update(eye,30,true,true);
+  assert.equal(river.userData.waterNear,true);
+  assert.equal(basin.userData.waterNear,false);
+});
+
 test('late map load, mapped water and planned reaches share one throttled clock',()=>{
   const motion=waterMotion(false),eye=camera(),map=layer('river'),root=new Group();
   const reach=layer('river'),basin=layer('basin',-520);

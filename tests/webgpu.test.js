@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {lighting} from '../src/webgpu.js';
+import {presets} from '../src/lighting.js';
 import {reflectingPool} from '../src/reflecting-pool.js';
 
 test('WebGPU converts finish IDs once and restores shared materials across light settings',()=>{
@@ -30,6 +31,28 @@ test('WebGPU converts finish IDs once and restores shared materials across light
     assert.equal(wall.castShadow,false);
     assert.equal(Boolean(scene.backgroundNode),setting!=='flat');
   }
+});
+
+test('WebGPU only mirrors visible basins, using the nearest edge on a wide water garden',()=>{
+  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(60,1,.2,2000);
+  camera.coordinateSystem=THREE.WebGPUCoordinateSystem;
+  camera.updateProjectionMatrix();
+  scene.fog=new THREE.Fog(0,100,2000);
+  const water=reflectingPool([-210,210].map(x=>({x,z:0,w:78,d:52})),{x:0,y:.71,z:0});
+  scene.add(water);
+  let material;
+  const draw=lighting(scene,{shadowMap:{},render(){material=water.material}},water,false);
+  function view(z,away=false){
+    camera.position.set(210,3,z);
+    camera.rotation.y=away?Math.PI:0;
+    draw(camera,new THREE.Vector3(210,0,0),'day');
+    return material;
+  }
+  const mirror=view(35);
+  assert.equal(mirror.reflectionStrength.value,1);
+  assert.equal(view(35,true),mirror.distant);
+  assert.equal(view(310),mirror.distant);
+  assert.equal(view(35),mirror);
 });
 
 test('WebGPU restores the scene when a frame fails',()=>{
@@ -134,6 +157,40 @@ test('mobile motion reuses the shadow map and the pool camera excludes unrelated
   frame(8,true);
   frame(8,false);
   assert.deepEqual(updates,[true,false,true,true]);
+});
+
+test('WebGPU shadow refits move a stationary point by whole texels without rotating the sun',()=>{
+  for(const [mobile,setting,height] of [[true,'day',10],[false,'late',10],[false,'day',2800],[true,'late',1200]]){
+    const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(),water=reflectingPool();
+    scene.fog=new THREE.Fog(0,100,2000);
+    scene.add(water);
+    const draw=lighting(scene,{shadowMap:{},render(){}},water,mobile);
+    const sun=scene.children.find(obj=>obj.isDirectionalLight);
+    const {shadow}=sun;
+    shadow.camera.coordinateSystem=THREE.WebGPUCoordinateSystem;
+    const direction=new THREE.Vector3().fromArray(presets[setting].dir).normalize();
+    const marker=water.position.clone();
+    function project(offset,moving){
+      const target=marker.clone();
+      target.x+=offset;
+      camera.position.copy(target);
+      camera.position.y+=height;
+      draw(camera,target,setting,true,true,false,true,true,false,moving);
+      scene.updateMatrixWorld();
+      shadow.updateMatrices(sun);
+      shadow.needsUpdate=false;
+      assert.ok(sun.position.clone().sub(sun.target.position).normalize().distanceTo(direction)<1e-10);
+      const point=marker.clone().applyMatrix4(shadow.matrix);
+      return new THREE.Vector2(point.x,point.y).multiply(shadow.mapSize);
+    }
+    const start=project(0,true);
+    assert.deepEqual(project(5.99,true),start);
+    for(const point of [project(6.01,true),project(6.19,false)]){
+      const shift=point.sub(start);
+      assert.ok(shift.length()>1);
+      assert.ok(shift.distanceTo(shift.clone().round())<1e-7,`fractional shadow shift ${shift.toArray()}`);
+    }
+  }
 });
 
 test('scanned Reichstag masonry adds a normal node while procedural finish remains available',async()=>{

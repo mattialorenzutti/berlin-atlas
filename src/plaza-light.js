@@ -44,12 +44,11 @@ export function skyProbe(preset,compact){
 
 // Align relief and roughness with the cut joints in the colour texture.
 // Keep the data linear, including when the source is an sRGB swatch.
-export function relief(map,depth){
+export function relief(map,depth,{roughness=true}={}){
   const {width,height,data}=map.image;
-  const values=new Uint8Array(data.length);
+  const values=roughness?new Uint8Array(data.length):null;
   const normals=new Uint8Array(data.length);
-  for(let k=0;k<values.length;k+=4){
-    const v=data[k];
+  for(let k=0;k<data.length;k+=4){
     // Central differences in texture space, with a wrapped horizontal seam.
     const row=4*width;
     const dx=data[k%row ? k-4 : k+row-4]-data[k%row===row-4 ? k-row+4 : k+4];
@@ -60,24 +59,28 @@ export function relief(map,depth){
     normals[k+1]=128+Math.round(f*dy);
     normals[k+2]=128+Math.round(f*148);
     normals[k+3]=255;
-    values[k]=v;
-    values[k+1]=Math.min(255,220+(210-v)*.6);
-    values[k+3]=255;
+    if(values){
+      values[k]=data[k];
+      values[k+1]=Math.min(255,220+(210-data[k])*.6);
+      values[k+3]=255;
+    }
   }
-  const detail=new THREE.DataTexture(values,width,height);
-  detail.wrapS=map.wrapS;
-  detail.wrapT=map.wrapT;
-  detail.repeat.copy(map.repeat);
-  detail.generateMipmaps=true;
-  detail.minFilter=THREE.LinearMipmapLinearFilter;
-  detail.magFilter=THREE.LinearFilter;
-  detail.anisotropy=map.anisotropy;
-  detail.needsUpdate=true;
-  const normalMap=detail.clone();
-  normalMap.source=new THREE.TextureSource({data:normals,width,height});
-  normalMap.needsUpdate=true;
+  function texture(pixels){
+    const detail=new THREE.DataTexture(pixels,width,height);
+    detail.wrapS=map.wrapS;
+    detail.wrapT=map.wrapT;
+    detail.repeat.copy(map.repeat);
+    detail.generateMipmaps=true;
+    detail.minFilter=THREE.LinearMipmapLinearFilter;
+    detail.magFilter=THREE.LinearFilter;
+    detail.anisotropy=map.anisotropy;
+    detail.needsUpdate=true;
+    return detail;
+  }
   const strength=Math.min(.56,depth*9);
-  return {normalMap,normalScale:new THREE.Vector2(strength,strength),roughnessMap:detail};
+  const result={normalMap:texture(normals),normalScale:new THREE.Vector2(strength,strength)};
+  if(values)result.roughnessMap=texture(values);
+  return result;
 }
 
 // Independent of the night-only pavement bake. Golden hour keeps the sun,

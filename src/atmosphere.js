@@ -1,21 +1,18 @@
 import * as THREE from 'three';
+import {cloudBase,cloudSpan,cloudNoise} from './cloud-field.js';
+import {colorGrade} from './post-processing.js';
 
-// A fixed, repeating field keeps the clouds registered to world directions
-// in both the camera and its mirror, even when switching comparison modes.
-export function cloudNoise(){
-  const data=new Uint8Array(256*256);
-  let seed=1357;
-  for(let i=0;i<data.length;i++){
-    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
-    data[i]=seed>>>24;
-  }
-  const noise=new THREE.DataTexture(data,256,256,THREE.RedFormat);
-  noise.wrapS=noise.wrapT=THREE.RepeatWrapping;
-  noise.generateMipmaps=true;
-  noise.minFilter=THREE.LinearMipmapLinearFilter;
-  noise.magFilter=THREE.LinearFilter;
-  noise.needsUpdate=true;
-  return noise;
+// Retain Three's built-in fog on all surfaces. Pitch affects the path
+// through the low haze layer. Looking straight down keeps the plan clear.
+// Short phone frusta already compress the fade to about 1.5 km.
+export function atmosphericDepth(fog,distance,altitude,setting,mobile){
+  const {smoothstep,lerp}=THREE.MathUtils;
+  const pitch=altitude/Math.max(distance,1);
+  const path=(1-smoothstep(pitch,.58,.92))*(1-smoothstep(altitude,4200,10500));
+  const influence=path*(mobile?smoothstep(distance,140,1800):1);
+  const reach=setting==='late'?5350:setting==='night'?6800:6050;
+  fog.near=lerp(390+distance,75+.79*distance,influence);
+  fog.far=lerp(7800+distance*1.65,reach+distance*1.45,influence);
 }
 
 export function atmosphericSky(background){
@@ -25,62 +22,57 @@ export function atmosphericSky(background){
     vertexShader:`varying vec3 ray;
       void main(){
         ray=position;
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);
+        gl_Position.z=gl_Position.w;
       }`,
     uniforms:{horizon:{value:background},zenith:{value:new THREE.Color()},
       solar:{value:new THREE.Vector3()},glow:{value:new THREE.Color()},
-      noiseMap:{value:noise},evening:{value:0},dark:{value:0}},
+      noiseMap:{value:noise},drift:{value:new THREE.Vector2()},evening:{value:0},dark:{value:0}},
     fragmentShader:`
       varying vec3 ray;
       uniform vec3 horizon,zenith,solar,glow;
       uniform sampler2D noiseMap;
+      uniform vec2 drift;
       uniform float evening,dark;
-      float field(vec2 p){
-        vec2 f=fract(p);
-        return texture2D(noiseMap,(floor(p)+f*f*(3.-2.*f)+.5)/256.).r;
-      }
-      float clouds(vec2 p){
-        mat2 turn=mat2(1.72,1.13,-1.13,1.72);
-        float n=0.,a=.48;
-        for(int i=0;i<6;i++){
-          n+=a*field(p);
-          p=turn*p+19.2;
-          a*=.53;
-        }
-        return n;
-      }
       void main(){
         vec3 v=normalize(ray);
-        float h=max(v.y,0.);
-        float mu=dot(v,solar),s=max(mu,0.);
+        float h=max(v.y,0.),mu=clamp(dot(v,solar),0.,1.);
         float daylight=1.-dark;
-        // Long optical path near the horizon, cool zenith and forward scattering.
-        vec3 top=zenith*mix(vec3(.48,.68,.91),vec3(.22,.32,.62),evening);
-        vec3 sky=mix(horizon,top,1.-exp(-3.9*h));
-        sky+=evening*vec3(.23,.053,.028)*exp(-22.*(h-.17)*(h-.17));
-        float phase=.028/pow(1.64-1.6*mu,1.25);
-        sky+=glow*(phase+.065*(1.+mu*mu)*exp(-3.*h));
-        vec2 p=v.xz/(h+.085);
-        p=mat2(.92,.39,-.39,.92)*p;
-        vec2 uv=p*vec2(2.4,5.9)+vec2(31.,48.);
-        float n=clouds(uv);
-        float opacity=smoothstep(.435,.69,n)*smoothstep(.01,.21,h);
-        vec3 light=mix(vec3(1.,.99,.96),vec3(1.,.59,.32),evening);
-        vec3 shade=mix(vec3(.44,.55,.68),vec3(.46,.33,.39),evening);
-        // Estimate self-shadowing from the cloud field towards the sun.
-        // It lights the sun-facing edges even when the disc is off screen.
-        vec2 sunward=mat2(.92,.39,-.39,.92)*solar.xz;
-        float ridge=n-clouds(uv+.32*sunward*vec2(1.,2.45));
-        float body=smoothstep(.48,.79,n-.46*ridge);
+        // Anchor every view to the same colour as fully fogged geometry.
+        float air=smoothstep(0.,.13,h);
+        vec3 top=zenith*mix(vec3(.32,.57,.92),vec3(.21,.31,.61),evening);
+        vec3 sky=mix(horizon,top,1.-exp(-4.5*h));
+        float phase=.021/pow(1.57-1.54*mu,1.24);
+        sky+=air*(glow*(phase+.17*pow(mu,240.))
+          +evening*vec3(.235,.049,.042)*exp(-27.*(h-.155)*(h-.155))
+          +dark*vec3(.014,.005,.002)*exp(-11.*h));
+
+        // Two heights within the lower deck give its sunlit shoulders
+        // some depth at grazing angles. A higher layer shears in the wind.
+        vec2 slope=v.xz/max(.052,h);
+        vec2 p=drift+(cameraPosition.xz+slope*max(900.,${cloudBase}.0-cameraPosition.y))/${cloudSpan}.0;
+        vec4 base=texture2D(noiseMap,p);
+        vec4 crest=texture2D(noiseMap,p+slope*.007);
+        float edge=texture2D(noiseMap,p*4.1).g-.54;
+        float upstream=texture2D(noiseMap,p+solar.xz*(.012/max(.32,solar.y))).a;
+        float ice=texture2D(noiseMap,drift*1.35+vec2(.53,.24)+slope*.31).b;
+        // Fold fine edges back into the broad mass near the horizon.
+        float detail=smoothstep(.085,.42,h);
+        float density=mix(base.a,max(base.r,crest.r-.054)+edge*.17,detail);
+        float opacity=smoothstep(.543,.7,density)*smoothstep(.034,.295,h)
+          *(1.-smoothstep(950.,${cloudBase}.0,cameraPosition.y));
+        float ridge=density-upstream;
+        float body=smoothstep(.54,.78,base.a*.58+upstream*.42-.35*ridge+.08*edge);
+        vec3 light=mix(vec3(1.04,1.03,1.),vec3(1.19,.59,.32),evening);
+        vec3 shade=mix(vec3(.31,.413,.56),vec3(.31,.218,.339),evening);
+        float silver=smoothstep(.026,.19,ridge);
         vec3 cloud=mix(light,shade,body);
-        cloud+=glow*(.24*pow(s,4.)+phase*.42+.34*smoothstep(.03,.23,ridge));
-        vec2 cirrusUV=p*vec2(1.8,12.)+vec2(3.,8.);
-        float wisps=smoothstep(.49,.82,clouds(cirrusUV))*smoothstep(.08,.48,h);
-        sky=mix(sky,light,.15*wisps*daylight);
-        sky=mix(sky,mix(cloud,vec3(.037,.055,.102),dark),opacity*mix(.76,.42,dark));
-        sky+=vec3(.022,.010,.005)*dark*exp(-11.*h);
-        float disc=smoothstep(.99992,.99998,s);
-        sky+=glow*disc*daylight*(1.-opacity);
+        cloud+=glow*(phase*.34+silver*(.19+.59*pow(mu,6.)));
+        float wisps=smoothstep(.535,.8,ice)*smoothstep(.05,.5,h);
+        sky=mix(sky,light,.24*wisps*daylight);
+        sky=mix(sky,mix(cloud,vec3(.046,.061,.098),dark),opacity*mix(.92,.45,dark));
+        float disc=smoothstep(.999935,.999989,mu);
+        sky+=glow*disc*daylight*(1.-opacity)*1.45;
         gl_FragColor=vec4(sky,1.);
         #include <colorspace_fragment>
       }`
@@ -161,13 +153,25 @@ const blur=`
 const composite=`
   varying vec2 st;
   uniform sampler2D source,depthMap,volume,halo;
-  uniform vec2 stepUV;
+  uniform vec2 stepUV,pixel;
   uniform mat4 inverseProjection;
-  uniform vec3 tint;
+  uniform vec3 tint,grade;
   uniform float gain;
   uniform bool printLook;
   void main(){
     vec3 c=texture2D(source,st).rgb;
+    const vec3 weightsRGB=vec3(.2126,.7152,.0722);
+    #ifdef MOTION
+    // During reduced-resolution motion MSAA is off. Blend only diagonal
+    // edges with significant contrast, using the source pixel footprint.
+    vec3 n=texture2D(source,st+vec2(0.,pixel.y)).rgb;
+    vec3 s=texture2D(source,st-vec2(0.,pixel.y)).rgb;
+    vec3 e=texture2D(source,st+vec2(pixel.x,0.)).rgb;
+    vec3 w=texture2D(source,st-vec2(pixel.x,0.)).rgb;
+    vec2 gradient=abs(vec2(dot(n-s,weightsRGB),dot(e-w,weightsRGB)));
+    float diagonal=min(gradient.x,gradient.y);
+    c=mix(c,(n+s+e+w)*.25,.39*smoothstep(.03,.18,diagonal));
+    #endif
     #ifdef VOLUMETRIC
     float depth=texture2D(depthMap,st).r;
     vec4 eye=inverseProjection*vec4(st*2.-1.,2.*depth-1.,1.);
@@ -188,11 +192,10 @@ const composite=`
     #ifndef MOTION
     c+=gain*texture2D(halo,st).rgb*(1.-c);
     #endif
-    // Gentle contrast around middle grey, preserving black and white.
-    float luminance=dot(c,vec3(.2126,.7152,.0722));
-    c+=.45*c*(1.-c)*(luminance-.28);
+    float luminance=dot(c,weightsRGB);
     if(printLook){
       // A warm silver print with a soft toe and a stable fine grain.
+      c+=.45*c*(1.-c)*(luminance-.28);
       float grey=dot(c,vec3(.29,.61,.10));
       float paper=.008+pow(grey,1.13)/(.84+.30*grey);
       vec2 r=st-.5;
@@ -200,6 +203,12 @@ const composite=`
       c=mix(paper*vec3(1.065,.978,.815),c,.12);
       c*=1.-.34*dot(r,r);
       c+=grain*.056*sqrt(max(paper,0.));
+    }else{
+      float chroma=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b));
+      vec3 warmth=mix(vec3(-.078,.002,.095),vec3(.052,.009,-.042),smoothstep(.025,.52,luminance));
+      vec3 curve=(luminance-.32)*grade.x+warmth*grade.z;
+      float sat=grade.y*(1.-smoothstep(.05,.48,chroma));
+      c=clamp(c+c*(1.-c)*curve+(c-luminance)*sat,0.,1.);
     }
     gl_FragColor=vec4(c,1.);
     #include <colorspace_fragment>
@@ -228,7 +237,7 @@ export function lightPass(renderer,sun,compact,rays=true,motion=false){
   const extract=make(highlights,{source:frame.texture,pixel:new THREE.Vector2(),threshold:0});
   const smooth=make(blur,{source:null,delta:new THREE.Vector2()});
   const finish=make(composite,{...common,source:frame.texture,volume:volume?.texture,halo:bright.texture,
-    stepUV:new THREE.Vector2(),tint:new THREE.Color(),gain:0,printLook:false});
+    stepUV:new THREE.Vector2(),pixel:new THREE.Vector2(),grade:new THREE.Vector3(),tint:new THREE.Color(),gain:0,printLook:false});
   if(rays && renderer.shadowMap.type===THREE.BasicShadowMap)trace.defines.MANUAL_DEPTH=1;
   if(rays)finish.defines.VOLUMETRIC=1;
   if(motion)finish.defines.MOTION=1;
@@ -274,6 +283,8 @@ export function lightPass(renderer,sun,compact,rays=true,motion=false){
         draw(smooth,bright);
       }
       finish.uniforms.printLook.value=print;
+      colorGrade(finish.uniforms.grade.value,setting);
+      if(motion)finish.uniforms.pixel.value.set(1/w,1/h);
       finish.uniforms.gain.value=night ? .32 : .135;
       draw(finish,previous);
     }finally{

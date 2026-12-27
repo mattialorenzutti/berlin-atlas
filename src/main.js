@@ -23,6 +23,7 @@ import {historicSquare} from './historic-square.js';
 import {civicSquare} from './civic-square.js';
 import {setupMapControls} from './map-controls.js';
 import {lighting,renderRatio,avenueHorizon} from './lighting.js';
+import {atmosphericDepth} from './atmosphere.js';
 import {roadFinish as sharedRoad} from './street.js';
 import {palaceFront} from './square.js';
 import {buildNorth} from './north.js';
@@ -170,6 +171,7 @@ const faceMaterial=(color)=>{const g=new THREE.BoxGeometry(1,1,1);const shades=[
 const cityGeo=faceMaterial('#98989a');
 const defaultMat=new THREE.MeshBasicMaterial({vertexColors:true}), conflictMat=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide}), compareMat=new THREE.MeshBasicMaterial({color:'#ff644d',side:THREE.DoubleSide});
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(350000,350000),new THREE.MeshBasicMaterial({color:'#19191b',depthWrite:false}));ground.rotation.x=-Math.PI/2;ground.position.y=-.2;ground.renderOrder=-6;scene.add(ground);
+ground.userData.cityGround=true;
 const plannedMat=new THREE.MeshBasicMaterial({vertexColors:true});
 // Standalone June–July study. Normal year links retain the February footprint.
 const tamms=query.get('variant')==='tamms';
@@ -865,7 +867,9 @@ async function load(){
   startupProgress(10,'Loading city data');
   await paintStartup();
   setMode(mode);
-  addTrees(details,streamRedraw,warn,southPark.setRows,!!trial,mapMode).then(update=>{trees=update;refreshView()}).catch(warn);
+  // Reserve detailed street trees for the closest municipal records.
+  const streetLimit=trial?64:mapMode?6:16;
+  addTrees(details,streamRedraw,warn,southPark.setRows,streetLimit,mapMode).then(update=>{trees=update;refreshView()}).catch(warn);
   const landscape=fullTerrain??terrainData().catch(warn);
   landscape.then(refreshView);
   try{
@@ -1190,7 +1194,7 @@ renderer.setAnimationLoop(time=>{
     return;
   }
   dirty=false;
-  if(animate)sceneSeconds+=Math.min(.2,Math.max(0,time-(lastSceneTime??time))*.001);
+  if(animate || waves)sceneSeconds+=Math.min(.2,Math.max(0,time-(lastSceneTime??time))*.001);
   lastSceneTime=time;
   const adaptive=!trial && lightSetting!=='flat' && !currentTest && !document.hidden;
   const {gpu:gpuMs,quality,pressure}=budget.sample(time,adaptive && moving,resolution.scale());
@@ -1208,12 +1212,15 @@ renderer.setAnimationLoop(time=>{
   }
   const distance=controls.getDistance();
   const aerialPerspective=mode==='germania' && lightSetting!=='flat';
-  scene.fog.near=(aerialPerspective?390:7000)+distance;
-  scene.fog.far=(aerialPerspective?7800:17000)+distance*1.65;
   camera.far=19000+distance*1.65;
   // At street level the skyline fades before the far clip. Bound the city
   // pass even when switching from portrait to landscape mid-walk.
   const mobileSkyline=touch.matches && !trial && aerialPerspective;
+  if(aerialPerspective)atmosphericDepth(scene.fog,distance,camera.position.y,lightSetting,mobileSkyline);
+  else{
+    scene.fog.near=7000+distance;
+    scene.fog.far=17000+distance*1.65;
+  }
   if(mobileSkyline){
     const fade=THREE.MathUtils.smoothstep(distance,140,1800);
     camera.far=THREE.MathUtils.lerp(1450+distance*2,camera.far,fade);
@@ -1278,7 +1285,7 @@ renderer.setAnimationLoop(time=>{
   applyPortico?.(paving.porticoMode,lightSetting);
   try{
     const draw=(motion,ratio)=>renderLight(camera,controls.target,lightSetting,occlusion,mode==='germania',breezeOnly,civic.group.visible,paving.rays,
-      historic.group.visible && printLook,motion,ratio,quality,animate?sceneSeconds:0);
+      historic.group.visible && printLook,motion,ratio,quality,animate || waves?sceneSeconds:0);
     // Compile the reduced resolution pipeline behind the loader. The last
     // draw must still use the actual camera state and full idle effects.
     if(mapMode && !gpu && !city && adaptive){

@@ -27,7 +27,8 @@ function poolVisibility(mesh){
   return camera=>{
     camera.updateMatrixWorld();
     mesh.updateWorldMatrix(true,false);
-    frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),
+      camera.coordinateSystem,camera.reversedDepth);
     let distance=Infinity;
     for(const basin of mesh.userData.poolBounds){
       bounds.copy(basin).applyMatrix4(mesh.matrixWorld);
@@ -35,6 +36,14 @@ function poolVisibility(mesh){
     }
     return distance;
   };
+}
+
+// One mirror covers all four basins. Use the nearest visible edge instead
+// of the garden centre, and switch to reflected sky before the aerial view.
+export const mirrorNear=100,mirrorFar=180;
+export function poolReflection(mesh){
+  const distance=poolVisibility(mesh);
+  return camera=>1-THREE.MathUtils.smoothstep(distance(camera),mirrorNear,mirrorFar);
 }
 
 // Wake the renderer only for nearby water in the main camera. The
@@ -72,7 +81,7 @@ export function mirroredView(source,mirror,height=pool.y){
 const fragmentShader=`
   uniform sampler2D reflection;
   uniform vec2 viewport,extent;
-  uniform vec3 skyTint;
+  uniform vec3 skyTint,zenith,solar,sunTint;
   uniform float strength,waveTime,night;
   varying vec2 metres,basin;
   varying vec3 sight;
@@ -92,16 +101,25 @@ const fragmentShader=`
     // Lower-frequency ripples remain visible past the short-wave cutoff.
     float swell=sin(3.8*z+.9*x-.92*t+sin(1.7*x-2.2*z+.42*t));
     slope+=vec2(.22*sin(x-1.5*z+.73*t),.65*swell)*(1.-smoothstep(.12,.8,footprint));
-    st+=.0032*slope*smoothstep(.39,2.1,edge);
+    slope*=smoothstep(.39,2.1,edge);
+    st+=.0032*slope;
     vec3 reflected=texture2D(reflection,st).rgb;
-    float grazing=1.-clamp(normalize(sight).y,0.,1.);
-    float fresnel=.085+.9*pow(grazing,3.2);
+    vec3 eye=normalize(sight);
+    vec3 n=normalize(vec3(-.025*slope.x,1.,-.025*slope.y));
+    float fresnel=.065+.9*pow(1.-clamp(dot(eye,n),0.,1.),3.8);
+    vec3 ray=reflect(-eye,n);
+    vec3 sky=mix(skyTint,zenith,smoothstep(0.,.82,ray.y))*.78;
+    float sheen=max(0.,dot(n,normalize(eye+solar)));
+    vec3 sun=sunTint*(.14*pow(sheen,96.)+.46*pow(sheen,640.)*calm);
     // A longer, filtered swell still reads from the plaza galleries.
     float swellMask=1.-smoothstep(1.2,3.8,footprint);
     float ripple=sin(.51*z+.16*x-t*.59+sin(.37*x-.24*z)) * swellMask;
     vec3 bed=mix(skyTint*vec3(.047,.115,.138),vec3(.009,.034,.048),night);
     bed*=.72+.28*smoothstep(.2,4.,edge);
-    vec3 water=mix(bed,mix(skyTint*.23,reflected,strength),fresnel)*(.97+.055*ripple);
+    // A near pool leaving the frame must not change a distant pool's tint.
+    float localStrength=1.-smoothstep(${mirrorNear.toFixed(1)},${mirrorFar.toFixed(1)},length(sight));
+    vec3 reflectionColor=mix(sky,reflected*vec3(.87,.95,.99),min(strength,localStrength));
+    vec3 water=mix(bed,reflectionColor,fresnel)*(.97+.055*ripple)+sun;
     // Light spill from the real columns at ±54 / ±159 m, and from the
     // narrow inset along the short return facing the central promenade.
     float across=min(abs(abs(x)-54.),abs(abs(x)-159.));
@@ -109,13 +127,11 @@ const fragmentShader=`
     float glint=exp(-.0042*across*across-.033*alongLamp*alongLamp);
     float strip=exp(-.55*abs(abs(z)-10.));
     water+=night*vec3(1.,.66,.32)*(.12*glint+.065*strip)*(.88+.12*ripple);
+    // The water stops at the modelled coping. Keep just the narrow dark
+    // overflow slot, fading it as the opening becomes subpixel.
     float aa=max(.003,fwidth(edge));
-    // A narrow dark overflow slot and a light cut-stone border, at grade.
-    float along=clearance.x<clearance.y?basin.y:basin.x;
-    float joint=abs(fract(along*.5+.5)-.5);
-    vec3 stone=skyTint*vec3(.52,.47,.40)*(.75+.25*smoothstep(0.,.005,joint));
-    vec3 rim=mix(stone,bed*.3,smoothstep(.32-aa,.32+aa,edge));
-    gl_FragColor=vec4(mix(rim,water,smoothstep(.39-aa,.39+aa,edge)),1.);
+    float slot=(1.-smoothstep(.07-aa,.07+aa,edge))*(1.-smoothstep(.07,.25,aa));
+    gl_FragColor=vec4(mix(water,bed*.3,slot),1.);
     #include <colorspace_fragment>
   }
 `;
@@ -132,9 +148,10 @@ export function poolPass(renderer,scene,mesh,objects,compact){
     samples:Math.min(renderer.capabilities?.maxSamples??0,compact?0:4)
   });
   const size=new THREE.Vector2(1,1),centre=new THREE.Vector3();
-  const distanceToVisiblePool=poolVisibility(mesh);
+  const reflectionStrength=poolReflection(mesh);
   const uniforms={
     waveTime:mesh.userData.waveTime,viewport:{value:size},extent:{value:mesh.userData.poolExtent},
+    zenith:{value:new THREE.Color()},solar:{value:new THREE.Vector3()},sunTint:{value:new THREE.Color()},
     night:{value:0},skyTint:{value:new THREE.Color()},strength:{value:0},reflection:{value:target.texture}
   };
   const plain=mesh.material;
@@ -160,11 +177,12 @@ export function poolPass(renderer,scene,mesh,objects,compact){
   }
   function capture(camera,preset,setting,beforeRender,scale=1){
     if(mesh.material===plain || !mesh.visible || !mesh.parent?.visible)return false;
-    const distance=distanceToVisiblePool(camera);
-    if(!Number.isFinite(distance))return false;
     uniforms.night.value=Number(setting==='night');
     uniforms.skyTint.value.set(preset.horizon);
-    uniforms.strength.value=1-THREE.MathUtils.smoothstep(distance,115,220);
+    uniforms.zenith.value.set(preset.zenith);
+    uniforms.solar.value.fromArray(preset.dir).normalize();
+    uniforms.sunTint.value.set(setting==='night'?0:preset.sun);
+    uniforms.strength.value=reflectionStrength(camera);
     if(!uniforms.strength.value)return false;
     renderer.getDrawingBufferSize(size).multiplyScalar(scale).ceil();
     // Asynchronous stone maps and the materials toggle also change the reflected scene.

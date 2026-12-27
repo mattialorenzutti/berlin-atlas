@@ -7,7 +7,8 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {parkTrees,surfaces,surfaces2026,linkTrees,sharedTrees,seats,lights,promenadeTrees} from './tiergarten-plan.js';
 export {parkTrees};
 import {plantGrove} from './grove.js';
-import {surface,roadFinish} from './street.js';
+import {surface,roadFinish,sidewalkFinish} from './street.js';
+import {meadowFinish} from './meadow.js';
 
 // A short guard on the waterside of the west landing, open at the walk.
 function westLanding(modern){
@@ -74,12 +75,12 @@ export function southApproach(parent){
   parent.add(group);
   const woods=parkWoods(group),rest=parkFurniture(group);
   const palette={
-    apron:[0xc4bca9,'stone'],
-    walkBorder:[0x988d79,'stone'],crossing:[0x8e8980,'stone'],lawn:[0x5e804b],
-    inlay:[0xa25838],mark:[0xf4eddc],stone:[0xd1c5ae,'stone'],edge:[0x9a907f,'stone'],grass:[0x708650],
-    park:[0x305342],plinth:[0x938979],street:[0x766f66,'asphalt'],fillet:[0x766f66,'asphalt'],
-    divider:[0xd1c5ae,'stone'],ring:[0x766f66,'asphalt'],yard:[0xb5aa95,'stone'],
-    junction:[0x85837e,'asphalt'],threshold:[0xa9a090,'stone'],path:[0xb4ac91,'stone']
+    apron:[0xc4bca9,'slabs'],
+    walkBorder:[0x988d79,'stone'],crossing:[0x8e8980,'slabs'],lawn:[0x5e804b,'meadow',0x719554],
+    inlay:[0xa25838],mark:[0xf4eddc],stone:[0xd1c5ae,'slabs'],edge:[0x9a907f,'stone'],grass:[0x708650,'meadow',0x829758],
+    park:[0x305342,'meadow',0x45634a],plinth:[0x938979],street:[0x766f66,'asphalt'],fillet:[0x766f66,'asphalt'],
+    divider:[0xd1c5ae,'stone'],ring:[0x766f66,'asphalt'],yard:[0xb5aa95,'slabs'],
+    junction:[0x85837e,'asphalt'],threshold:[0xa9a090,'slabs'],path:[0xb4ac91,'stone']
   };
   const batches=new Map();
   const furniture=promenadeFurniture();
@@ -110,15 +111,21 @@ export function southApproach(parent){
     const {uv,position}=g.attributes;
     if(rise)for(let i=0;i<position.count;i++)
       position.setY(i,rise(position.getX(i),position.getZ(i))-y);
-    const road=palette[kind][1]==='asphalt',scale=road?1:.25;
-    for(let i=0;i<uv.count;i++)uv.setXY(i,position.getX(i)*scale,position.getZ(i)*(road?-scale:scale));
+    const texture=palette[kind][1],metres=texture==='asphalt'||texture==='slabs'||texture==='meadow';
+    for(let i=0;i<uv.count;i++)uv.setXY(i,position.getX(i)*(metres?1:.25),position.getZ(i)*(metres?-1:.25));
     const key=kind+phase;
     if(!batches.has(key))batches.set(key,{kind,phase,pieces:[]});
     batches.get(key).pieces.push(g.translate(0,y,0));
   }
-  const finishes=[];
+  const finishes=[],grain=surface('stone'),flatWalk=grain.clone();
+  flatWalk.repeat.set(.25,-.25);
+  const byKind={},finish={
+    meadow:meadowFinish,asphalt:roadFinish,
+    slabs:color=>sidewalkFinish(color,flatWalk),
+    stone:color=>new THREE.MeshBasicMaterial({color,map:grain})
+  };
   for(const {kind,phase,pieces} of batches.values()){
-    const [color,texture]=palette[kind];
+    const [color,texture,tint]=palette[kind];
     const material=new THREE.MeshBasicMaterial({color:kind==='junction'?0x978f80:color});
     const mesh=new THREE.Mesh(mergeGeometries(pieces),material);
     mesh.name=kind;
@@ -128,7 +135,10 @@ export function southApproach(parent){
     }
     mesh.userData.noSunCast=true;
     group.add(mesh);
-    if(texture)finishes.push([mesh,material,texture==='asphalt'?roadFinish():new THREE.MeshBasicMaterial({color,map:surface(texture)})]);
+    if(texture){
+      byKind[kind]??=finish[texture](color,tint);
+      finishes.push([mesh,material,byKind[kind]]);
+    }
   }
   const trees=new THREE.Group(),local=new THREE.Vector3();
   trees.position.y=-.06;

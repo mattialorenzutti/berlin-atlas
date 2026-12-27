@@ -7,6 +7,7 @@ import {lamps} from './promenade.js';
 import {museumEntrance,museumBlocked} from './museum.js';
 import {plantGrove} from './grove.js';
 import {reflectingPool} from './reflecting-pool.js';
+import {copingMaterial,copingStrip} from './pool-coping.js';
 
 const z0=forecourt.z,pi=Math.PI;
 export const historicLights=[];
@@ -177,8 +178,8 @@ function pavilion(root){
   for(const {x,z,w,d} of gardens){
 
     for(const sign of [-1,1]){
-      edges.box(x+sign*(w/2-.5),.65,z,1,.16,d,stone);
-      edges.box(x,.65,z+sign*(d/2-.5),w-2,.16,1,stone);
+      edges.add(copingStrip(1,d).translate(x+sign*(w/2-.5),.65,z),stone);
+      edges.add(copingStrip(w-2,1).translate(x,.65,z+sign*(d/2-.5)),stone);
     }
     const s=Math.sign(x);
     for(let j=-2;j<=2;j++){
@@ -191,7 +192,7 @@ function pavilion(root){
     strip.box(x,.73,z-Math.sign(z-z0)*(d/2-.46),w-2,.045,.11,0xffdb91);
   }
   const coping=edges.done('Water gardens · stone coping');
-  coping.material.sunlit=new T.MeshStandardMaterial({vertexColors:true,roughness:.86});
+  coping.material.sunlit=copingMaterial();
   const islandSoil=soil.done('Water gardens · raised planting soil');
   islandSoil.material.sunlit=new T.MeshStandardMaterial({vertexColors:true,roughness:1});
   const sedges=islandPlanting(root,positions);

@@ -1,6 +1,6 @@
 import {parkTrees} from './tiergarten-plan.js';
 import {woodBarriers} from './park-woods.js';
-import {streetGrove,canopyOptions} from './grove.js';
+import {streetGrove,streetHabit,canopyOptions} from './grove.js';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {conflicts} from './scenario.js';
@@ -44,16 +44,46 @@ export function parkTreeOverlap(x,z){
   return nearbyPlanting.get(key(u,v))?.some(([a,b])=>(u-a)**2+(v-b)**2<25)??false;
 }
 
-function colorFaces(geometry,color){
-  const g=geometry.index?geometry.toNonIndexed():geometry;
-  const normals=g.attributes.normal, colors=[];
-  const ink=new THREE.Color(color);
-  for(let i=0;i<normals.count;i++){
-    const tone=.65+.31*normals.getY(i)-.16*normals.getX(i);
-    colors.push(ink.r*tone,ink.g*tone,ink.b*tone);
+function treeShapes(){
+  // The whole tree shares the leaf tint. Counter its green cast on the
+  // trunk and sample the opaque centre of the canopy texture.
+  const trunk=new THREE.CylinderGeometry(.035,.05,.5,5,1,true).translate(0,.25,0);
+  const {uv}=trunk.attributes,wood=[];
+  for(let i=0;i<uv.count;i++){
+    uv.setXY(i,.5,.5);
+    wood.push(.86,.35,.75);
   }
-  g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
-  return g;
+  trunk.setAttribute('color',new THREE.Float32BufferAttribute(wood,3));
+
+  function tuft(a,tilt,r,y,w,h){
+    const g=new THREE.PlaneGeometry(w,h).rotateX(tilt).translate(0,y,r).rotateY(a);
+    const {position,normal}=g.attributes,v=new THREE.Vector3(),colours=[];
+    for(let i=0;i<position.count;i++){
+      v.fromBufferAttribute(position,i);
+      // A cooler, sheltered underside and warmer upper leaves. Bend the
+      // normals around the whole crown so the sun can move independently.
+      const sky=THREE.MathUtils.smoothstep(v.y,.2,1);
+      const light=.55+.58*sky;
+      colours.push(light*(.82+.26*sky),light,light*(1.15-.25*sky));
+      v.y=(v.y-.46)*1.6;
+      v.normalize();
+      normal.setXYZ(i,v.x,v.y,v.z);
+    }
+    g.setAttribute('color',new THREE.Float32BufferAttribute(colours,3));
+    return g;
+  }
+  // Keep the same four primary lobes through the tile swap. The two
+  // pitched caps overlap off-centre so a top view retains a broken edge.
+  const crown=[
+    tuft(.25,-.27,.04,.61,1.08,.9),tuft(1.79,-.32,.025,.63,1,.86),
+    tuft(1.37,-1.23,.11,.8,.94,.83),tuft(4.32,-1.03,.17,.69,.83,.73)
+  ];
+  const skirt=Array.from({length:6},(_,i)=>
+    tuft(2.4*i,-.31-.12*(i%3),.22+.04*(i%2),.49+.057*(i%4),.66,.53));
+  return {
+    simple:mergeGeometries(crown).toNonIndexed(),
+    full:mergeGeometries([trunk,...crown,...skirt]).toNonIndexed()
+  };
 }
 
 function treeAt(data,tile,i){
@@ -90,7 +120,7 @@ async function treeData(url){
   return {data,index,...parkRows(index,data)};
 }
 
-export async function addTrees(scene,redraw,warn,onPark,detailed=false,mobile=false){
+export async function addTrees(scene,redraw,warn,onPark,streetLimit=0,mobile=false){
   const root=(import.meta.env?.BASE_URL ?? '/')+'data/';
   let all;
   const legacy=()=>all ??=treeData(root+'trees.bin');
@@ -110,33 +140,11 @@ export async function addTrees(scene,redraw,warn,onPark,detailed=false,mobile=fa
     if(packs.size>12)packs.delete(packs.keys().next().value);
     return request;
   }
-  const trunk=colorFaces(new THREE.CylinderGeometry(.035,.05,.5,5,1,true).translate(0,.25,0),'#897961');
-  // The trunk shares the canopy material and samples its solid centre.
-  for(let i=0;i<trunk.attributes.uv.count;i++)trunk.attributes.uv.setXY(i,.5,.5);
-  function tuft(a,tilt,r,y,w,h){
-    const g=new THREE.PlaneGeometry(w,h).rotateX(tilt).rotateY(a)
-      .translate(r*Math.cos(a),y,r*Math.sin(a));
-    const {position,normal}=g.attributes,v=new THREE.Vector3();
-    for(let i=0;i<position.count;i++){
-      v.fromBufferAttribute(position,i);
-      v.y-=.48;
-      v.normalize();
-      normal.setXYZ(i,v.x,v.y,v.z);
-    }
-    return colorFaces(g,'#819e51');
-  }
-  const full=mergeGeometries([trunk,...Array.from({length:10},(_,i)=>{
-    const a=i*2.4;
-    if(i<5)return tuft(a,.32,.22,.54,.75,.61);
-    if(i<8)return tuft(a,-.36,.12,.75,.74,.61);
-    return tuft(a,-1.45,0,i===8?.49:.81,1,.98);
-  })]);
-  const simple=mergeGeometries([0,1,2].map(i=>tuft(i*Math.PI/3,.18,0,.61,1.15,.9))
-    .concat(tuft(0,-1.48,0,.66,1.12,1.12)));
+  const {simple,full}=treeShapes();
   const material=new THREE.MeshBasicMaterial(canopyOptions());
   material.sunlit=new THREE.MeshLambertMaterial(canopyOptions());
-  const streets=detailed?streetGrove(scene):null;
-  const open=new Map(),matrix=new THREE.Matrix4(),tint=new THREE.Color();
+  const streets=streetLimit?streetGrove(scene,streetLimit):null;
+  const open=new Map(),matrix=new THREE.Matrix4(),tint=new THREE.Color(),scale=new THREE.Vector3();
   const sphere=new THREE.Sphere(new THREE.Vector3(),190);
   const range=mobile?420:900,limit=64;
   let wanted=new Set();
@@ -158,18 +166,20 @@ export async function addTrees(scene,redraw,warn,onPark,detailed=false,mobile=fa
     const mesh=new THREE.InstancedMesh(simple,material,source.n);
     let kept=0,removed=source.n;
     const rows=[];
-    function place(j,slot,[x,z,h,d]){
-      mesh.setMatrixAt(slot,matrix.makeScale(d,h,d).setPosition(x,0,z));
-      mesh.setColorAt(slot,tint.setScalar(.72+((j*17)%31)/70));
+    function place(slot,[x,z,h,d]){
+      const {seed}=streetHabit(x,z,tint);
+      matrix.makeRotationY(seed*.73).scale(scale.set(d,h,d));
+      mesh.setMatrixAt(slot,matrix.setPosition(x,0,z));
+      mesh.setColorAt(slot,tint);
     }
     for(let j=0;j<source.n;j++){
       const i=source.start+j*6;
       if(records.has(i)){rows.push(j);continue}
       const tree=treeAt(data,source,i),[x,z,,d]=tree;
-      place(j,(conflicts(x,z,d,d)||parkTreeOverlap(x,z))?--removed:kept++,tree);
+      place((conflicts(x,z,d,d)||parkTreeOverlap(x,z))?--removed:kept++,tree);
     }
     // Instance order allows switching year without reloading or doubling trunks.
-    rows.forEach((j,k)=>place(j,kept+k,treeAt(data,source,source.start+j*6)));
+    rows.forEach((j,k)=>place(kept+k,treeAt(data,source,source.start+j*6)));
     mesh.computeBoundingSphere();
     mesh.count=count(source,kept,rows.length);
     mesh.geometry=tile.near?full:simple;

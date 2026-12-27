@@ -1,6 +1,6 @@
 import {fetchPack} from './geographic-pack.js';
-import {Box3,BufferAttribute,BufferGeometry,DoubleSide,Frustum,Group,Matrix4,Mesh,MeshBasicMaterial,Vector3} from 'three';
-import {landscapePalette,landscapeVertices} from './geography.js';
+import {Box3,BufferAttribute,BufferGeometry,Frustum,Group,Matrix4,Mesh,Vector3} from 'three';
+import {landscapeMaterial,landscapePalette,landscapeVertices} from './geography.js';
 import {markWater,waterBounds} from './water-geometry.js';
 
 export function decodeTerrain(buffer){
@@ -42,8 +42,9 @@ export async function loadTerrain({land,camera,controls,redraw,warn,waterways}){
   const regions=manifest.map(([id,x0,z0,x1,z1])=>({
     id,bounds:new Box3(new Vector3(x0,-.15,z0),new Vector3(x1,0,z1))
   }));
-  const materials=Object.values(landscapePalette).map(color=>new MeshBasicMaterial({color,side:DoubleSide,depthWrite:false}));
+  const materials=Object.keys(landscapePalette).map(landscapeMaterial);
   const layer=new Group();
+  const waterTiles={};
   const ready=new Map(),pending=new Map(),failed=new Map(),waiting=new Set();
   let wanted, residentBytes=0, initial=true;
   let resolveInitial,rejectInitial;
@@ -62,6 +63,7 @@ export async function loadTerrain({land,camera,controls,redraw,warn,waterways}){
       const mesh=new Mesh(geometry,materials[index]);
       mesh.renderOrder=index-5;
       if(index===2){
+        if(tile!==overview)geometry.userData.waterTiles=waterTiles;
         markWater(mesh,'river',flow);
         mesh.userData.waterBounds=waterBounds(vertices);
       }

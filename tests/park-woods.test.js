@@ -3,6 +3,27 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {parkWoods,woodBarriers} from '../src/park-woods.js';
 import {parkTrees,trees2026,surfaceHeight} from '../src/tiergarten-plan.js';
+import {canopyOptions} from '../src/grove.js';
+
+test('shrubs use layered leaf cutouts at both distances and reuse the tree textures',()=>{
+  const parent=new THREE.Group();
+  parkWoods(parent);
+  const [root]=parent.children;
+  for(const near of [true,false]){
+    const shrub=root.getObjectByName('Tiergarten · shrub thickets · '+(near?'near':'far'));
+    const {geometry,material}=shrub;
+    const tree=root.getObjectByName('Oak crown 0');
+    assert.ok(material.map && material.map===(near?tree.material.map:canopyOptions().map));
+    assert.ok(material.alphaTest>0 && !material.transparent);
+    assert.equal(material.sunlit.map,material.map);
+    assert.equal(material.sunlit.side,THREE.DoubleSide);
+    const {data,width}=material.map.image;
+    assert.ok(data[4*(width*width/2+width/2)+3]/255>=material.alphaTest);
+    assert.ok(geometry.attributes.uv.count===geometry.attributes.position.count);
+    assert.ok((geometry.index??geometry.attributes.position).count/3<=(near?880:140));
+    assert.ok(geometry.attributes.normal.array.every(Number.isFinite));
+  }
+});
 
 test('both woodland editions keep additional trunks off paths and away from existing trees',()=>{
   const historic=woodBarriers(false),modern=woodBarriers(true);

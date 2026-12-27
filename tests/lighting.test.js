@@ -155,6 +155,10 @@ test('plaza shadows and reflected skylight follow the preset and reuse the probe
   camera.position.x+=2000;
   draw(camera,target,'day',false,true);
   assert.equal(finish.envMapIntensity,0);
+  finish.userData.asphalt=true;
+  draw(camera,target,'day',false,true);
+  assert.equal(finish.envMap,day);
+  assert.ok(finish.envMapIntensity>0 && finish.envMapIntensity<.2);
   assert.ok(sun.position.equals(direction));
 });
 

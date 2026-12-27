@@ -1,13 +1,14 @@
 import {MeshStandardNodeMaterial,MeshLambertNodeMaterial,MeshBasicNodeMaterial,AdditiveBlending,DoubleSide} from 'three/webgpu';
 import {attribute,uniform,vec2,vec3,vec4,normalWorld,positionLocal,positionGeometry,positionWorld,
-  cameraWorldMatrix,texture,uv,sin,atan,mix,smoothstep,materialColor,dot,min,fwidth} from 'three/tsl';
+  cameraWorldMatrix,texture,uv,sin,atan,mix,smoothstep,materialColor,diffuseColor,dot,min,fwidth} from 'three/tsl';
 import {AXIS_ANGLE,AXIS_ORIGIN} from './alignment.js';
+import {cloudBase,cloudSpan} from './cloud-field.js';
 
 // Sample the same cloud field as the sky, displaced along the solar ray.
-export function cloudShade(noise,sun,clock,dark){
-  const sheet=positionWorld.xz.sub(sun.xz.mul(positionWorld.y.div(sun.y.max(.2))));
-  const st=sheet.add(vec2(1460,22)).div(vec2(46080,29696)).add(clock.mul(vec2(.00032,.00009)));
-  return smoothstep(.31,.78,texture(noise,st).level(0).r).mul(.22).mul(dark.oneMinus()).oneMinus();
+export function cloudShade(noise,sun,drift,dark){
+  const sheet=positionWorld.xz.add(sun.xz.mul(positionWorld.y.negate().add(cloudBase).div(sun.y.max(.2))));
+  const st=sheet.div(cloudSpan).add(drift);
+  return smoothstep(.51,.72,texture(noise,st).level(4).a).mul(.24).mul(dark.oneMinus()).oneMinus();
 }
 
 export function facadeFinishes(grain,modern){
@@ -73,12 +74,14 @@ export function lawn(source){
 }
 
 export function leaves(source,clock,sun,daylight){
-  const node=new MeshStandardNodeMaterial().copy(source.sunlit);
+  const node=new MeshLambertNodeMaterial().copy(source.sunlit);
   const p=positionGeometry;
   const phase=positionLocal.x.add(p.y.mul(.63)).add(positionLocal.z);
   const sway=sin(clock.mul(1.3).add(phase)).mul(.045).mul(smoothstep(3,10,p.y));
   node.positionNode=positionLocal.add(vec3(sway,0,0));
-  node.emissiveNode=texture(source.map).rgb.mul(dot(normalWorld,sun).negate().max(0)).mul(daylight).mul(.14);
+  // Reuse the shaded leaf colour, including vertex and instance tints.
+  // Backlighting should keep the green in the leaf, even in deep shade.
+  node.emissiveNode=diffuseColor.rgb.mul(dot(normalWorld,sun).negate().max(0)).mul(daylight).mul(.84);
   return node;
 }
 
