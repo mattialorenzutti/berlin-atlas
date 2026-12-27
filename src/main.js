@@ -20,7 +20,7 @@ import {historicSquare} from './historic-square.js';
 import {civicSquare} from './civic-square.js';
 import {setupMapControls} from './map-controls.js';
 import {lighting,renderRatio,avenueHorizon} from './lighting.js';
-import {surface} from './street.js';
+import {roadFinish as sharedRoad} from './street.js';
 import {palaceFront} from './square.js';
 import {buildNorth} from './north.js';
 import {northPoint,northBlocks,river} from './north-plan.js';
@@ -364,9 +364,7 @@ const modes = {
   germania: ['Germania', 'The proposed buildings replace the existing volumes that overlap the plan.']
 };
 let count = 0, removed = 0;
-const asphalt=surface('asphalt');
-asphalt.repeat.set(.14,.14);
-const roadFinish=new THREE.MeshBasicMaterial({map:asphalt,color:'#85837e'});
+const roadFinish=sharedRoad();
 let year=1942;
 const finial=lanternFinial();
 project.add(finial);
@@ -404,6 +402,7 @@ function updateWalk(){
   precincts.setHall(active ? year : 1942,textured,active);
   precincts.setWalk(active ? year : 1942,textured);
   updateFacades.setFinishes(hybrid?2026:1942,textured);
+  approach.setModern(hybrid);
   for(const segment of approach)segment.material=textured ? roadFinish : roadMaterial;
   refreshView();
 }
@@ -554,6 +553,12 @@ $('#places').onchange=event=>{
   const planned=parcel?lotView(parcel):{
     boulevardSurvey:detailView([12,716,5100],[0,0,3190]),
     boulevardReverse:detailView([-12,645,1250],[0,0,2800]),
+    avenuePark:detailView([88,82,2490],[0,2,2325]),
+    avenueStop:detailView([36,3.9,2400],[22,2.3,2365]),
+    avenueTurn:detailView([57,43,3818],[0,3,3948]),
+    avenuePortal:detailView([-15,4.5,3850],[-24,3,3896]),
+    stationLoop:detailView([-71,65,4825],[0,1,4910]),
+    avenueExit:detailView([61,48,4507],[0,3,4365]),
     boulevardMiddle:detailView([-335,445,3210],[60,0,2660]),
     basinMirror:{x:HALL.x-64,z:HALL.z-489,y:1,eye:[-46,13,-356],aspect:.72},
     basinQuay:{...northPoint(-16,-191),y:1,eye:[-197,6.4,42],aspect:0},
@@ -795,7 +800,7 @@ async function load(){
     const studyView=new URLSearchParams(location.search).get('view');
     const views=new Map([
       ...boulevardBlocks.map(({name})=>[name,name]),
-      ['boulevard-survey','boulevardSurvey'],['boulevard-reverse','boulevardReverse'],['boulevard-middle','boulevardMiddle'],
+      ['boulevard-survey','boulevardSurvey'],['boulevard-reverse','boulevardReverse'],['boulevard-middle','boulevardMiddle'],['avenue-park','avenuePark'],['avenue-stop','avenueStop'],['avenue-turn','avenueTurn'],['avenue-portal','avenuePortal'],['avenue-exit','avenueExit'],['station-loop','stationLoop'],
       ['plaza-1942','historicPlazaStudy'],['plaza-2026','civicPlazaStudy'],
       ['archDetail','archDetail'],
       ['archSide','archSide'],
@@ -1004,6 +1009,7 @@ const animatePool=poolMotion(civic.water);
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');
 reduceMotion.addEventListener('change',refreshView);
 const still=matchMedia('(prefers-reduced-motion: reduce), (max-width: 700px)');
+let trafficNear=false,trafficTime=0,lastTraffic=0;
 let nearGrove=false,lastWind=0,lastActivity=0,sceneSeconds=0,lastSceneTime;
 const moveWithKeys=keyboardPan(controls);
 function completeDistrict(){
@@ -1060,6 +1066,7 @@ renderer.setAnimationLoop(time=>{
       dirty=true;
     }
   }
+  if(waves && trafficNear && !moving && time-lastTraffic>=(touch.matches?80:42))dirty=true;
   if(!dirty){
     resolution.reset();
     return;
@@ -1139,7 +1146,9 @@ renderer.setAnimationLoop(time=>{
   study.light(lightSetting);
   southPark.setLight(lightSetting);
   precincts.setArchLight(lightSetting);
-  updateStreet(mode==='germania',year===2026,lightSetting,north.trees.visible);
+  if(waves && trafficNear)trafficTime+=Math.min(.2,(time-lastTraffic)*.001);
+  lastTraffic=time;
+  trafficNear=updateStreet(mode==='germania',year===2026,lightSetting,north.trees.visible,camera,trafficTime);
   civic.setLighting(lightSetting);
   nearGrove=project.visible && civic.updateTrees(camera,walkers?sceneSeconds:undefined,lightSetting==='night');
   if(project.visible && civic.group.visible && study.update(camera,civic.wind.value,civic.trees.visible,finishes.getAttribute('aria-pressed')==='true'))nearGrove=true;

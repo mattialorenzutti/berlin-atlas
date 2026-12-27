@@ -17,7 +17,7 @@ function random(seed){
 
 // Forked twigs meet at the centre of each spray. Keep the outer texels
 // coloured under zero alpha so distant mip levels retain their leaf colour.
-function leafSpray(){
+function leafSpray(cluster=false){
   const n=256,pixels=new Uint8ClampedArray(n*n*4),rnd=random(1066);
   for(let i=0;i<pixels.length;i+=4)pixels.fill(186,i,i+3);
   function mark(x,y,tone){
@@ -34,7 +34,14 @@ function leafSpray(){
       mark(i,j,tone+(Math.abs(v)<.09?22:v>0?7:-10)-12*Math.abs(v));
     }
   }
-  for(let i=0;i<12;i++){
+  if(cluster){
+    // Dense overlapping tufts keep an irregular edge even in the smaller mip levels.
+    for(let i=0;i<64;i++){
+      const a=i*2.4,r=Math.sqrt(rnd())*93,x=128+r*Math.cos(a),y=128+r*Math.sin(a);
+      for(let j=0;j<25;j++)leaf(x+32*(rnd()-.5),y+32*(rnd()-.5),rnd()*tau);
+    }
+    for(let y=125;y<=131;y++)for(let x=125;x<=131;x++)mark(x,y,219);
+  }else for(let i=0;i<16;i++){
     const a=i*2.4+.35*rnd(),len=59+42*rnd(),bend=rnd()-.5;
     let x=128,y=128;
     for(let j=0;j<len;j++){
@@ -107,7 +114,7 @@ function prototypeTree(type,level){
   const base=point(0,0,0),fork=point(.3,.11+type*.036,2.75);
   branches.push(level===0?bole(type,fork):limb(base,fork,.27,.19,6),
     limb(fork,point(1,.22,h*.91),.21,.035,8));
-  function spray(p,r,azimuth){
+  function spray(p,r,azimuth,tilt){
     const divisions=level===0?2:1;
     const g=new THREE.PlaneGeometry(r,r,divisions,divisions);
     if(level===0){
@@ -119,7 +126,7 @@ function prototypeTree(type,level){
     }
     const normal=g.attributes.normal;
     const shade=new Float32Array(normal.count*3);
-    g.rotateX((jitter()-.5)*2.4).rotateY(azimuth);
+    g.rotateX(tilt??(jitter()-.5)*2.4).rotateY(azimuth);
     // Bend normals towards the outside of the crown, away from flat cards.
     const outward=p.clone().sub(new THREE.Vector3(0,h*.65,0)).normalize();
     for(let i=0;i<normal.count;i++){
@@ -128,7 +135,7 @@ function prototypeTree(type,level){
       v.multiplyScalar(.24).addScaledVector(outward,.68)
         .addScaledVector(new THREE.Vector3().fromBufferAttribute(pos,i),.52/r).normalize();
       normal.setXYZ(i,v.x,v.y,v.z);
-      const light=.30+.61*p.y/h+.22*jitter()+.13*Math.min(1,Math.hypot(p.x,p.z)/w);
+      const light=.51+.62*p.y/h+.22*jitter()+.13*Math.min(1,Math.hypot(p.x,p.z)/w);
       shade.set([light*(.87+.27*jitter()),light,light*(.72+.4*jitter())],3*i);
     }
     g.setAttribute('color',new THREE.BufferAttribute(shade,3));
@@ -150,27 +157,27 @@ function prototypeTree(type,level){
       }else branches.push(limb(root,joint,.104-.052*t,.059,5));
       branches.push(limb(joint,tip,.061,.024,5));
     }
-    if(level===2){
-      if(i%2===0){
-        const g=new THREE.IcosahedronGeometry(1,0);
-        g.scale(2.42,2.36,2.42).translate(tip.x*.76,tip.y,tip.z*.76);
-        g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(g.attributes.position.count*3).fill(.38+t*.41),3));
-        leaves.push(g);
-      }
-      continue;
-    }
     for(let k=-1;k<=1;k++){
       const start=k===0?tip:joint;
       const end=point(a+k*.48,radius*(.78+rnd()*.43),y+.56+.95*rnd());
-      if(level===0)branches.push(limb(start,end,.043,.018,5));
-      const count=level===0 ? 9 : 3;
+      if(level>0){
+        // Use the same branch endpoints for every LOD. Keep a second, more
+        // horizontal tuft for views from above, thinning it in the distance.
+        const centre=end.clone().lerp(start,.23);
+        centre.y+=.26;
+        spray(centre,3.56,a+k*1.13,.38*Math.sin(i+k));
+        if(level===1 || k===0)spray(end,2.95,a+k,-1.12);
+        continue;
+      }
+      branches.push(limb(start,end,.043,.018,5));
+      const count=9;
       for(let j=0;j<count;j++){
         const angle=j*2.4+a+jitter()*.7;
         const pivot=start.clone().lerp(end,.45+.55*jitter());
         const offset=point(angle,.34+jitter()*.99,jitter()*1.57-.49);
         const shoot=pivot.clone().add(offset);
-        if(level===0)branches.push(limb(pivot,shoot,.016,.004,3));
-        spray(shoot,level===0 ? 1.13+.63*jitter() : 2.64,angle);
+        branches.push(limb(pivot,shoot,.016,.004,3));
+        spray(shoot,1.47+.63*jitter(),angle);
       }
     }
   }
@@ -188,12 +195,17 @@ function geometryFor(type,level){
   return prototypes.get(key);
 }
 
+let clusters;
+export function canopyOptions(){
+  return {map:clusters??=leafSpray(true),alphaTest:.32,side:THREE.DoubleSide,vertexColors:true};
+}
+
 function groveMaterials(){
   const bark=barkTexture(),spray=leafSpray(),wind={value:0};
   const wood=new THREE.MeshBasicMaterial({color:'#78614c',map:bark});
   wood.sunlit=new THREE.MeshStandardMaterial({color:wood.color,map:bark,roughness:.95,...relief(bark,.032)});
-  const foliage=new THREE.MeshBasicMaterial({map:spray,alphaTest:.425,side:THREE.DoubleSide,vertexColors:true});
-  foliage.sunlit=new THREE.MeshStandardMaterial({map:spray,alphaTest:.425,side:THREE.DoubleSide,vertexColors:true,roughness:.89});
+  const foliage=new THREE.MeshBasicMaterial({map:spray,alphaTest:.34,side:THREE.DoubleSide,vertexColors:true});
+  foliage.sunlit=new THREE.MeshStandardMaterial({map:spray,alphaTest:.34,side:THREE.DoubleSide,vertexColors:true,roughness:.89});
   foliage.userData.foliage=wind;
   foliage.sunlit.onBeforeCompile=shader=>{
     shader.uniforms.breeze=wind;
@@ -210,8 +222,8 @@ function groveMaterials(){
       #include <opaque_fragment>
     `);
   };
-  const distant=new THREE.MeshBasicMaterial({vertexColors:true});
-  distant.sunlit=new THREE.MeshLambertMaterial({vertexColors:true});
+  const distant=new THREE.MeshBasicMaterial(canopyOptions());
+  distant.sunlit=new THREE.MeshLambertMaterial(canopyOptions());
   return {wood,foliage,distant,wind};
 }
 
@@ -228,7 +240,7 @@ export function plantGrove(group,positions){
   const batches=species.map(({name},type)=>[0,1,2].map(level=>{
     const capacity=trees.filter(t=>t.type===type).length;
     return geometryFor(type,level).map((g,j)=>{
-      const mesh=new THREE.InstancedMesh(g,j===0?wood:level===2?distant:foliage,capacity);
+      const mesh=new THREE.InstancedMesh(g,j===0?wood:level>0?distant:foliage,capacity);
       mesh.name=name+' '+(j?'crown':'trunk')+' '+level;
       mesh.visible=false;
       mesh.count=0;

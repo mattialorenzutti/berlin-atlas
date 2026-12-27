@@ -1,3 +1,4 @@
+import {streetFloor} from './prachtallee-plan.js';
 import {stationFront,terminalBlocked,terminalFloor} from './sued-plan.js';
 import {sideStreets,squareBases,beds} from './boulevard-public-realm.js';
 import {archGround,streetBarriers} from './boulevard-street.js';
@@ -138,6 +139,10 @@ export function floorAt(x,z,germania,modern=false,pavilion=true){
   if(u>=-242 && u<=210 && v>=156 && v<=405)return .54;
   const apron=archGround(u,v);
   if(apron!==null)return apron;
+  if(modern){
+    const park=streetFloor(u,v);
+    if(park!==null)return park;
+  }
   const canal=canalFloor(u,v);
   if(canal!==null)return canal;
   if(v>=443 && (v<=boulevardStart || (u>92 && v<=approachEnd))){

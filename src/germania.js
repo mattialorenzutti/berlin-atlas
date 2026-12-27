@@ -1,3 +1,4 @@
+import {rampPanels,exit,openLength,rampCentre,rampHalf} from './prachtallee-plan.js';
 import {ornamentLevels} from './ornament-lod.js';
 import {archEnvelope,stationEnvelope,districtModel} from './district-lod.js';
 import {avenueBanners} from './avenue-banners.js';
@@ -183,7 +184,9 @@ export function* precinctStages(project,material,{tamms=false,compact=false,prog
     for(const court of entries){
       if(court===square)continue;
       const {x,z,w,d}=court;
-      box(x,.25,z,w,.5,d,.59);
+      if(z-d/2<exit && z+d/2>exit && x===0){
+        rampPanels(w/2,z-d/2,z+d/2,(l,r,a,b)=>box((l+r)/2,.25,(a+b)/2,r-l,.5,b-a,.59));
+      }else box(x,.25,z,w,.5,d,.59);
     }
   }
   const context=[],oldContext=[],oldRange=[],newCorner=[];
@@ -273,6 +276,11 @@ export function* precinctStages(project,material,{tamms=false,compact=false,prog
   const districtGeometry=pieces=>pieces.length?mergeGeometries(pieces):new THREE.BufferGeometry();
   mesh.context=new THREE.Mesh(districtGeometry(context),new THREE.MeshBasicMaterial({vertexColors:true,color:0xb3aba0}));
   const historic=new THREE.Mesh(districtGeometry(oldRange),material);
+  // The 1942 forecourt closes both cuts with the same stone and world UVs.
+  const infill=new THREE.Mesh(mergeGeometries([-1,1].map(sign=>
+    shaded(new THREE.BoxGeometry(2*rampHalf,.5,openLength),sign*rampCentre,.25,exit-openLength/2,.59))),material);
+  stoneUV(infill.geometry,4*1.8,8*.82);
+  historic.add(infill);
   const corner=new THREE.Mesh(districtGeometry(newCorner),material);
   const historicContext=new THREE.Mesh(districtGeometry(oldContext),mesh.context.material);
   mesh.context.add(historicContext);
@@ -339,6 +347,7 @@ export function* precinctStages(project,material,{tamms=false,compact=false,prog
     banners.group.visible=active && year===1942;
     finishes.update(year);
     mesh.material=textured?finishes.stone:material;
+    infill.material=mesh.material;
     details.material=textured?finishes.metal:metal;
     courtRoofs.material=roofFinish(year,textured);
     galleryLinks.material=textured?finishGallery(year):material;
@@ -405,6 +414,16 @@ export function addAvenue(project,roadMaterial){
   onward.translateZ(boulevardStart+length/2);
   const {uv,position}=onward.geometry.attributes;
   for(let i=0;i<uv.count;i++)uv.setXY(i,position.getX(i),-position.getZ(i)-boulevardStart-length/2);
+  const panels=[];
+  rampPanels(60,boulevardStart,boulevardStart+length,(l,r,a,b)=>{
+    const g=new THREE.PlaneGeometry(r-l,b-a).rotateX(-Math.PI/2)
+      .translate((l+r)/2,0,(a+b)/2-boulevardStart-length/2);
+    const {uv,position}=g.attributes;
+    for(let i=0;i<uv.count;i++)uv.setXY(i,position.getX(i),-position.getZ(i)-boulevardStart-length/2);
+    panels.push(g);
+  });
+  const uninterrupted=onward.geometry,trenches=mergeGeometries(panels);
+  approach.setModern=active=>{onward.geometry=active?trenches:uninterrupted};
   project.add(onward);
   approach.push(onward);
   return approach;

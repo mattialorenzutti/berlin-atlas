@@ -1,3 +1,5 @@
+import {linearPark} from './prachtallee.js';
+import {openLength,rampCentre,rampHalf,avenueTrees,stops,turn,exit} from './prachtallee-plan.js';
 import * as T from 'three';
 import {ARCH_DISTANCE as arch,AXIS_LENGTH} from './alignment.js';
 import {eastAxes,circle,bx,bz} from './boulevard-plan.js';
@@ -52,7 +54,13 @@ export function streetBarriers(modern,trees){
   const rects=lamps.map(([x,z])=>({x,z,w:.72,d:.72}));
   if(modern){
     for(const [x,z] of seats)rects.push({x,z,w:1,d:3.6});
-    if(trees)for(const [x,z] of groves)rects.push({x,z,w:.6,d:.6});
+    for(const sign of sides){
+      for(const z of [turn+openLength/2,exit-openLength/2])rects.push({x:sign*rampCentre,z,w:2*rampHalf+.8,d:openLength});
+      for(const z of stops)rects.push({x:sign*28.82,z,w:.52,d:12});
+      for(let z=1790;z<turn;z+=38)if(!openings.some(v=>Math.abs(z-v)<17))
+        rects.push({x:sign*8.2,z,w:.16,d:.16});
+    }
+    if(trees)for(const [x,z] of [...groves,...avenueTrees])rects.push({x,z,w:.6,d:.6});
   }
   return rects;
 }
@@ -114,20 +122,17 @@ export function boulevardStreet(parent){
   instances(modern,new T.BoxGeometry(.95,.42,3.5),0x897a63,at(seats,.21));
   instances(modern,new T.BoxGeometry(.16,.12,3.65),0xad7042,
     at(seats,.48).flatMap(([x,y,z])=>[-2,-1,0,1,2].map(i=>[x+.19*i,y,z])));
-  instances(green,new T.CylinderGeometry(.17,.26,5,8),0x5c4837,at(groves,2.5));
   instances(green,new T.BoxGeometry(2.6,.07,2.6),0x454b41,at(groves,.04));
-  for(const [i,c] of [0x496836,0x638344,0x799345].entries()){
-    instances(green,new T.IcosahedronGeometry(1,1),c,at(groves,5.4+i*1.18).map(([x,y,z],j)=>{
-      const r=2.55+.5*Math.sin(j*78)-i*.24;
-      return [x+Math.sin(i*2+j)*.76,y,z+Math.cos(i*2)*.61,r,r*1.14,r];
-    }));
-  }
-  return (active,civic,light,trees)=>{
+  let park;
+  return (active,civic,light,trees,camera,seconds=0)=>{
     group.visible=active;historic.visible=!civic;modern.visible=civic;green.visible=trees;
     const dark=light==='night',late=light==='late';
     glass.forEach((m,i)=>m.material=dark||late?night:day[i]);
     marker.material=dark||late?night:unlit;
     wallPools.setLight(dark,late);
     halos.setLight(dark,late);
+    if(!active || !civic || !camera)return false;
+    park??=linearPark(modern,groves);
+    return park(seconds,light,trees,camera);
   };
 }

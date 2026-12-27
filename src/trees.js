@@ -1,4 +1,4 @@
-import {streetGrove} from './grove.js';
+import {streetGrove,canopyOptions} from './grove.js';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {conflicts} from './scenario.js';
@@ -87,10 +87,30 @@ export async function addTrees(scene,redraw,warn,onPark,detailed=false,mobile=fa
     return request;
   }
   const trunk=colorFaces(new THREE.CylinderGeometry(.035,.05,.5,5,1,true).translate(0,.25,0),'#897961');
-  const crown=colorFaces(new THREE.IcosahedronGeometry(1).scale(.5,.36,.5).translate(0,.64,0),'#70a466');
-  const full=mergeGeometries([trunk,crown]);
-  const simple=colorFaces(new THREE.OctahedronGeometry(1).scale(.54,.43,.54).translate(0,.57,0),'#70a466');
-  const material=new THREE.MeshBasicMaterial({vertexColors:true});
+  // The trunk shares the canopy material and samples its solid centre.
+  for(let i=0;i<trunk.attributes.uv.count;i++)trunk.attributes.uv.setXY(i,.5,.5);
+  function tuft(a,tilt,r,y,w,h){
+    const g=new THREE.PlaneGeometry(w,h).rotateX(tilt).rotateY(a)
+      .translate(r*Math.cos(a),y,r*Math.sin(a));
+    const {position,normal}=g.attributes,v=new THREE.Vector3();
+    for(let i=0;i<position.count;i++){
+      v.fromBufferAttribute(position,i);
+      v.y-=.48;
+      v.normalize();
+      normal.setXYZ(i,v.x,v.y,v.z);
+    }
+    return colorFaces(g,'#819e51');
+  }
+  const full=mergeGeometries([trunk,...Array.from({length:10},(_,i)=>{
+    const a=i*2.4;
+    if(i<5)return tuft(a,.32,.22,.54,.75,.61);
+    if(i<8)return tuft(a,-.36,.12,.75,.74,.61);
+    return tuft(a,-1.45,0,i===8?.49:.81,1,.98);
+  })]);
+  const simple=mergeGeometries([0,1,2].map(i=>tuft(i*Math.PI/3,.18,0,.61,1.15,.9))
+    .concat(tuft(0,-1.48,0,.66,1.12,1.12)));
+  const material=new THREE.MeshBasicMaterial(canopyOptions());
+  material.sunlit=new THREE.MeshLambertMaterial(canopyOptions());
   const streets=detailed?streetGrove(scene):null;
   const open=new Map(),matrix=new THREE.Matrix4(),tint=new THREE.Color();
   const sphere=new THREE.Sphere(new THREE.Vector3(),190);

@@ -1,20 +1,21 @@
+import {aggregate} from './road-finish.js';
 import {stations,bins,plates} from './berlin-furniture.js';
 import * as THREE from 'three';
 
 // Seamless deterministic swatches. One repeat per slab, plank or metal panel.
 export function surface(kind){
-  const n=128, pixels=new Uint8Array(n*n*4);
+  const asphalt=kind==='asphalt',n=asphalt?512:128;
+  const pixels=asphalt?aggregate(n):new Uint8Array(n*n*4);
   let seed=47;
   const noise=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)-.5;
   const wave=x=>Math.sin(2*Math.PI*x);
   const sample={
     stone:(u,v,g)=>225+g*34+7*wave(u+wave(v))+5*wave(3*v+2*u)+5*wave(9*u+wave(7*v)),
-    asphalt:(u,v,g)=>193+g*105+8*wave(2*u+v),
     metal:(u,v,g)=>221+g*13+14*wave(2*u)+6*wave(43*v),
     wood:(u,v,g)=>218+12*g+20*wave(8*u+wave(v)*.45)+9*wave(29*u+wave(v)),
     glass:(u,v)=>210+25*wave(u+v)+12*wave(2*u+v)
   }[kind];
-  for(let i=0;i<n*n;i++){
+  if(!asphalt)for(let i=0;i<n*n;i++){
     const value=sample(i%n/n,Math.floor(i/n)/n,noise());
     pixels.fill(Math.min(255,Math.round(value)),4*i,4*i+3);
     pixels[4*i+3]=255;
@@ -28,6 +29,16 @@ export function surface(kind){
   texture.colorSpace=THREE.SRGBColorSpace;
   texture.needsUpdate=true;
   return texture;
+}
+
+let finish;
+export function roadFinish(){
+  if(!finish){
+    const map=surface('asphalt');
+    map.repeat.set(1/16,1/16);
+    finish=new THREE.MeshBasicMaterial({map,color:0x808084});
+  }
+  return finish;
 }
 
 // Each batch reuses a single unit cube with baked face shading.
