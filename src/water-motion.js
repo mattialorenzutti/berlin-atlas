@@ -1,10 +1,42 @@
-import {Frustum,Matrix4,Vector3} from 'three';
+import {Frustum,Matrix4,Triangle,Vector3} from 'three';
+
+// A convex triangle clipped by six planes has at most nine vertices.
+// Test the range on the portion inside the lens. Separate distance and
+// visibility checks can accept two different parts of a long channel.
+function visibleWater(){
+  const scratch=()=>Array.from({length:9},()=>new Vector3());
+  const first=scratch(),second=scratch(),triangle=new Triangle(),nearest=new Vector3();
+  return ({vertices,offsets},frustum,eye,range)=>{
+    for(const offset of offsets){
+      let polygon=first,out=second,n=3;
+      for(let i=0;i<3;i++)polygon[i].fromArray(vertices,offset+3*i);
+      for(const plane of frustum.planes){
+        let count=0,a=polygon[n-1],da=plane.distanceToPoint(a);
+        for(let i=0;i<n;i++){
+          const b=polygon[i],db=plane.distanceToPoint(b);
+          if(da*db<0)out[count++].lerpVectors(a,b,da/(da-db));
+          if(db>=0)out[count++].copy(b);
+          a=b;da=db;
+        }
+        n=count;
+        if(!n)break;
+        const tmp=out;out=polygon;polygon=tmp;
+      }
+      for(let i=2;i<n;i++){
+        triangle.set(polygon[0],polygon[i-1],polygon[i]).closestPointToPoint(eye,nearest);
+        if(nearest.distanceToSquared(eye)<range*range)return true;
+      }
+    }
+    return false;
+  };
+}
 
 // A single clock keeps the map water and the two modelled reaches in step.
 // Register each layer once, including the asynchronously loaded map.
 export function waterMotion(compact){
   const meshes=new Set();
   const projection=new Matrix4(),local=new Matrix4(),eye=new Vector3(),frustum=new Frustum();
+  const visible=visibleWater();
   let changed=true,near=false,last,seconds=0;
   const range=kind=>kind==='basin'?(compact?440:720):(compact?200:360);
   function add(group){
@@ -44,7 +76,8 @@ export function waterMotion(compact){
       return box.distanceToPoint(eye)<waterRange && frustum.intersectsBox(box);
     }
     frustum.setFromProjectionMatrix(projection,system);
-    return waterBounds.some(box=>box.distanceToPoint(camera.position)<waterRange && frustum.intersectsBox(box));
+    return waterBounds.some(box=>box.distanceToPoint(camera.position)<waterRange && frustum.intersectsBox(box)
+      && (!box.waterFaces || visible(box.waterFaces,frustum,camera.position,waterRange)));
   }
   function update(camera,time,dirty,animate){
     if(dirty || changed){

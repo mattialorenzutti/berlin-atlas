@@ -30,8 +30,9 @@ const planting=[];
 const groundCells=new Map();
 const groundKey=(i,j)=>i*1024+j;
 let phase=0;
-function patch(kind,y,points){
+function patch(kind,y,points,rise){
   const piece={kind,y,points,phase};
+  if(rise)piece.rise=rise;
   const xs=points.map(p=>p[0]),zs=points.map(p=>p[1]);
   const right=Math.floor(Math.max(...xs)/64),end=Math.floor(Math.max(...zs)/64);
   for(let i=Math.floor(Math.min(...xs)/64);i<=right;i++){
@@ -43,10 +44,11 @@ function patch(kind,y,points){
   }
   if(phase!==2026)surfaces.push(piece);
   if(phase!==1942)surfaces2026.push(piece);
+  return piece;
 }
 const at=(v,x)=>typeof v==='function'?v(x):v;
-function band(kind,y,l,r,a,b){
-  patch(kind,y,[[l,at(a,l)],[r,at(a,r)],[r,at(b,r)],[l,at(b,l)]]);
+function band(kind,y,l,r,a,b,rise){
+  return patch(kind,y,[[l,at(a,l)],[r,at(a,r)],[r,at(b,r)],[l,at(b,l)]],rise);
 }
 // A continuous strip with mitred joints. Half-width can taper at the tie-in.
 function strip(kind,y,vertices){
@@ -64,7 +66,7 @@ function strip(kind,y,vertices){
     const dx=k*(a[0]+b[0]),dz=k*(a[1]+b[1]);
     left.push([x+dx*w,z+dz*w]);right.push([x-dx*opposite,z-dz*opposite]);
   });
-  patch(kind,y,left.concat(right.reverse()));
+  return patch(kind,y,left.concat(right.reverse()));
 }
 
 // Cover conflicting present-day road stubs only within the redesigned land.
@@ -90,9 +92,54 @@ band('grass',.22,-634,-517,443,462);
 band('grass',.22,-485,-384,443,462);
 band('stone',.32,-634,-360,462,477);
 
+// [centre Z, half-width, elevation of the gravel at the end of the ramp].
+export const eastEntrances=[[772,2,.26],[898,3,.24]];
+const southPath=[1069,3,.25];
+export const vergeEnd=southPath[0]-southPath[1];
 function mouths(side){
-  return side<0?[[898,3],[1069,3]]:[[772,2],[898,3],[1069,3]];
+  return side<0?[[898,3,.24],[1069,3,.24]]:[...eastEntrances,southPath];
 }
+// Continue the raised east lawn down to park level. At each path mouth
+// the two triangular cheeks follow the descent of the granite ramp and
+// then fall away under the gravel. These are also the walking planes.
+function eastVerge(){
+  const fall=x=>.42-.36*(x-55)/7;
+  const slope=(a,b)=>band('grass',.42,55,62,a,b,fall);
+  slope(490.38,near);
+  let start=far;
+  for(const [v,r,gravel] of eastEntrances){
+    const h=gravel-.04;
+    slope(start,v-r-4);
+    start=v+r+4;
+    for(const dir of [-1,1]){
+      const a=v+dir*r,b=a+dir*4;
+      patch('grass',.42,[[55,a],[55,b],[62,b]],fall);
+      patch('grass',.42,[[55,a],[62,b],[62,a]],
+        (x,z)=>.42-(.42-h)*(x-55)/7-(h-.06)*dir*(z-a)/4);
+      patch('grass',h,[[62,a],[62,b],[66,a]],
+        (x,z)=>h-(h-.06)*(x-62+dir*(z-a))/4);
+    }
+    band('grass',h,62,66,v-r,v+r,x=>h-(h-.06)*(x-62)/4);
+  }
+  slope(start,vergeEnd);
+}
+eastVerge();
+const oblique=offset=>x=>crossingAt(x)+offset;
+// Use the same limits for the granite drops and the 2026 gaps in the kerb.
+const northCrossing=[oblique(-38),oblique(-32)],southCrossing=[oblique(32),oblique(38)];
+const parkCrossing=[894,902];
+function easternKerb(start,end,gaps){
+  for(const [a,b] of gaps){
+    band('edge',.47,33,33.5,start,a);
+    phase=1942;
+    band('edge',.47,33,33.5,a,b);
+    phase=0;
+    start=b;
+  }
+  band('edge',.47,33,33.5,start,end);
+}
+// Shared chord indices keep the bevel clear of both walking ramps.
+export const dropStart=9,dropEnd=13;
 const corners=[];
 for(const s of [-1,1]){
   const outer=s<0?-360:308;
@@ -102,9 +149,22 @@ for(const s of [-1,1]){
   band('edge',.415,s*walkEdge,outer,490,490.38);
   for(const [a,b] of [[477,northTie],[southTie,1084],[1134,rim+7]]){
     if(s>0 && a===1134)phase=1942;
-    band('stone',.46,s*halfRoad,s*walkEdge,a,b);
-    band('edge',.47,s*halfRoad,s*(halfRoad+.5),a,b);
-    band('edge',.48,s*(walkEdge-.5),s*walkEdge,a,b);
+    const start=s>0 && a===477?478.5:a;
+    if(start!==a){
+      // Meet the end of the promenade ramp at .40 m, then climb at 4%.
+      const rise=top=>(x,z)=>.4+(top-.4)*(z-477)/1.5;
+      band('stone',.46,halfRoad,walkEdge,477,start,rise(.46)).paving='avenue';
+      band('edge',.47,halfRoad,halfRoad+.5,477,start,rise(.47));
+      band('edge',.48,walkEdge-.5,walkEdge,477,start,rise(.48));
+    }
+    if(s>0 && a!==1134){
+      band('stone',.46,halfRoad,walkEdge,start,b).paving='avenue';
+      easternKerb(start,b,a===477?[northCrossing]:[southCrossing,parkCrossing]);
+    }else{
+      band('stone',.46,s*halfRoad,s*walkEdge,a,b);
+      band('edge',.47,s*halfRoad,s*(halfRoad+.5),a,b);
+    }
+    band('edge',.48,s*(walkEdge-.5),s*walkEdge,start,b);
   }
   phase=0;
   patch('stone',.46,[[s*halfRoad,z+r-7],[s*walkEdge,z+r-7],[s*walkEdge,boulevardFlare],
@@ -134,17 +194,40 @@ for(const s of [-1,1]){
       return atCorner(33+14*t*t,17+14*(1-t)**2);
     });
     const outerEdge=[atCorner(47,23),atCorner(45,23),atCorner(45,31)];
-    patch('stone',.46,[...curve,...outerEdge]);
+    const corner=patch('stone',.46,[...curve,...outerEdge]);
+    if(s>0)corner.paving='return';
     const lip=curve.map(([x,v],i)=>[x+s*.5*(1-i/16),v+dir*.5*i/16]);
-    patch('edge',.47,[...curve,...lip.reverse()]);
-    band('stone',.46,s*shoulder,end,x=>crossingAt(x)+dir*17,x=>crossingAt(x)+dir*23);
-    band('edge',.47,s*shoulder,end,x=>crossingAt(x)+dir*17,x=>crossingAt(x)+dir*17.5);
+    const kerbArc=(i,j)=>patch('edge',.47,[...curve.slice(i,j+1),...lip.slice(i,j+1).reverse()]);
+    if(s<0)kerbArc(0,16);
+    else{
+      // Unmarked through-walk at x=40. Each chord gets a planar 1.25 m
+      // run down to the asphalt, also used to calculate the walking floor.
+      kerbArc(0,dropStart);
+      kerbArc(dropEnd,16);
+      for(let i=dropStart;i<dropEnd;i++){
+        const [l,a]=curve[i],[r,b]=curve[i+1];
+        patch('stone',.46,[[l,a],[r,b],[r,b-dir*1.25],[l,a-dir*1.25]],
+          (x,z)=>.46+dir*.048*(z-a-(b-a)*(x-l)/(r-l)));
+      }
+    }
+    const kerb=oblique(dir*17),back=oblique(dir*17.5);
+    const side=band('stone',.46,s*shoulder,end,kerb,oblique(dir*23));
+    if(s>0)side.paving='side';
+    if(s<0)band('edge',.47,-shoulder,end,kerb,back);
+    else{
+      band('edge',.47,shoulder,51,kerb,back);
+      band('edge',.47,57,end,kerb,back);
+      phase=1942;
+      band('edge',.47,51,57,kerb,back);
+      phase=0;
+    }
     corners.push(curve);
   }
 }
 // Continue both oblique lanes through the opening. End their shared
 // divider before the pedestrian crossings on either side of the avenue.
 const [nw,sw,ne,se]=corners;
+export const eastCorners=[ne,se];
 patch('junction',.4,[...nw.toReversed(),...ne,...se.toReversed(),...sw]);
 for(const side of [-1,1]){
   const end=side<0?-360:304;
@@ -161,19 +244,42 @@ band('threshold',.42,-33,33,405,477);
 phase=2026;
 band('stone',.42,-33,33,405,477);
 for(const x of [-30,-28,28,30])band('edge',.435,x-.16,x+.16,405,477);
-// Pale granite crossings between the walks, including a refuge on the median.
-for(const dir of [-1,1])
-  band('crossing',.43,-33.6,33.6,x=>crossingAt(x)+dir*32,x=>crossingAt(x)+dir*38);
-for(const side of [-1,1]){
-  band('crossing',.43,side*51,side*57,x=>crossingAt(x)-17,x=>crossingAt(x)+17);
-  for(let v=-15;v<16;v+=2)
-    band('mark',.445,side*52,side*56,x=>crossingAt(x)+v,x=>crossingAt(x)+v+.85);
+// Inlay the paint in the granite. Walking over a stripe should not raise
+// the camera or put a coplanar face on top of the crossing.
+function stripes(start,end,width,lay){
+  let last=start;
+  for(let v=start+1;v<end;v+=2){
+    lay('crossing',last,v);
+    lay('mark',v,v+width);
+    last=v+width;
+  }
+  lay('crossing',last,end);
 }
-for(const v of [898,1069]){
-  band('crossing',.43,-33.6,33.6,v-4,v+4);
-  for(const side of [-1,1])
-    for(let x=9;x<32;x+=2)band('mark',.445,side*x,side*(x+.8),v-3,v+3);
+for(const [a,b] of [northCrossing,southCrossing,parkCrossing]){
+  band('crossing',.46,32,33,a,b,x=>.43+.03*(x-32));
+  // Carry the crossing mask under the footway to cut the bevel as well.
+  band('crossing',.43,33,33.6,a,b);
 }
+for(const [a,b] of [northCrossing,southCrossing])band('crossing',.43,-33.6,32,a,b);
+for(const dir of [-1,1]){
+  // Lap each end by 1 mm. The sloping and level quads have different
+  // spans, so the shared oblique edges round differently in Float32.
+  const start=15.999,end=17.001;
+  band('crossing',.46,51,57,oblique(dir*start),oblique(dir*end),
+    (x,z)=>.43+.03*(dir*(z-crossingAt(x))-start)/(end-start));
+}
+for(const [l,r] of [[51,52],[56,57]])band('crossing',.43,l,r,oblique(-16),oblique(16));
+stripes(-16,16,.85,(kind,a,b)=>band(kind,.43,52,56,oblique(a),oblique(b)));
+band('crossing',.43,-33.6,8,...parkCrossing);
+band('crossing',.43,8,32,894,895);
+band('crossing',.43,8,32,901,902);
+stripes(8,32,.8,(kind,l,r)=>band(kind,.43,l,r,895,901));
+// Retain the west and southern crossings beyond the east walk.
+band('crossing',.43,-51,-57,oblique(-17),oblique(17));
+for(let v=-15;v<16;v+=2)band('mark',.445,-52,-56,oblique(v),oblique(v+.85));
+band('crossing',.43,-33.6,33.6,1065,1073);
+for(const [side,v] of [[-1,898],[-1,1069],[1,1069]])
+  for(let x=9;x<32;x+=2)band('mark',.445,side*x,side*(x+.8),v-3,v+3);
 // Long central reservation with a break at the south cross street.
 phase=1942;
 for(const [a,b] of [[611,1084],[1134,rim]]){
@@ -242,8 +348,8 @@ connector([[31,1090,6],[148,1056,5],[242,1018,4],[275,1000,4]],.33);
 // across the tree row up to both thresholds, keeping the copper line in place.
 export const promenadeLine=[[61,1481,9],[123,1431,25,11],[159,1402,26,11],[197,1373,26,11],
   [264,1321,21,11],[301,1295,14,10],[330,1280,8]];
-strip('stone',.39,promenadeLine);
-strip('inlay',.401,promenadeLine.map(([x,v])=>[x,v,.18]));
+// The copper inlay now sits flush within this single walking surface.
+export const promenadeSurface=strip('stone',.39,promenadeLine);
 // Forecourts and pedestrian links into the tower cluster.
 patch('stone',.23,[[37,1126],[142,1162],[242,1215],[316,1202],[323,1264],[36,1306]]);
 patch('stone',.22,[[35,1307],[323,1271],[329,1342],[267,1423],[191,1514],[111,1486],[42,1419]]);
@@ -320,8 +426,8 @@ strip('path',.235,[[-76,far(-76)-.3,2.4],[-76,far(-76)+10,2.4],[-96,642,2.4],
 strip('path',.27,[[111,far(111)-.3,2.4],[111,far(111)+10,2.4],[97,620,2.4],[164,700,2.4],[100,821,2.4]]);
 // Triangulate each little ramp separately. Its top covers the last
 // few centimetres of edging, and the other end meets the gravel flush.
-for(const side of [-1,1])for(const [v,r] of mouths(side)){
-  const h=v===772?.26:side>0 && v===1069?.25:.24;
+for(const side of [-1,1])for(const [v,r,h] of mouths(side)){
+  if(side>0 && v<=898)band('apron',.49,43.4,44.4,v-r,v+r,x=>.46+.03*(x-43.4));
   band('apron',.49,side*44.4,side*55,v-r,v+r);
   band('apron',.49,side*55,side*62,v-r,v+r);
   surfaces.at(-1).rise=(x,z)=>.49-(.49-h-.0003)*(Math.abs(x)-55)/7;

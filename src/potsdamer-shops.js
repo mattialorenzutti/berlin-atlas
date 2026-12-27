@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {sprayOptions} from './grove.js';
 
 // Surveyed wall endpoints in the local city frame, to the decimetre of the
 // detail tiles. Side faces the promenade. Tenancies and arcades are proposals.
@@ -24,6 +25,26 @@ export function shopFront({a,b,bottom}){
   return bottom===0 && frontage.get(key(a.x,a.z,b.x,b.z));
 }
 
+// Fixed footprints for the paired arcades beside the towers. The same
+// records drive the paving while the higher-detail city tile is unloaded.
+const towerArcades=new Set([2,3,4,5,9,10,11]);
+export function arcadePlan(){
+  return fronts.flatMap(([x,z,u,v])=>{
+    const shop=frontage.get(key(x,z,u,v));
+    if(!towerArcades.has(shop.index))return [];
+    return [{a:{x,z},b:{x:u,z:v},width:Math.hypot(u-x,v-z),shop}];
+  });
+}
+
+export function arcadePosts({width,shop}){
+  if(!shop?.arcade || !shop.label)return [];
+  const n=Math.max(1,Math.round(width/6.4));
+  const posts=[];
+  // The café carries the post shared with the gallery.
+  for(let k=shop.index===3?1:0;k<=n;k++)posts.push(.34+(width-.68)*k/n);
+  return posts;
+}
+
 // The same facade frame drives the meshes, display glass and walk obstacles.
 export function shopFrame({a,b,width,shop}){
   const origin=shop.side>0?a:b;
@@ -45,6 +66,50 @@ export function shopFrame({a,b,width,shop}){
 
 const bronze=0x473c31,brass=0xc79b60,stone=0xdac9ac,iron=0x293739,teak=0xab643b;
 const light=0xffe2a3;
+const patina=[0x9c876d,0x8f795e,0x9a8062,0x928269,0xa28969];
+function canopyMetal(box,width,depth,cols,index){
+  const bay=width/cols;
+  // Separate the sheets with standing seams aligned to the shop mullions.
+  // Leave room for the slight changes of direction between surveyed walls.
+  for(let j=0;j<cols;j++){
+    const start=j*bay+(j===0?.13:.04),end=(j+1)*bay-(j===cols-1?.13:.04);
+    box((start+end)/2,3.795,depth/2,end-start,.065,depth-.34,patina[(3*j+index)%patina.length]);
+    if(j>0)box(j*bay,3.81,depth/2,.06,.10,depth-.32,0xb89d73);
+  }
+  for(const x of [.08,width-.08])box(x,3.81,depth/2,.08,.10,depth-.32,0xb89d73);
+  box(width/2,3.81,.1,width-.09,.1,.10,bronze);
+  box(width/2,3.795,depth-.05,width-.09,.16,.16,0xc3a276);
+}
+
+// Three overlapping sprays retain a broken outline from above and from
+// the pavement. Reuse the tree atlas and the existing planter instance batch.
+function planterSprays(){
+  const tufts=[0,1,2].map(i=>new THREE.PlaneGeometry(2.65,2.5)
+    .rotateX(i===2?-1.29:-.31).rotateY(2.4*i).translate(0,i===2?.46:0,0));
+  const g=mergeGeometries(tufts);
+  const {position}=g.attributes,colors=[];
+  for(let i=0;i<position.count;i++){
+    const k=.68+.45*position.getY(i);
+    colors.push(k,k*1.06,k*.9);
+  }
+  g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  return g;
+}
+
+// Fade the sky tint toward the sill so that objects behind the glass
+// keep their contrast. The reflection is approximated with vertex colours.
+function shopGlass(){
+  const g=new THREE.BoxGeometry(1,1,1,1,4,1);
+  const {position}=g.attributes,colors=[];
+  const sky=[.38,.50,.61,1,.64];
+  for(let i=0;i<position.count;i++){
+    const t=sky[Math.round((position.getY(i)+.5)*4)];
+    colors.push(t,t,t*1.08);
+  }
+  g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  return g;
+}
+
 function signs(labels){
   const canvas=document.createElement('canvas');
   canvas.width=768;
@@ -68,6 +133,46 @@ function signs(labels){
   return new THREE.Mesh(mergeGeometries(parts),new THREE.MeshBasicMaterial({map,transparent:true}));
 }
 
+// Work entirely in front of the surveyed wall. A pair of deep returns
+// frames the glass, leaving the walking lane between the jambs and posts.
+function recessedEntry(x,w,cafe,{box,block,glow,pane}){
+  const half=cafe?1.04:1.18,outer=w/2-.055,side=outer-half;
+  const face=cafe?teak:stone,reveal=cafe?0x663620:0x66645d;
+  const metal=cafe?brass:0xbac8c5,frame=cafe?bronze:iron;
+  const floor=.39,head=2.82,h=head-floor,mid=floor+h/2;
+  const glass=.23,front=.96;
+  // The solid fascia backs the sign and doubles as the soffit.
+  box(x,3.12,.54,outer*2,.60,.84,frame);
+  box(x,head-.02,.92,outer*2+.02,.04,.10,metal);
+  glow(x,head-.016,.60,half*1.83,.03,.066);
+  box(x,floor+.01,.54,half*2,.02,.84,0x8d8375);
+  pane(x,mid,glass,half*2,h,cafe?0x736458:0x70858e);
+  for(const s of [-1,1]){
+    const centre=x+s*(half+side/2);
+    box(centre,mid,.50,side,h,.76,reveal);
+    box(centre,mid,.92,side,h,.08,face);
+    block(centre,.5,side,1); // Include the projecting base and timber ribs.
+    box(centre,.50,.93,side+.026,.22,.10,frame);
+    if(cafe){
+      // Narrow walnut ribs pick up the timber rhythm of the canopy.
+      for(const offset of [-.14,0,.14])box(centre+offset,1.70,.974,.054,2.18,.03,0x744126);
+    }else{
+      // A pair of light slots is only visible inside the gallery reveal.
+      glow(x+s*(half-.01),1.70,.50,.024,2.12,.034);
+    }
+    box(x+s*(half-.014),mid,.84,.04,h,.056,metal);
+    // Door leaves, bottom rails and two short brackets per pull.
+    box(x+s*(half-.036),mid,.268,.072,h,.08,frame);
+    box(x+s*half/2,.52,.272,half-.12,cafe?.17:.088,.062,frame);
+    const pull=cafe?.88:1.44;
+    box(x+s*.145,1.59,.392,.037,pull,.043,metal);
+    for(const end of [-1,1])box(x+s*.145,1.59+end*(pull/2-.075),.31,.038,.04,.142,metal);
+  }
+  box(x,mid,.264,.102,h,.084,frame);
+  box(x,2.59,.27,half*2,.07,.072,frame);
+  return front+.02;
+}
+
 export function shopArcades(walls){
   const group=new THREE.Group(),solids=[],glazing=[],plants=[],lamps=[],labels=[],tests=[],round=[];
   group.name='Potsdamer Platz · street fronts 2026';
@@ -78,6 +183,7 @@ export function shopArcades(walls){
     const box=(x,y,z,w,h,l,color)=>solids.push([matrix(x,y,z,w,h,l),color]);
     const disc=(x,y,z,r,h,color)=>round.push([matrix(x,y,z,r,h,r),color]);
     const glow=(x,y,z,w,h,l)=>lamps.push([matrix(x,y,z,w,h,l),light]);
+    const pane=(x,y,z,w,h,color)=>glazing.push([matrix(x,y,z,w,h,.025),color]);
     const cols=Math.max(2,Math.round(width/3.25)),bay=width/cols;
     const mid=Math.floor(cols/2),door=(mid+.5)*bay;
     const trim=index%3===0?bronze:iron;
@@ -91,18 +197,22 @@ export function shopArcades(walls){
       const entry=label && j===mid;
       const books=label==='BÜCHER'||label==='MARKT';
       const cafe=label==='CAFÉ'||label==='BISTRO';
-      const base=entry?0:.53;
+      const recessed=entry && (label==='CAFÉ'||label==='GALERIE');
       box(x,1.76,.14,w,2.9,.06,entry?0x23343a:cafe?0x76412a:0x564639);
       if(entry){
-        for(const s of [-1,1]){
-          box(x+s*.055,1.56,.54,.069,2.53,.085,trim);
-          box(x+s*.18,1.51,.62,.032,.94,.037,brass);
-          for(const y of [1.08,1.94])box(x+s*.18,y,.566,.032,.035,.11,brass);
-          box(x+s*.68,.54,.53,1.16,.16,.05,bronze);
+        let signDepth=.57;
+        if(recessed)signDepth=recessedEntry(x,w,cafe,{box,block,glow,pane});
+        else{
+          for(const s of [-1,1]){
+            box(x+s*.055,1.56,.54,.069,2.53,.085,trim);
+            box(x+s*.18,1.51,.62,.032,.94,.037,brass);
+            for(const y of [1.08,1.94])box(x+s*.18,y,.566,.032,.035,.11,brass);
+            box(x+s*.68,.54,.53,1.16,.16,.05,bronze);
+          }
+          box(x,2.81,.5,w,.092,.15,brass);
+          box(x,.38,.56,w,.06,.24,stone);
         }
-        box(x,2.81,.5,w,.092,.15,brass);
-        box(x,.38,.56,w,.06,.24,stone);
-        labels.push({label,matrix:matrix(x,3.13,.57,Math.min(3.1,w),.51,1)});
+        labels.push({label,matrix:matrix(x,3.13,signDepth,Math.min(3.1,recessed?w-.13:w),.51,1)});
         // A two-sided projecting sign can be read along the arcade.
         if(arcade){
           const u=x-bay*.65;
@@ -131,12 +241,24 @@ export function shopArcades(walls){
         }else if(cafe){
           box(x,1.01,.29,w,.66,.22,teak);
           box(x,1.36,.31,w,.055,.29,stone);
+          if(label==='CAFÉ'){
+            // A shallow display shelf and groups of tins use the existing
+            // solid instances, behind the glass and the pendant lights.
+            box(x,1.89,.25,w-.14,.042,.15,bronze);
+            for(let k=0;k<5;k++){
+              const u=x+(j%3-1)*.61+(k-2)*.21,h=.16+.05*((k+j)%3);
+              box(u,1.91+h/2,.246,.153,h,.114,[0xd0a363,0x283d37,0x914d34][(k+j)%3]);
+              box(u,1.91+h*.55,.307,.09,.057,.01,stone);
+            }
+          }
           for(const s of [-1,1]){
             const u=x+s*w*.24;
             box(u,2.72,.32,.021,.84,.02,iron);
             box(u,2.33,.32,.42,.16,.2,brass);
             glow(u,2.22,.33,.31,.07,.19);
-            box(u,1.46,.34,.16,.15,.14,0xffeacf);
+            disc(u,1.40,.34,.106,.016,stone);
+            disc(u,1.467,.34,.07,.12,0xffeacf);
+            disc(u,1.529,.34,.055,.006,bronze);
           }
         }else{
           box(x,1.77,.2,w*.68,1.88,.05,0xe8d5b7);
@@ -146,7 +268,9 @@ export function shopArcades(walls){
         }
         glow(x,2.72,.33,w*.82,.038,.08);
       }
-      glazing.push([matrix(x,(3.43+base)/2,.464,w,3.43-base,.025),0x91bfce]);
+      const base=entry?0:.53;
+      if(!recessed)pane(x,(3.43+base)/2,.464,w,3.43-base,
+        label==='CAFÉ'?0x766456:label==='GALERIE'?0x77858c:0x91bfce);
     }
     for(let j=0;j<=cols;j++){
       const wide=j%3===0||j===cols;
@@ -155,24 +279,20 @@ export function shopArcades(walls){
     }
     // Long covered walk on the broad frontages. Smaller shops get a single canopy.
     const span=arcade?width:4.5,centre=arcade?width/2:door,depth=arcade?3.32:1.77;
-    box(centre,3.66,depth/2,span,.22,depth,trim);
+    const metal=towerArcades.has(index);
+    box(centre,3.66,depth/2,span,.22,depth,metal?bronze:trim);
+    if(metal)canopyMetal(box,span,depth,cols,index);
     box(centre,3.51,depth/2,span,.08,depth-.12,teak);
     box(centre,3.59,depth,span,.064,.08,brass);
     for(let k=1;k<depth*6;k++)box(centre,3.455,k/6,span,.035,.033,bronze);
     glow(centre,3.428,depth-.53,span-.14,.035,.067);
-    if(arcade){
-      const n=Math.max(1,Math.round(width/6.4));
-      for(let k=0;k<=n;k++){
-        // Shared canopy seams have one post, on the longer wing.
-        if(!label || (index===3 && k===0))continue;
-        const u=.34+(width-.68)*k/n;
-        box(u,1.72,2.99,.33,3.46,.39,stone);
-        box(u,.35,2.99,.44,.95,.5,trim);
-        box(u,.86,2.99,.45,.065,.51,brass);
-        box(u,3.29,2.99,.45,.36,.51,trim);
-        box(u,3.4,1.72,.19,.12,3,trim);
-        block(u,2.99,.44,.5);
-      }
+    for(const u of arcadePosts(wall)){
+      box(u,1.72,2.99,.33,3.46,.39,stone);
+      box(u,.35,2.99,.44,.95,.5,trim);
+      box(u,.86,2.99,.45,.065,.51,brass);
+      box(u,3.29,2.99,.45,.36,.51,trim);
+      box(u,3.4,1.72,.19,.12,3,trim);
+      block(u,2.99,.44,.5);
     }
     if(label==='BISTRO'){
       // Leave the central approach clear of the terrace.
@@ -204,8 +324,8 @@ export function shopArcades(walls){
         box(u,.92,d,3,.07,.91,brass);
         for(let i=0;i<24;i++){
           const h=.4+.22*Math.sin(i*9+index);
-          plants.push([matrix(u+(i-11.5)*.108,1+h*.22,d+.16*Math.sin(i*7.9),.2,h*.55,.19),
-            [0x526733,0x7d913c,0x455f40,0x64834a,0x769250][i%5]]);
+          plants.push([matrix(u+(i-11.5)*.108,1+h*.25,d+.16*Math.sin(i*7.9),.26,h*.56,.24),
+            [0x7e9949,0xbac865,0x617543,0x8ca671,0x90b366][i%5]]);
         }
         block(u,d,3,.91);
         if(shopSeat(index,s)){
@@ -225,8 +345,8 @@ export function shopArcades(walls){
   }
   batch(solids,new THREE.BoxGeometry());
   batch(round,new THREE.CylinderGeometry(1,1,1,20));
-  batch(plants,new THREE.DodecahedronGeometry(1,0));
-  batch(glazing,new THREE.BoxGeometry(),{transparent:true,opacity:.32,depthWrite:false});
+  if(plants.length)batch(plants,planterSprays(),sprayOptions());
+  batch(glazing,shopGlass(),{vertexColors:true,transparent:true,opacity:.29,depthWrite:false});
   batch(lamps,new THREE.BoxGeometry(),{transparent:true});
   if(labels.length && typeof document!=='undefined')group.add(signs(labels));
   group.blocked=(x,z)=>tests.some(f=>f(x,z));
@@ -234,7 +354,8 @@ export function shopArcades(walls){
     group.removeFromParent();
     for(const mesh of group.children){
       mesh.geometry.dispose();
-      mesh.material.map?.dispose();
+      // Only the sign atlas belongs to this streamed group.
+      if(mesh.material.map?.isCanvasTexture)mesh.material.map.dispose();
       mesh.material.dispose();
       mesh.dispose?.();
     }

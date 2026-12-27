@@ -2,11 +2,45 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {visitors} from '../src/visitors.js';
+import {plazaFlow} from '../src/plaza-flow.js';
 import {civicSquare} from '../src/civic-square.js';
 import {bakeLampLight} from '../src/lamp-shadows.js';
 
 const poses=['walk','stand','sit','talk','phone'].map((pose,i)=>
   ({pose,base:.52,x:i*2,z:270,angle:i*.7}));
+
+test('deferred crowd bounds cover both moving detail levels without a first-frame vertex scan',()=>{
+  const group=new THREE.Group(),camera=new THREE.PerspectiveCamera(45,1,.1,150);
+  const people=[{pose:'walk',angle:Math.PI/2,x:0,z:281,base:.54}];
+  const flow=plazaFlow(people),walker=flow.byPerson.get(people[0]);
+  // Move beyond the initial frustum without depending on the route planner.
+  flow.advance=time=>Object.assign(walker,{x:time*1.2,speed:1.2,phase:time});
+  const update=visitors(group,people,true,flow,true);
+  const [mesh]=group.children,g=mesh.geometry;
+  assert.equal(mesh.visible,false);
+  for(const name of ['computeBoundingSphere','computeBoundingBox'])
+    g[name]=()=>assert.fail('unexpected crowd scan via '+name);
+
+  const frustum=new THREE.Frustum(),clip=new THREE.Matrix4(),p=new THREE.Vector3();
+  function check(time,distance){
+    const x=time*1.2;
+    camera.position.set(x,1.54,281+distance);
+    camera.updateMatrixWorld();
+    frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    update(camera.position,time,false,frustum);
+    assert.ok(mesh.visible && frustum.intersectsObject(mesh));
+    assert.ok(Number.isFinite(g.boundingSphere.radius));
+    const {position}=g.attributes;
+    assert.ok(Math.abs(position.getX(g.index.getX(0))-x)<1,'active figure did not follow the route');
+    for(let i=0;i<position.count;i++)
+      assert.ok(g.boundingSphere.containsPoint(p.fromBufferAttribute(position,i)),'vertex outside crowd bounds');
+    return g.drawRange.count;
+  }
+  const near=check(0,4),initial=g.boundingSphere.clone();
+  assert.ok(check(40,50)<near);
+  assert.ok(!frustum.intersectsSphere(initial));
+  assert.equal(check(80,4),near);
+});
 
 test('visitor detail follows distance without changing static lamp shadows',()=>{
   const group=new THREE.Group();

@@ -434,6 +434,7 @@ function updateWalk(){
   southPark.setYear(hybrid?2026:1942);
   city?.setPotsdamer(mode,hybrid);
   southPark.setMaterials(textured);
+  north.setMaterials(textured);
   historic.setMaterials(textured);
   civic.setMaterials(textured);
   precincts.setHall(active ? year : 1942,textured,active);
@@ -640,6 +641,7 @@ $('#places').onchange=event=>{
     basinQuay:{...northPoint(-16,-191),y:1,eye:[-197,6.4,42],aspect:0},
     spreeMirror:{x:-1075,z:-42,y:1,eye:[123,8,-15],aspect:0},
     spreeBend:{x:-1970,z:-154,y:0,eye:[-105,36,-25],aspect:.62},
+    spreeGardens:detailView([-265,96,167],[-354,0,12]),
     canalMirror:{x:-359,z:2371,y:0,eye:[-134,12,-54],aspect:.65},
     basin:{...northPoint(0,-555),eye:[1300,1230,210],y:10,aspect:1.57},
     station:{...northPoint(0,-1350),eye:[340,243,505],y:32,aspect:1.35},
@@ -693,6 +695,7 @@ $('#places').onchange=event=>{
     walkTiergarten:{...pointOnAxis(512),eye:[-26,325,163],y:0,aspect:1.55},
     walkParkAxis:{...pointOnAxis(1000,-85),eye:[-7,1560,25],y:0,aspect:1.1},
     civicPotsdamer:{...pointOnAxis(1312,147),eye:[-82,646,325],y:0,aspect:1.16},
+    civicArcades:detailView(mapMode?[192.35,106,1382.5]:[195.26,73,1385.83],[227.69,0,1354.64]),
     civicSony:{x:-1387,z:995,eye:[-52,177,121],y:33,aspect:1.17},
     civicTowers:{x:-1270,z:1082,eye:[191,109,-26],y:47,aspect:1.15},
     civicPotsdamerWalk:pedestrian(93,1455,221,1355),
@@ -827,10 +830,10 @@ $('#places').onchange=event=>{
   if(!place)return;
   const {x,z,y,eye}=place;
   const scale=Math.max(1,(place.aspect ?? (event.target.value==='reichstag' ? 1.15 : event.target.value==='gate' ? .82 : .6))/camera.aspect);
-  // A map orbit would put the camera above the station roof. Preserve the
-  // interior study viewpoint for these explicit links only.
-  const interior=['suedRail','suedHall','suedMap'].includes(event.target.value);
-  view([x,y,z],[x+eye[0]*scale,y+(eye[1]-y)*scale,z+eye[2]*scale],event.target.value==='civicReichWest',interior);
+  // The default touch bearing hides the station interior behind its roof
+  // and the promenade behind a tower. Preserve these study sightlines.
+  const fixedBearing=['suedRail','suedHall','suedMap','civicArcades'].includes(event.target.value);
+  view([x,y,z],[x+eye[0]*scale,y+(eye[1]-y)*scale,z+eye[2]*scale],event.target.value==='civicReichWest',fixedBearing);
   event.target.value='';
   viewport.focus({preventScroll:true});
 };
@@ -945,6 +948,7 @@ async function load(){
       ['basin-navy','basinNavy'],['basin-walk','basinWalk'],['basin-deck','basinDeck'],
       ['basin-hall','basinHall'],['basin-civic','basinCivic'],['basin-water','basinMirror'],['basin-quay','basinQuay'],['spree-water','spreeMirror'],
       ['spree-bend','spreeBend'],['canal-water','canalMirror'],
+      ['spree-gardens','spreeGardens'],['spree-walk','spreeGardens'],
       ['basin-front','historicBasinFront'],
       ['basin-loggia','historicBasinLoggia'],
       ['west-gallery','historicWestGallery'],
@@ -974,6 +978,7 @@ async function load(){
       ['apollo','historicFountain'],['okh','historicOKH'],['okh-tower','historicTower'],
       ['soldatenhalle','historicMemorial'],['palace','palace'],['south-entry','walkGateway'],
       ['potsdamer','civicPotsdamer'],['sony','civicSony'],['sony-forum','civicSony'],['towers','civicTowers'],['tower-walk','civicTowers'],['promenade','civicPotsdamerWalk'],
+      ['platz-plan','civicArcades'],['platz-walk','civicArcades'],
       ['shops','civicShops'],['cafe','civicCafe'],['park-walk','civicParkWalk'],['park-plan','civicParkPlan'],['runder-return','civicPotsdamerBack']]);
     if(views.has(studyView)){
       $('#places').value=views.get(studyView);
@@ -985,8 +990,10 @@ async function load(){
         walk.preview(studyView==='museum-walk'?'museum':studyView);
       if(['arch-north','arch-south','arch-vault','sued-walk','sued-platform','sued-bridge'].includes(studyView))walk.preview(studyView);
       if(studyView==='tiergarten-walk')walk.preview('tiergartenWalk');
+      if(studyView==='spree-walk')walk.preview(studyView);
       if(studyView==='sony-forum')walk.preview('sony');
       if(studyView==='tower-walk')walk.preview('towers');
+      if(studyView==='platz-walk' && year===2026)walk.preview(studyView);
     }
     const preview=new URLSearchParams(location.search).get('view');
     const previews=new Map([['dome','civicExterior'],['grove','civicGrove'],['shade','civicShade'],['lawn','civicLawn'],

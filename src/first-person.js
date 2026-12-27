@@ -1,10 +1,12 @@
 import {museumLiftDestination,museumLiftAt,advance,eyeHeight,floorAt,starts,walkerCollision} from './walking.js';
+import {walkPlaces} from './walk-places.js';
 
 const keys=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight']);
 export function firstPerson({camera,controls,canvas,settings,changed,resetLens,onTest}){
   const el=id=>document.getElementById(id);
   const enter=el('walkMode'),exit=el('walkExit'),hud=el('walkHud');
-  const pad=el('walkPad'),knob=el('walkKnob'),run=el('walkRun'),places=el('walkPlaces');
+  const pad=el('walkPad'),knob=el('walkKnob'),run=el('walkRun');
+  const places=walkPlaces(el('walkPlaces'),el('walkPlaceList'),{stop,jump});
   const light=el('walkLight'),era=el('walkEra');
   const lift=el('museumLift');
   let pavilion=false;
@@ -25,7 +27,7 @@ export function firstPerson({camera,controls,canvas,settings,changed,resetLens,o
     p={...locations[i]};
     if(p.pool || p.wideFov)p.lensOrigin??={x:p.x,z:p.z};
     onTest(p.test);
-    places.value=String(i);
+    places.select(i);
     dirty=true;
   }
   function configure(keep=false){
@@ -42,10 +44,7 @@ export function firstPerson({camera,controls,canvas,settings,changed,resetLens,o
     era.textContent=state.modern?'2026':'1942';
     light.setAttribute('aria-pressed',String(state.night));
     if(keep && !blocked(p.x,p.z))locations.unshift({...p,label:'Here'});
-    places.replaceChildren(...locations.map(({label},i)=>new Option(label,i)));
-    const prompt=new Option('Walk from…','');
-    prompt.disabled=true;
-    places.prepend(prompt);
+    places.setLocations(locations);
     jump(0);
   }
   function enterWalk(){
@@ -75,7 +74,7 @@ export function firstPerson({camera,controls,canvas,settings,changed,resetLens,o
     if(!destination)return;
     stop();
     p=destination;
-    places.value='';
+    places.select();
     dirty=true;
   };
   function preview(test){
@@ -86,6 +85,7 @@ export function firstPerson({camera,controls,canvas,settings,changed,resetLens,o
   function leave(){
     if(!saved)return;
     stop();
+    places.close();
     document.body.classList.remove('walking');
     hud.hidden=true;
     camera.fov=saved.fov;
@@ -100,7 +100,6 @@ export function firstPerson({camera,controls,canvas,settings,changed,resetLens,o
     enter.focus({preventScroll:true});
   }
   exit.onclick=leave;
-  places.onchange=()=>jump(Number(places.value));
   era.onclick=()=>{
     document.querySelector(settings().modern?'[data-year="1942"]':'[data-year="2026"]').click();
     configure(true);
@@ -152,7 +151,8 @@ export function firstPerson({camera,controls,canvas,settings,changed,resetLens,o
   window.addEventListener('keydown',e=>{
     if(!saved || document.querySelector('dialog[open]') || e.ctrlKey || e.altKey || e.metaKey)return;
     if(e.key==='Escape')return leave();
-    if(!keys.has(e.code) || e.target===places)return;
+    if(!keys.has(e.code))return;
+    if(e.key!=='Shift')places.close(true);
     e.preventDefault();held.add(e.code);
   });
   window.addEventListener('keyup',e=>held.delete(e.code));
@@ -187,8 +187,8 @@ export function firstPerson({camera,controls,canvas,settings,changed,resetLens,o
       const side=germania && modern && pavilion && museumLiftAt(p.x,p.z);
       lift.hidden=!side;
       if(side)lift.textContent=side==='surface'?'↓ Lift · Museum':'↑ Lift · Piazza';
-      const start=locations[places.value];
-      if(start && Math.hypot(start.x-p.x,start.z-p.z)>2)places.value='';
+      const start=locations[places.selected];
+      if(start && Math.hypot(start.x-p.x,start.z-p.z)>2)places.select();
       // Frame the pool reflection or the Forum canopy at its viewpoint.
       // Ease back to the walking lens as the visitor leaves the viewpoint.
       camera.fov=camera.aspect<1?79:66;

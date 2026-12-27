@@ -1,10 +1,13 @@
+import {eastPlanting} from './pilot-planting.js';
 import {parkWoods} from './park-woods.js';
 import {parkFurniture} from './park-furniture.js';
 import {roadEdges} from './road-edges.js';
+import {eastWalk,crossingPads} from './tiergarten-paving.js';
+import {promenadePaving} from './potsdamer-paving.js';
 import {parkLighting} from './park-lights.js';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {parkTrees,surfaces,surfaces2026,linkTrees,sharedTrees,seats,lights,promenadeTrees} from './tiergarten-plan.js';
+import {parkTrees,surfaces,surfaces2026,linkTrees,sharedTrees,seats,lights,promenadeTrees,promenadeSurface,vergeEnd} from './tiergarten-plan.js';
 export {parkTrees};
 import {plantGrove} from './grove.js';
 import {surface,roadFinish,sidewalkFinish} from './street.js';
@@ -64,7 +67,6 @@ function promenadeFurniture(){
   for(const [x,z] of lights){
     box(x,2.86,z,.13,5,.13,0x353d40);
     box(x+.29,5.32,z+.37,.25,.14,1.15,0x313838);
-    box(x+.41,5.23,z+.53,.22,.06,.66,0xffefcb);
   }
   return new THREE.Mesh(mergeGeometries(pieces),new THREE.MeshBasicMaterial({vertexColors:true}));
 }
@@ -77,12 +79,14 @@ export function southApproach(parent){
   const palette={
     apron:[0xc4bca9,'slabs'],
     walkBorder:[0x988d79,'stone'],crossing:[0x8e8980,'slabs'],lawn:[0x5e804b,'meadow',0x719554],
-    inlay:[0xa25838],mark:[0xf4eddc],stone:[0xd1c5ae,'slabs'],edge:[0x9a907f,'stone'],grass:[0x708650,'meadow',0x829758],
+    mark:[0xf4eddc],stone:[0xd1c5ae,'slabs'],edge:[0x9a907f,'stone'],grass:[0x708650,'meadow',0x829758],
     park:[0x305342,'meadow',0x45634a],plinth:[0x938979],street:[0x766f66,'asphalt'],fillet:[0x766f66,'asphalt'],
     divider:[0xd1c5ae,'stone'],ring:[0x766f66,'asphalt'],yard:[0xb5aa95,'slabs'],
     junction:[0x85837e,'asphalt'],threshold:[0xa9a090,'slabs'],path:[0xb4ac91,'stone']
   };
   const batches=new Map();
+  const tintPark=new THREE.Color(palette.park[2]),tintGrass=new THREE.Color(palette.grass[2]);
+  const verge=[tintPark.r/tintGrass.r,tintPark.g/tintGrass.g,tintPark.b/tintGrass.b];
   const furniture=promenadeFurniture();
   furniture.visible=false;
   group.add(furniture);
@@ -104,11 +108,24 @@ export function southApproach(parent){
     setLight('day');
   }
   let lastLight;
-  const layers=[...surfaces,...surfaces2026.filter(s=>s.phase===2026)];
-  for(const {points,y,kind,phase,rise} of layers){
+  const layers=[...surfaces,...surfaces2026.filter(s=>s.phase===2026 && s!==promenadeSurface)];
+  for(const {points,y,kind,phase,rise,paving} of layers){
+    if(paving)continue;
     const shape=new THREE.Shape(points.map(([x,z])=>new THREE.Vector2(x,-z)));
     const g=new THREE.ShapeGeometry(shape).rotateX(-Math.PI/2);
     const {uv,position}=g.attributes;
+    // Keep the same meadow texture and tint along the eastern bank, even
+    // beyond the last zebra crossing. Shared vertices get the same colour.
+    if(kind==='grass'){
+      const rgb=new Float32Array(position.count*3).fill(1);
+      if(rise || (points[0][0]===45 && points[0][1]<vergeEnd)){
+        for(let i=0;i<position.count;i++){
+          const t=THREE.MathUtils.smoothstep(position.getX(i),45,62);
+          for(let k=0;k<3;k++)rgb[3*i+k]+=t*(verge[k]-1);
+        }
+      }
+      g.setAttribute('color',new THREE.BufferAttribute(rgb,3));
+    }
     if(rise)for(let i=0;i<position.count;i++)
       position.setY(i,rise(position.getX(i),position.getZ(i))-y);
     const texture=palette[kind][1],metres=texture==='asphalt'||texture==='slabs'||texture==='meadow';
@@ -119,6 +136,27 @@ export function southApproach(parent){
   }
   const finishes=[],grain=surface('stone'),flatWalk=grain.clone();
   flatWalk.repeat.set(.25,-.25);
+  const paving=sidewalkFinish(0xffffff,flatWalk);
+  paving.vertexColors=paving.sunlit.vertexColors=true;
+  const plainWalk=new THREE.MeshBasicMaterial({color:palette.stone[0]});
+  const walk=new THREE.Mesh(eastWalk(layers),plainWalk);
+  walk.name='Tiergarten · east walk';
+  walk.userData.noSunCast=true;
+  const pads=new THREE.Mesh(crossingPads(),new THREE.MeshBasicMaterial({vertexColors:true}));
+  pads.name='Tiergarten · crossing pads';
+  pads.visible=false;
+  pads.raycast=()=>{};
+  pads.userData.noSunCast=true;
+  group.add(walk,pads);
+  variants.push({mesh:pads,phase:2026});
+  finishes.push([walk,plainWalk,paving],[pads,pads.material,paving]);
+  const promenade=new THREE.Mesh(promenadePaving(),new THREE.MeshBasicMaterial({vertexColors:true}));
+  promenade.name='Potsdamer Platz · promenade';
+  promenade.userData.noSunCast=true;
+  promenade.visible=false;
+  group.add(promenade);
+  variants.push({mesh:promenade,phase:2026});
+  finishes.push([promenade,promenade.material,paving]);
   const byKind={},finish={
     meadow:meadowFinish,asphalt:roadFinish,
     slabs:color=>sidewalkFinish(color,flatWalk),
@@ -126,7 +164,7 @@ export function southApproach(parent){
   };
   for(const {kind,phase,pieces} of batches.values()){
     const [color,texture,tint]=palette[kind];
-    const material=new THREE.MeshBasicMaterial({color:kind==='junction'?0x978f80:color});
+    const material=new THREE.MeshBasicMaterial({color:kind==='junction'?0x978f80:color,vertexColors:kind==='grass'});
     const mesh=new THREE.Mesh(mergeGeometries(pieces),material);
     mesh.name=kind;
     if(phase){
@@ -137,13 +175,14 @@ export function southApproach(parent){
     group.add(mesh);
     if(texture){
       byKind[kind]??=finish[texture](color,tint);
+      if(kind==='grass')byKind[kind].vertexColors=byKind[kind].sunlit.vertexColors=true;
       finishes.push([mesh,material,byKind[kind]]);
     }
   }
   const trees=new THREE.Group(),local=new THREE.Vector3();
   trees.position.y=-.06;
   group.add(trees);
-  const grove=plantGrove(trees,[...parkTrees,...linkTrees]);
+  const grove=plantGrove(trees,[...parkTrees,...linkTrees],eastPlanting);
   const shared=new Set(sharedTrees);
   const alleys=new THREE.Group();
   alleys.position.y=-.4;
@@ -183,7 +222,7 @@ export function southApproach(parent){
       const nearWoods=woods(local,year===2026,wind,visible);
       if(!visible)return false;
       grove.wind.value=wind;
-      const near=grove.update(local,include)||nearWoods;
+      const near=grove.update(local,include,year===2026)||nearWoods;
       if(!alleys.visible || !rowsGrove)return near;
       rowsGrove.wind.value=wind;
       return rowsGrove.update(local) || near;

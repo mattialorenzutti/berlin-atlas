@@ -1,3 +1,4 @@
+import {riverPlanting} from './pilot-planting.js';
 import {nordbahnhof} from './nordbahnhof.js';
 import {northRail} from './north-rail.js';
 import {moabit} from './moabit.js';
@@ -7,7 +8,9 @@ import {basinRathaus} from './basin-rathaus.js';
 import {basinFronts,sideCourts} from './basin-fronts.js';
 import {quays} from './basin-quays.js';
 import {townHall,headTowers,navy,police} from './north-plan.js';
-import {riverGardens} from './river-gardens.js';
+import {pointOnAxis} from './alignment.js';
+import {riverGardens,riverSites} from './river-gardens.js';
+import {plantGrove} from './grove.js';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {northShift,basin,district,northWings,oldBend,river,reaches,banks,waterOutline} from './north-plan.js';
@@ -139,7 +142,7 @@ function diversion(project,baseMaterial){
   }
   // Cover the sliver of the modern channel south of the western quay.
   // Stop at the palace garden, whose paving sits above this infill.
-  riverGardens(land);
+  const terrace=riverGardens(project);
   // Close the triangle between the contemporary river edge and the
   // west quay, stopping on the actual shoreline at the downstream end.
   const seam=[[-2110,-21],[-2078,-37],[-2062,-94],[-1905,-86.5],
@@ -233,7 +236,7 @@ function diversion(project,baseMaterial){
   trace.add(outline);
   trace.renderOrder=20;
   project.add(trace);
-  return trace;
+  return {trace,terrace};
 }
 
 export function buildNorth(project,material){
@@ -247,7 +250,20 @@ export function buildNorth(project,material){
   waterfront(group,ground);
   stone.finish();
   ground.finish();
-  const trace=diversion(project,baseMaterial);
+  const {trace,terrace}=diversion(project,baseMaterial);
+  // Separate batches let the camera cull the opposite bank as a whole.
+  const gardens=[true,false].map(east=>{
+    const trees=new THREE.Group();
+    trees.name=east?'Spree · east row':'Spree · west rows';
+    project.add(trees);
+    const sites=riverSites.filter(site=>site.east===east);
+    const positions=sites.map(site=>{
+      const {x,z}=pointOnAxis(site.z,site.x);
+      return [x,z];
+    });
+    const grove=plantGrove(trees,positions,(_,__,i)=>riverPlanting(sites[i]));
+    return {trees,grove};
+  });
   const facades=addGermaniaFacades(project,material,{origin:basin,wings:northWings});
   const western=moabit(group);
   const changes=[nordbahnhof(group),northRail(group),western,stationSquare(group),sideCourts(group),
@@ -261,9 +277,18 @@ export function buildNorth(project,material){
       for(const change of changes)change(modern,light);
       lastYear=modern;lastLight=light;
     }
+    let byRiver=false;
+    for(const {trees,grove} of gardens){
+      trees.visible=promenade.trees.visible;
+      grove.wind.value=wind;
+      if(trees.visible && grove.update(camera.position,null,modern))byRiver=true;
+    }
     group.worldToLocal(eye.copy(camera.position));
     const near=western.trees(eye,modern,wind,promenade.trees.visible);
-    return promenade.update(eye,modern,light,wind)||near;
+    return promenade.update(eye,modern,light,wind)||near||byRiver;
   }
-  return {trace,trees:promenade.trees,update};
+  return {trace,trees:promenade.trees,update,setMaterials(enabled){
+    for(const {grove} of gardens)grove.setMaterials(enabled);
+    terrace.setMaterials(enabled);
+  }};
 }

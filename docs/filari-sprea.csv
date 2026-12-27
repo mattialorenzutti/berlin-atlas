@@ -1,0 +1,10 @@
+filare,x_inizio_m,z_inizio_m,x_fine_m,z_fine_m,censiti_60m,Aesculus,Quercus,Platanus,genere_proposto_2026,alberi_modello,altezza_mediana_m,diametro_chioma_mediano_m
+1,-710,110,-682,70,18,1,17,0,Quercus,4,7,5
+2,-665,66,-638,1,41,20,20,0,Quercus,6,7,5.5
+3,-582,-99,-496,-100,37,34,0,0,Aesculus,7,9,7
+4,-495,-97,-447,-119,40,33,0,0,Aesculus,5,9,7
+5,-271,-114,-271,106,33,3,1,10,Platanus,13,10.5,6.5
+6,-422,-80,-422,106,62,7,30,13,Quercus,11,9,7
+7,-395,96,-296,96,7,0,3,0,Quercus,6,9,7
+8,-395,-78,-296,-78,46,4,0,24,Platanus,6,21,17
+10,-640,345,-640,422,132,66,29,2,Aesculus,5,13,6

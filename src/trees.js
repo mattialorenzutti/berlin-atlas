@@ -1,6 +1,6 @@
 import {parkTrees} from './tiergarten-plan.js';
 import {woodBarriers} from './park-woods.js';
-import {streetGrove,streetHabit,canopyOptions} from './grove.js';
+import {streetGrove,municipalHabit,canopyOptions} from './grove.js';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {conflicts} from './scenario.js';
@@ -167,7 +167,7 @@ export async function addTrees(scene,redraw,warn,onPark,streetLimit=0,mobile=fal
     let kept=0,removed=source.n;
     const rows=[];
     function place(slot,[x,z,h,d]){
-      const {seed}=streetHabit(x,z,tint);
+      const {seed}=municipalHabit(x,z,tint);
       matrix.makeRotationY(seed*.73).scale(scale.set(d,h,d));
       mesh.setMatrixAt(slot,matrix.setPosition(x,0,z));
       mesh.setColorAt(slot,tint);

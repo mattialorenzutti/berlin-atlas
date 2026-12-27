@@ -1,5 +1,7 @@
 # Berlin Atlas · piano di lavoro
 
+**Dopo la pubblicazione del 27 dicembre 2026** · [Il prossimo ciclo di Berlin Atlas](prossimo-ciclo.md) propone un tratto di 421 m al Tiergarten, una prova sui tigli della Sprea e verifiche di fluidità prima di estendere gli interventi.
+
 ## Priorità prima delle prossime fasi · boulevard fino all’arco
 
 [Piano operativo per la notte del 25–26 dicembre](boulevard-piano-notte.md) · Otto fasi, dalle verifiche cartografiche al collaudo in entrambe le epoche.

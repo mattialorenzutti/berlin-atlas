@@ -403,6 +403,12 @@ function packVisitors(mesh,people,compact,flow,far){
     ranges.push({person,route,far,near:append(true),level:-1});
   }
   const geometry=mesh.geometry;
+  // The first view from the park should not scan every vertex of both
+  // detail levels just to cull the crowd. We already have one box per
+  // figure. Leave room for clothing and extend for people who walk away.
+  const envelope=new THREE.Box3();
+  for(const caster of casters)envelope.union(caster.bounds);
+  geometry.boundingSphere=envelope.expandByScalar(2).getBoundingSphere(new THREE.Sphere());
   const positions=new Float32Array(vertices*3),colors=new Uint8Array(vertices*3),triangles=new Uint32Array(count);
   for(const part of parts){
     positions.set(part.pos,part.offset);
@@ -462,6 +468,7 @@ function packVisitors(mesh,people,compact,flow,far){
       if(!item.route)continue;
       const part=level===2?item.near:item.far;
       sphere.center.set(x,base+1,z);
+      geometry.boundingSphere.union(sphere);
       const visible=!frustum || frustum.intersectsSphere(sphere);
       const active=time!==undefined && level!==0 && (!item.route.stationary || level===2);
       const rate=!visible?4:level===2?60:d2<65**2?24:10;

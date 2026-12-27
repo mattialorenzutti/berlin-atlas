@@ -50,7 +50,8 @@ test('lamp posts, protective return and crossings agree with the active edition'
     root.updateMatrixWorld();
     const ground=[];
     root.traverseVisible(o=>{
-      if(['path','apron','grass','edge','stone','crossing','mark','Runder Platz · granite kerbs and drainage'].includes(o.name))ground.push(o);
+      if(['path','apron','grass','edge','stone','Tiergarten · east walk','crossing','mark',
+        'Runder Platz · granite kerbs and drainage'].includes(o.name))ground.push(o);
     });
     const down=new Raycaster(new Vector3(),new Vector3(0,-1,0));
     for(const side of [-1,1])for(const z of [898,1069]){

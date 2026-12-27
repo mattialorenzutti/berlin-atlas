@@ -250,7 +250,7 @@ test('the park paths and tree lines stop clear of the oblique crossing',async()=
       ray.ray.origin.z=crossingAt(x)+offset;
       const hits=ray.intersectObject(group);
       assert.ok(hits.some(({object})=>object.name==='junction' ||
-        (Math.abs(offset)===20 && object.name==='stone')),[x,offset]);
+        (Math.abs(offset)===20 && ['stone','Tiergarten · east walk'].includes(object.name))),[x,offset]);
       if(offset===0 && Math.abs(x)!==65)assert.equal(hits.some(({object})=>object.name==='divider'),Math.abs(x)>65);
     }
   }

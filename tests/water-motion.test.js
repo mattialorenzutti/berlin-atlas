@@ -82,3 +82,32 @@ test('reduced motion retains reflections, pauses without catch-up and respects m
   assert.equal(motion.update(eye,3e5,true,true),false);
   assert.equal(map.userData.waterNear,false);
 });
+
+test('one part of the water must be both visible and within reach of the mirror',async()=>{
+  const {waterBounds}=await import('../src/water-geometry.js');
+  const motion=waterMotion(false),eye=camera(),river=layer('river');
+  eye.position.set(0,1,0);
+  eye.lookAt(0,1,-1);
+  const bank=(...corners)=>waterBounds(new Float32Array(corners));
+  // The close tip is to the right. The far tip is in view, beyond 90 m.
+  river.userData.waterBounds=bank(80,0,-2, 20,0,-190, 100,0,-190);
+  motion.add(river);
+  motion.update(eye,0,true,true);
+  assert.equal(river.userData.waterRange,90);
+  assert.equal(river.userData.waterNear,false);
+  eye.lookAt(80,0,-10);
+  motion.update(eye,1,true,true);
+  assert.equal(river.userData.waterNear,true);
+  // From above, the same far tip moves inside the reflection range.
+  eye.position.y=12;
+  eye.lookAt(0,0,-80);
+  motion.update(eye,2,true,true);
+  assert.equal(river.userData.waterNear,true);
+  // The lens cuts through a large face even with all three vertices
+  // outside the view. Visible water in its interior must still reflect.
+  river.userData.waterBounds=bank(-150,0,-120, 150,0,-120, 0,0,150);
+  eye.position.y=1;
+  eye.lookAt(0,0,-10);
+  motion.update(eye,3,true,true);
+  assert.equal(river.userData.waterNear,true);
+});

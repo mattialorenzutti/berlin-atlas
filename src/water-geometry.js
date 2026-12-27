@@ -26,10 +26,17 @@ export function waterBounds(vertices){
     const z1=Math.max(vertices[i+2],vertices[i+5],vertices[i+8]);
     const x=Math.floor((x0+x1)/(2*size)),z=Math.floor((z0+z1)/(2*size));
     const id=x*4096+z;
-    const box=cells.get(id)??new Box3();
+    let box=cells.get(id);
+    if(!box){
+      box=new Box3();
+      // Retain indices into the existing position buffer. The coarse
+      // bounds can span dry land between two bends in a waterway.
+      box.waterFaces={vertices,offsets:[]};
+      cells.set(id,box);
+    }
+    box.waterFaces.offsets.push(i);
     box.min.set(Math.min(box.min.x,x0),vertices[i+1],Math.min(box.min.z,z0));
     box.max.set(Math.max(box.max.x,x1),vertices[i+1],Math.max(box.max.z,z1));
-    cells.set(id,box);
   }
   return [...cells.values()];
 }

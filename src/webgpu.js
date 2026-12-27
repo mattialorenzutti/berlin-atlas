@@ -157,9 +157,35 @@ function instanceCentre(mesh){
   return instancedBufferAttribute(new GPU.InstancedInterleavedBuffer(mesh.instanceMatrix.array,16),'vec3',16,12);
 }
 
+// Let every batch of plain bays use the same window shader. Bind each
+// batch's fixed translations as an attribute instead of baking a separate
+// buffer node into each material. Share all vertex data across batches.
+export function windowGeometries(){
+  const batches=new WeakMap();
+  return mesh=>{
+    const {geometry,instanceMatrix}=mesh;
+    let batch=batches.get(instanceMatrix);
+    if(!batch){
+      const matrices=new GPU.InstancedInterleavedBuffer(instanceMatrix.array,16);
+      batch={origin:new GPU.InterleavedBufferAttribute(matrices,3,12),levels:new WeakMap()};
+      batches.set(instanceMatrix,batch);
+    }
+    let view=batch.levels.get(geometry);
+    if(!view){
+      view=new GPU.BufferGeometry();
+      view.index=geometry.index;
+      view.attributes={...geometry.attributes,bayOrigin:batch.origin};
+      view.boundingSphere=geometry.boundingSphere;
+      view.boundingBox=geometry.boundingBox;
+      view.drawRange=geometry.drawRange;
+      batch.levels.set(geometry,view);
+    }
+    return view;
+  };
+}
+
 const beam=(offset,width)=>offset.div(width).pow2().negate().exp();
-function windowLight(mesh,interior,modern,dark,albedo){
-  const origin=instanceCentre(mesh);
+function windowLight(origin,interior,modern,dark,albedo){
   const y=positionGeometry.y;
   const level=y.sub(9.55).div(5).floor().add(1).max(0);
   const reveal=smoothstep(0,4,y.add(.45).mod(5)).mul(.35).add(.65);
@@ -240,7 +266,7 @@ function elevation(mesh,interior,modern,dark){
   const {stone,glass,metal}=facadeFinishes(mesh.material.uniforms.grain?.value??stoneTexture('stone'),modern);
   node.colorNode=id.lessThan(.5).select(stone,id.lessThan(1.5).select(glass,
     id.lessThan(2.5).select(metal,id.lessThan(3.5).select(vec3(.47,.62,.61),stone))));
-  if(mesh.userData.bays)node.emissiveNode=windowLight(mesh,interior,modern,dark,node.colorNode);
+  if(mesh.userData.bays)node.emissiveNode=windowLight(instanceCentre(mesh),interior,modern,dark,node.colorNode);
   else {
     const centre=instanceCentre(mesh);
     const entry=centre.z.sub(282).abs().lessThan(.1).and(centre.x.greaterThan(-235));
@@ -421,6 +447,7 @@ export function lighting(scene,renderer,water,mobile,precincts,reflectors=[]){
   sun.shadow.bias=-.00015;
   const cache=new WeakMap(),nightCache=new WeakMap();
   const litNight=uniform(0),interior=uniform(0),windowMaterials=new WeakMap();
+  const windows=windowGeometries();
   let lamps;
   function illuminate(node,mesh){
     const h=positionLocal.y;
@@ -500,12 +527,13 @@ export function lighting(scene,renderer,water,mobile,precincts,reflectors=[]){
       return cache.get(mesh);
     }
     if(mesh.userData.bays && interior.value){
-      if(!windowMaterials.has(mesh)){
+      mesh.geometry=windows(mesh);
+      if(!windowMaterials.has(source)){
         const node=new GPU.MeshLambertNodeMaterial({vertexColors:true});
-        node.emissiveNode=windowLight(mesh,interior,modern,dark,attribute('color','vec3'));
-        windowMaterials.set(mesh,node);
+        node.emissiveNode=windowLight(attribute('bayOrigin','vec3'),interior,modern,dark,attribute('color','vec3'));
+        windowMaterials.set(source,node);
       }
-      const node=windowMaterials.get(mesh);
+      const node=windowMaterials.get(source);
       node.color.copy(source.color);
       return node;
     }
@@ -654,7 +682,7 @@ export function lighting(scene,renderer,water,mobile,precincts,reflectors=[]){
           return;
         }
         if(!preset && !source.isShaderMaterial)return;
-        saved.push([obj,source,obj.castShadow,obj.receiveShadow,obj.layers.mask]);
+        saved.push([obj,source,obj.castShadow,obj.receiveShadow,obj.layers.mask,obj.geometry]);
         obj.material=(moon && cityLights(obj)) || (preset && !dark.value && city(obj)) || surface(source,obj,camera);
         obj.castShadow=!!preset && !obj.userData.waterKind && !obj.userData.receiveOnly && !obj.userData.noSunCast &&
           obj.material.depthWrite && !obj.material.transparent;
@@ -667,7 +695,8 @@ export function lighting(scene,renderer,water,mobile,precincts,reflectors=[]){
         post(setting,occlusion,rays,printing,camera.position.distanceTo(target),moving,motionScale,quality,time>0);
       }else renderer.render(scene,camera);
     }finally{
-      for(const [obj,source,cast,receive,layers] of saved){
+      for(const [obj,source,cast,receive,layers,geometry] of saved){
+        if(geometry && obj.geometry!==geometry)obj.geometry=geometry;
         obj.castShadow=cast;
         obj.receiveShadow=receive;
         obj.layers.mask=layers;

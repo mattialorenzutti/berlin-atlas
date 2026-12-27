@@ -67,6 +67,7 @@
         <option value="basinQuay">Großes Becken · quay</option>
         <option value="spreeMirror">Spree · waterline</option>
         <option value="spreeBend">Spree · west bend</option>
+        <option value="spreeGardens">Spree · west gardens</option>
         <option value="canalMirror">Landwehrkanal · bridges</option>
         <option value="waterfront">Basin promenade</option>
         <option value="station">Nordbahnhof · overview</option>
@@ -128,6 +129,7 @@
         <option value="civicTowers">Potsdamer towers · 2026</option>
         <option value="civicPotsdamerWalk">Potsdamer Promenade · 2026</option>
         <option value="civicShops">Potsdamer arcades · 2026</option>
+        <option value="civicArcades">Potsdamer Platz · tower promenade</option>
         <option value="civicCafe">Café and gallery · 2026</option>
         <option value="civicPotsdamerBack">Return to Runder Platz · 2026</option>
         <option value="civicParkWalk">Park walk · 2026</option>
@@ -314,7 +316,12 @@
   <section id="walkHud" hidden aria-label="First-person controls">
     <div class="walkBar">
       <button id="walkExit">← Map</button>
-      <select id="walkPlaces" aria-label="Walk from"></select>
+      <button id="walkPlaces" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="walkPlaceList">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M19 10c0 5-7 12-7 12S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
+        <span>Walk from…</span>
+        <svg aria-hidden="true" viewBox="0 0 16 16"><path d="m3 6 5 5 5-5"/></svg>
+      </button>
+      <div id="walkPlaceList" role="listbox" aria-label="Walk from" hidden></div>
       <button id="walkEra" aria-label="Switch year"></button>
       <button id="walkLight" aria-pressed="false" aria-label="Night lighting">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z"/></svg>

@@ -14,7 +14,7 @@ import {openingBarrier} from './boulevard-openings.js';
 import {canalFloor,canalBarrier} from './boulevard-canal.js';
 import {museumFloor,museumPoint,liftStop} from './museum.js';
 import {historicLights,civicLights,pavilionBlocked} from './forecourt.js';
-import {lindenRows} from './river-gardens.js';
+import {riverSites,gardenFloor} from './river-gardens.js';
 import {rotundaLanding,palaceReturn,rotundaZ,parliament,parliamentStair,forecourt,galleries,transversePosts,returnPiers,returnPosts,eastPassage} from './square.js';
 import {obelisk,memorialFloor,memorialPiers} from './army-command.js';
 import {gateBarriers} from './plaza-gate.js';
@@ -77,6 +77,7 @@ export function starts(germania,modern,pavilion=true){
     axis('Tiergarten · east meadow',140,938,1.83,.04),
     axis('Tiergarten',0,526,0,.17),
     {...axis('Tiergarten · avenue',40,712,-.05,.055),view:'tiergartenWalk'},
+    {...axis('Spree · west gardens',-434,103,.48,.07),view:'spree-walk'},
     axis('OKW',37,465,0,.07),
     axis('OKH · court',-370.5,1355,pi,.25),
     axis('Soldatenhalle',-40,1305,-1.04,.42),
@@ -105,6 +106,7 @@ export function starts(germania,modern,pavilion=true){
       {label:'Sony Center · Forum',view:'sony',x:-1382,z:1017,yaw:-.41,pitch:1.22,wideFov:96},
       {label:'Potsdamer towers',view:'towers',x:-1163,z:1066,yaw:-1.72,pitch:.34},
       axis('Potsdamer arcades',112,1439,.81,.035),
+      {...axis('Potsdamer Platz · tower promenade',196.12,1374.36,.56,.045),view:'platz-walk'},
       axis('Café and gallery',193.12,1368.82,.83,.02),
       axis('Return to Runder Platz',292,1301,-2.22,.07),
       axis('Park walk',225,1553,.31,.04)]:[]),
@@ -159,7 +161,8 @@ export function floorAt(x,z,germania,modern=false,pavilion=true){
   if(Math.abs(v-rotundaZ)<5.5 && u>landing-5.76 && u<landing+14)
     return u>=landing?3.32:.5+.176*(16-Math.floor((landing-u)/.36));
   if(Math.abs(u)>=155 && Math.abs(u)<=231 && localZ>=102 && localZ<158)return .12;
-  if(u>=158 && u<=256 && eastPassage.some(r=>Math.abs(u-r.x)<=r.w/2 && Math.abs(v-r.z)<=r.d/2))return .12;
+  if(u>=158 && u<=256 && eastPassage.some(r=>Math.abs(u-r.x)<=r.w/2 && Math.abs(v-r.z)<=r.d/2))
+    return Math.max(.12,gardenFloor(u,v));
   const stair=memorialFloor(u,v);
   if(stair!==null)return stair;
   if(Math.abs(u)<=steps.width/2 && localZ>=155 && localZ<=steps.foot)
@@ -189,7 +192,7 @@ export function floorAt(x,z,germania,modern=false,pavilion=true){
   if(v>2000 && Math.abs(u)>=92)return boulevardFloor(u,v)??0;
   if(v>boulevardStart && v<ARCH_DISTANCE && Math.abs(u)>=60 && Math.abs(u)<=92)return .46;
   if(Math.abs(u)<61 && v>405 && v<AXIS_LENGTH)return .4;
-  return 0;
+  return gardenFloor(u,v);
 }
 
 function contains(rects,x,z){
@@ -210,10 +213,7 @@ export function barriers(modern,trees=true){
 
   const entrance=galleries[1].pavilion;
   for(const side of [-1,1])add(entrance.x,entrance.z+side*7,14,3);
-  for(const [a,b,c,d,n] of lindenRows)for(let i=0;i<n;i++){
-    const t=i/(n-1);
-    add(a+(c-a)*t,b+(d-b)*t,.6);
-  }
+  if(trees)for(const {x,z} of riverSites)add(x,z,.6);
   rects.push(...transversePosts,galleries[0].pavilion,...returnPiers,...returnPosts,...loggiaObstacles().map(post=>({...post,z:post.z+HALL_Z})));
 
   for(const s of [-1,1]){

@@ -1,9 +1,10 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {crossingAt} from './alignment.js';
-import {pathLights,avenueLights,avenuePlans,surfaces,surfaces2026,surfaceHeight} from './tiergarten-plan.js';
+import {pathLights,avenueLights,avenuePlans,surfaces,surfaces2026,surfaceHeight,lights} from './tiergarten-plan.js';
 import {inside} from './runder-plan.js';
 import {lampHalos} from './berlin-columns.js';
+import {arcadeLights} from './potsdamer-paving.js';
 
 const obliqueSlope=crossingAt(1)-crossingAt(0);
 const obliqueNormal=1/Math.hypot(1,obliqueSlope);
@@ -104,6 +105,12 @@ export function parkLighting(parent,modern){
   }
 
   if(modern){
+    beams.push(...arcadeLights());
+    for(const [x,z] of lights){
+      const dx=Math.sin(.665),dz=Math.cos(.665);
+      panes.push(new T.BoxGeometry(.22,.06,.66).rotateY(.665).translate(x+.41,5.23,z+.53));
+      beams.push({x:x+2.4*dx,z:z+2.4*dz,dx,dz,reach:7.6,length:11,power:.106});
+    }
     for(const {x,z,u,v} of pathLights){
       parts.push(new T.CylinderGeometry(.088,.118,1.02,8).translate(x,.5,z));
       panes.push(new T.CylinderGeometry(.085,.085,.095,8).translate(x,1.045,z));

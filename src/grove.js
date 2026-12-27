@@ -1,14 +1,31 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {pilotGenus} from './pilot-trees.js';
 import {relief} from './plaza-light.js';
 
-// Illustrative habits, not an inventory. Dimensions are metres at unit scale.
+// Genus-level silhouettes. The first four retain the original deterministic
+// mix where there is neither a municipal record nor a planting design.
 const species=[
-  {name:'Lime',height:12,width:3.9,tint:'#91ad53',taper:.58,fork:2.65,bark:0xaa9783},
-  {name:'Plane',height:13,width:4.6,tint:'#809e5e',taper:.19,fork:3.28,bark:0xbdb59a},
-  {name:'Oak',height:10.8,width:4.7,tint:'#54743f',taper:.12,fork:2.43,bark:0x8b7867},
-  {name:'Maple',height:10.6,width:3.7,tint:'#829443',taper:.36,fork:2.91,bark:0xa88e75}
+  {genus:'Tilia',name:'Lime',height:12,width:3.9,tint:'#91ad53',taper:.58,fork:2.65,bark:0xaa9783},
+  {genus:'Platanus',name:'Plane',height:13,width:4.6,tint:'#809e5e',taper:.19,fork:3.28,bark:0xbdb59a,spread:t=>.68+.41*Math.sin(t*2.4)},
+  {genus:'Quercus',name:'Oak',height:10.8,width:4.7,tint:'#54743f',taper:.12,fork:2.43,bark:0x8b7867,spread:t=>1.08-.2*t},
+  {genus:'Acer',name:'Maple',height:10.6,width:3.7,tint:'#829443',taper:.36,fork:2.91,bark:0xa88e75},
+  {genus:'Fagus',name:'Beech',height:14,width:5.2,tint:'#587e49',taper:.06,fork:3.1,bark:0xb7b4aa,
+    spread:t=>.76+.36*Math.sin(Math.PI*t),tuft:1.12},
+  {genus:'Carpinus',name:'Hornbeam',height:12.7,width:3.3,tint:'#789a40',taper:.61,fork:2.45,bark:0xaba899,
+    spread:t=>.88+.23*Math.sin(4*t),tuft:.91},
+  {genus:'Fraxinus',name:'Ash',height:12,width:4.15,tint:'#92ad67',taper:.13,fork:3.65,bark:0x96948a,
+    spread:t=>.56+.62*Math.sin(2.6*t),tuft:.79},
+  {genus:'Ulmus',name:'Elm',height:13,width:4.3,tint:'#668843',taper:.12,fork:3.5,bark:0x8f806f,
+    spread:t=>.47+.98*t},
+  {genus:'Betula',name:'Birch',height:13.4,width:3.5,tint:'#9eb96a',taper:.6,fork:3.1,bark:0xe3dfd5,
+    spread:t=>.67+.47*Math.sin(3.7*t),tuft:.74},
+  {genus:'Pinus',name:'Pine',height:13.8,width:3.3,tint:'#406458',taper:.79,fork:4.3,bark:0x8c674e,
+    spread:t=>1+.16*Math.cos(t*6*Math.PI),tuft:.74},
+  {genus:'Aesculus',name:'HorseChestnut',height:12.3,width:4.5,tint:'#64853e',taper:.18,fork:2.5,bark:0x938474,
+    spread:t=>.77+.42*Math.sin(3.35*t),tuft:1.15}
 ];
+const byGenus=new Map(species.map((s,i)=>[s.genus,i]));
 const palette=species.map(s=>new THREE.Color(s.tint));
 const barkPalette=species.map(s=>new THREE.Color(s.bark));
 const tau=2*Math.PI;
@@ -18,16 +35,21 @@ function random(seed){
 
 // Use the inventory's decimetre precision even after a trip through
 // Float32 instance matrices. Mix both axes so regular rows do not cycle.
-export function streetHabit(x,z,tint=new THREE.Color()){
+export function streetHabit(x,z,tint=new THREE.Color(),fixedType){
   let seed=Math.imul(Math.round(x*10),73856093)^Math.imul(Math.round(z*10),19349663);
   seed=Math.imul(seed^(seed>>>16),0x45d9f3b);
   seed=(seed^(seed>>>16))>>>0;
-  const type=seed%species.length;
+  const type=fixedType??seed%4;
   const warmth=((seed>>>8)&255)/255-.5;
   tint.copy(palette[type]).multiplyScalar(.79+.43*(seed>>>24)/255);
   tint.r*=1+.38*warmth;
   tint.b*=1-.44*warmth;
   return {type,seed,tint};
+}
+
+// Only the municipal layer uses world coordinates and surveyed genera.
+export function municipalHabit(x,z,tint){
+  return streetHabit(x,z,tint,byGenus.get(pilotGenus(x,z)));
 }
 
 // Forked twigs meet at the centre of each spray. Keep the outer texels
@@ -168,13 +190,14 @@ function bole(type,fork){
 }
 
 function prototypeTree(type,level){
-  const {height:h,width:w,taper,fork:forkHeight}=species[type];
+  const {height:h,width:w,taper,fork:forkHeight,spread,tuft=1}=species[type];
   const branches=[],leaves=[],rnd=random(199+type),jitter=random(2026+type);
   const point=(a,r,y)=>new THREE.Vector3(Math.cos(a)*r,y,Math.sin(a)*r);
   const base=point(0,0,0),fork=point(.3,.11+type*.036,forkHeight);
   branches.push(level===0?bole(type,fork):limb(base,fork,.27,.19,6),
     limb(fork,point(1,.22,h*.91),.21,.035,8));
   function spray(p,r,azimuth,tilt){
+    r*=tuft;
     const divisions=level===0?2:1;
     const g=new THREE.PlaneGeometry(r,r,divisions,divisions);
     if(level===0){
@@ -206,9 +229,7 @@ function prototypeTree(type,level){
   }
   for(let i=0;i<17;i++){
     const t=i/16,a=i*2.4+rnd()*.87;
-    // Rising plane branches, a spreading oak and more tapered lime and maple.
-    const spread=type===1?.68+.41*Math.sin(t*2.4):type===2?1.08-.2*t:1;
-    const radius=w*spread*(.67+.4*rnd())*(1-t*t*t*.75)*(1-t*taper);
+    const radius=w*(spread?.(t)??1)*(.67+.4*rnd())*(1-t*t*t*.75)*(1-t*taper);
     const y=forkHeight+1.21+(h-forkHeight-2.51)*t+.87*(rnd()-.5);
     const root=fork.clone().lerp(point(1,.22,h*.91),t*.79);
     const joint=point(a-.31+.39*rnd(),radius*.49,y-.48);
@@ -240,9 +261,13 @@ function prototypeTree(type,level){
         const angle=j*2.4+a+jitter()*.7;
         const pivot=start.clone().lerp(end,.45+.55*jitter());
         const offset=point(angle,.34+jitter()*.99,jitter()*1.57-.49);
+        const size=1.42+.66*jitter();
+        // Keep oak sprays over their parent branch even when the thin
+        // twig falls below a pixel against the sky.
+        if(species[type].genus==='Quercus')offset.clampLength(0,size*.4);
         const shoot=pivot.clone().add(offset);
         branches.push(limb(pivot,shoot,.016,.004,3));
-        spray(shoot,1.42+.66*jitter(),angle);
+        spray(shoot,size,angle);
       }
     }
   }
@@ -306,29 +331,53 @@ function groveMaterials(){
   return {wood,foliage,distant,wind};
 }
 
-export function plantGrove(group,positions){
+// Build alternative planting once. Both editions reuse one set of instance
+// buffers, sized to the larger of the two populations of each genus.
+export function plantGrove(group,positions,planting){
   const {wood,foliage,distant,wind}=groveMaterials();
-  const trees=positions.map(([x,z])=>{
-    const {type,seed,tint}=streetHabit(x,z),rnd=random(seed);
+  function specimen(x,z,{genus,height=1,width=1,base=.55}={}){
+    const fixed=byGenus.get(genus);
+    if(genus && fixed===undefined)throw new Error('Unknown genus '+genus);
+    const {type,seed,tint}=streetHabit(x,z,new THREE.Color(),fixed),rnd=random(seed);
     const scale=.81+rnd()*.31;
     const matrix=new THREE.Matrix4().makeRotationY(rnd()*tau)
-      .scale(new THREE.Vector3(scale,scale*(.91+rnd()*.22),scale*(.86+rnd()*.26))).setPosition(x,.55,z);
+      .scale(new THREE.Vector3(scale*width,scale*(.91+rnd()*.22)*height,scale*(.86+rnd()*.26)*width))
+      .setPosition(x,base,z);
     const barkTint=barkPalette[type].clone().multiplyScalar(.79+.37*rnd());
     return {type,x,z,matrix,tint,barkTint,level:-1};
+  }
+  const current=[];
+  const original=positions.map(([x,z],i)=>{
+    const plan=planting?.(x,z,i);
+    const tree=specimen(x,z,plan?.historic);
+    current.push(plan?.modern ? specimen(x,z,plan.modern) : tree);
+    return tree;
   });
-  const batches=species.map(({name},type)=>[0,1,2].map(level=>{
-    const capacity=trees.filter(t=>t.type===type).length;
-    return geometryFor(type,level).map((g,j)=>{
-      const mesh=new THREE.InstancedMesh(g,j===0?wood:level>0?distant:foliage,capacity);
-      mesh.name=name+' '+(j?'crown':'trunk')+' '+level;
-      mesh.visible=false;
-      mesh.count=0;
-      group.add(mesh);
-      return mesh;
+  const population=trees=>{
+    const counts=species.map(()=>0);
+    for(const tree of trees)counts[tree.type]++;
+    return counts;
+  };
+  const first=population(original),second=population(current);
+  const batches=species.map(({name},type)=>{
+    const capacity=Math.max(first[type],second[type]);
+    if(!capacity && (type>=4 || planting))return [];
+    return [0,1,2].map(level=>{
+      return geometryFor(type,level).map((g,j)=>{
+        const mesh=new THREE.InstancedMesh(g,j===0?wood:level>0?distant:foliage,capacity);
+        mesh.name=name+' '+(j?'crown':'trunk')+' '+level;
+        mesh.visible=false;
+        mesh.count=0;
+        group.add(mesh);
+        return mesh;
+      });
     });
-  }));
-  function update(local,include=null){
-    let changed=false,near=false;
+  });
+  let previous;
+  function update(local,include=null,modern=false){
+    const trees=modern?current:original;
+    let changed=trees!==previous,near=false;
+    previous=trees;
     for(const [i,tree] of trees.entries()){
       if(include && !include(i)){
         if(tree.level!==-2){tree.level=-2;changed=true}
@@ -404,7 +453,7 @@ export function streetGrove(parent,limit=64){
       const {mesh,k,x,z}=item,a=mesh.instanceMatrix.array;
       item.basis=a.slice(k,k+11);
       const width=Math.hypot(a[k],a[k+2]),height=a[k+5];
-      const {type,seed}=streetHabit(x,z,tint),kind=species[type];
+      const {type,seed}=municipalHabit(x,z,tint),kind=species[type];
       const [trunk,crown]=batches[type];
       const radius=width/(kind.width*2);
       matrix.makeRotationY(seed*.73).scale(scale.set(radius,height/kind.height,radius)).setPosition(x,0,z);

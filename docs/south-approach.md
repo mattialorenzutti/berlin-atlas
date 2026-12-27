@@ -2,6 +2,16 @@
 
 The 1942 scene combines designs from different years. It depicts an unbuilt proposal. Its south entrance uses the two courtyard blocks already in Berlin Atlas. The 2026 scene inherits that footprint as a counterfactual reuse study.
 
+## East walk through the Tiergarten
+
+The pilot covers 421 m along local X = 40, from Z = 477 at the south gate to Z = 898. Both scenes use the same six-metre field of walking slabs, smaller setts at the margins, and unmarked drops on the curved returns. The additional striped crossing of the oblique road lies at X = 54 in 2026. Follow the curve east to reach it. The paths into the park at Z = 772 and 898 meet the pavement in both eras. Only the 2026 scene continues the crossing at 898 across the avenue.
+
+The paving pattern, ramps, coloured inserts and shading at lamp bases are illustrative design choices. The historical sources establish the broad alignment. They provide no measured specification for these details.
+
+`src/tiergarten-plan.js` supplies the polygons and elevations for both walking and rendering. `src/tiergarten-paving.js` subdivides seven of those polygons into stone courses, reuses the existing paving textures and adds one shared batch for the five modern tactile fields. The 3–8 mm relief on those inserts is visual. The camera follows the slab beneath. The original asphalt outline stays under the ramp at the gate while the exposed kerb follows the pavement.
+
+Run `node --test tests/tiergarten-route.test.js tests/park-links.test.js` to check both directions, the path entrances and the marked and unmarked transitions. The 1 mm tolerance compares two representations of the same model. It describes numerical agreement only.
+
 ## Evidence
 
 The [Hamburger Fremdenblatt, 12 April 1938, morning edition, p. 4](https://img.sub.uni-hamburg.de/kitodo/PPN1699277745_19380412MO/PDF/00000004.pdf) reproduces two different Generalbauinspektor drawings.
