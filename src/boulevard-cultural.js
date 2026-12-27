@@ -17,7 +17,7 @@ function prism(ring,height){
   return new THREE.ExtrudeGeometry(shape,{depth:height,bevelEnabled:false}).rotateX(-Math.PI/2);
 }
 
-function elevation({add,glass,metal},block,ring,isCourt,profile,relief){
+function elevation({add,glass,metal,bronze=metal},block,ring,isCourt,profile,relief){
   const {h,name}=block;
   const portal=openingFronts.find(front=>front.name===name);
   const {pitch,tiers,width,head,pier,stone,band}=profile;
@@ -31,35 +31,50 @@ function elevation({add,glass,metal},block,ring,isCourt,profile,relief){
     const strip=(u,y,out,w,height,d,tone,sink=add)=>
       sink(new THREE.BoxGeometry(w,height,d).rotateY(angle),
         x+tx*u+nx*out,y,z+tz*u+nz*out,tone);
-    const end=name==='ET4' && !isCourt && edge===9;
-    const gallery=name==='ET5' && !isCourt && edge===3;
+    const gardenGallery=name==='ET4' && !isCourt && edge===9;
+    const gardenWing=name==='ET5' && !isCourt && edge===3;
+    const gardenFront=gardenGallery || gardenWing;
     strip(length/2,1.63,.23,length,2.42,.47,band,relief.add);
     strip(length/2,h-2.02,.18,length,.46,.49,band,relief.add);
     if(isCourt){
       strip(length/2,h*.51,.12,length,.31,.39,stone);
+    }else{
+      strip(length/2,3.05,.28,length,.42,.62,stone,relief.add);
+      strip(length/2,h-1.24,.27,length,.31,.68,stone,relief.add);
+      if(name==='ET2')strip(length/2,h*.29,.31,length,.68,.68,band,relief.add);
     }
     if(length<5)continue;
-    const count=Math.max(1,Math.round((length-2.2)/(isCourt?12.5:pitch)));
+    let count=Math.max(1,Math.round((length-2.2)/(isCourt?12.5:pitch)));
+    if(gardenFront && count%2===0)count++;
     const spacing=(length-2.2)/count;
     const panes=isCourt?[.35,.66]:tiers;
 
     for(let i=0;i<count;i++){
       const u=1.1+spacing*(i+.5);
-      const door=!isCourt && (end || gallery) && Math.abs(i-(count-1)/2)<1.6;
+      const door=gardenFront && Math.abs(i-(count-1)/2)<=1;
       const lightWidth=spacing*(isCourt?.51:width);
       const lightHeight=h*(isCourt?.21:head);
       for(const tier of panes){
+        if(door && gardenWing && tier===tiers[0])continue;
         const y=h*tier;
         strip(u,y,.11,lightWidth+.63,lightHeight+.73,.18,stone*.9);
         strip(u,y,.29,lightWidth,lightHeight,.22,isCourt?.58:.81,isCourt?glass:relief.glass);
         strip(u,y,.467,.18,lightHeight,.18,.87,metal);
-        if(end || gallery || name==='ET2')strip(u,y-lightHeight*.14,.465,lightWidth,.19,.18,.87,metal);
+        if(gardenFront || name==='ET2')strip(u,y-lightHeight*.14,.465,lightWidth,.19,.18,.87,metal);
+        if(!isCourt && name==='ET1'){
+          strip(u,y+lightHeight*.20,.468,lightWidth,.15,.19,.92,metal);
+        }
         if(!isCourt)strip(u,y-lightHeight/2-.24,.32,lightWidth+.74,.35,.77,stone);
       }
       if(door){
-        strip(u,6.1,.41,lightWidth+.97,9.7,.80,stone);
-        strip(u,6.1,.89,lightWidth,8.7,.22,.75,relief.glass);
-        strip(u,6.1,1.03,.19,8.7,.15,.84,metal);
+        strip(u,5.90,.43,lightWidth+.97,10.3,.80,stone,relief.add);
+        strip(u,5.80,.89,lightWidth,9.9,.22,.75,relief.glass);
+        strip(u,2.55,1.01,lightWidth*.96,3.25,.13,gardenGallery?.84:.62,relief.metal);
+        strip(u,5.80,1.07,.19,9.9,.15,.88,metal);
+        strip(u,7.38,1.06,lightWidth,.18,.17,.89,metal);
+        for(const side of [-1,1]){
+          strip(u+side*.28,2.16,1.15,.12,.78,.18,1.08,bronze);
+        }
       }
       if(!isCourt && i>0 && spacing>3){
         strip(u-spacing/2,h*.49,.20,pier,h*.81,.75,stone);
@@ -67,10 +82,17 @@ function elevation({add,glass,metal},block,ring,isCourt,profile,relief){
       }
     }
 
-    if(end || gallery){
-      const canopyLength=Math.min(length-3,(end?3.8:4.7)*spacing);
-      strip(length/2,11.72,.95,canopyLength,.82,2.14,stone,relief.add);
-      strip(length/2,12.17,.94,canopyLength,.14,2.24,.75,metal);
+    if(gardenFront){
+      const u=length/2;
+      const canopyLength=Math.min(length-3,(gardenGallery?3.8:4.7)*spacing);
+      strip(u,11.72,.95,canopyLength,gardenGallery?.49:.82,2.14,
+        gardenGallery?.84:stone,gardenGallery?relief.metal:relief.add);
+      strip(u,gardenGallery?12.02:12.17,.94,canopyLength,.14,2.24,.75,metal);
+      strip(u,.51,.78,canopyLength,.33,1.56,stone,relief.add);
+      for(const support of [-1.5,-.5,.5,1.5]){
+        strip(u+support*spacing,11.10,1.02,gardenGallery?.26:.54,.84,1.68,
+          gardenGallery?.87:stone,gardenGallery?metal:add);
+      }
     }
   }
 }
@@ -194,8 +216,8 @@ function roofs({add,box,metal,glass},block){
   }
 }
 
-export function buildCultural({add,box,metal=add,glass=add,structure,relief}){
-  const palette={add,box,glass,metal};
+export function buildCultural({add,box,metal=add,glass=add,bronze=metal,structure,relief}){
+  const palette={add,box,glass,metal,bronze};
   for(const block of culturalBlocks){
     elevation(palette,block,block.outer,false,profiles[block.name],relief??palette);
     for(const court of block.holes){

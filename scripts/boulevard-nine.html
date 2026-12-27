@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Berlin Atlas · 34 isolati del boulevard</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;max-width:1550px;background:#191a19;color:#eeeae2;font:16px/1.45 system-ui;padding:3vw}
+header,nav,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between;border-bottom:1px solid #575853;padding-bottom:14px}
+b,a{color:#edff00}small,b{letter-spacing:.1em;font-size:12px}
+nav{margin:22px 0}select,button{background:#30312e;border:1px solid #565851;border-radius:4px;color:inherit;font:inherit;padding:9px;max-width:100%;cursor:pointer}
+button:hover{color:#edff00}main{display:grid;grid-template-columns:2.5fr 1fr;gap:2.5vw}
+figure{margin:0;position:relative}img{display:block;width:100%}#prior{position:absolute;inset:0;clip-path:inset(0 65% 0 0)}
+#marker{position:absolute;top:0;bottom:0;left:35%;border-left:2px solid #edff00}
+input{flex:1;accent-color:#edff00;min-width:60px;cursor:ew-resize}footer{padding-top:12px}
+h1{font:500 clamp(23px,2.4vw,40px)/1.08 Georgia;margin:10px 0}p{color:#ccc9bf;font-size:15px}
+svg{width:100%;display:block;height:clamp(185px,19vw,330px);background:#ede6d4}
+@media(max-width:830px){main{grid-template-columns:1fr}select{width:100%}article{margin-top:16px}}
+</style>
+<header><b>BERLIN ATLAS　 /　 09</b><small>RUNDER PLATZ　—　TRIUMPHBOGEN　 ·　 34 ISOLATI</small></header>
+<nav><button id="prev" aria-label="Precedente">←</button><select id="lot" aria-label="Inquadratura"></select><button id="next" aria-label="Successivo">→</button><a id="live" target="_blank">Apri in 3D ↗</a></nav>
+<main><section><figure><img id="after" alt="Modello aggiornato"><img id="prior" alt="Modello precedente"><div id="marker"></div></figure>
+<footer><button id="old">Prima</button><input type="range" aria-label="Porzione del modello precedente" id="split" value="35"><button id="now">Dopo</button></footer>
+<p>Le due viste mostrano lo stesso scenario del 1942 prima e dopo la fase 9. Sposta il cursore per confrontarle.</p></section>
+<article><small id="code"></small><h1 id="title"></h1><p id="desc"></p>
+<svg id="map" role="img" aria-label="Impronta sul piano di febbraio 1942"><image href="../raw/boulevard/1940-42/piante/Schaeche-GBI-Nord-Sued-Achse-1942-02.jpg" width="1200" height="3141"/><path id="trace" stroke="#b93115" fill="#f14c16" fill-opacity=".27" stroke-width=".9" fill-rule="evenodd"/></svg>
+<p>GBI · febbraio 1942 · nord in alto. Il ricalco indica l’impronta di progetto. Nomi descrittivi, altezze, prospetti e finiture sono ipotesi di studio.</p><a href="boulevard-1942.html">Confronta la pianta generale ↗</a></article></main>
+<script>
+const plots=/*LOTS*/;
+const views=[
+ ['boulevardSurvey','boulevard-survey','Dall’arco alla fontana'],
+ ['boulevardMiddle','boulevard-middle','Il tratto centrale'],
+ ['boulevardCross','boulevard-cross','Le due piazze'],
+ ['boulevardReverse','boulevard-reverse','Verso l’arco'],
+ ['eastA','eastA','Lo slargo A'],['eastCourtsWalk','boulevard-walk','A livello strada'],
+ ['eastC','eastC','Lo slargo C'],['rimpl','rimpl','Il fronte Rimpl']
+].map(([id,view,title])=>({id,view,title})).concat(plots);
+const el=id=>document.getElementById(id),lot=el('lot');
+views.forEach(v=>lot.add(new Option((v.path?v.id+'　':'')+v.title,v.id)));
+function show(){
+ const v=views[lot.selectedIndex];
+ for(const [id,dir] of [['after','n9post'],['prior','n9pre']])el(id).src='../raw/boulevard/fase-9/'+dir+'/'+v.id+'-1942-day.png';
+ el('live').href='http://localhost:5197/?view='+v.view+'&year=1942&sun=day';
+ el('code').textContent=v.path?v.id+'　·　CORTI '+v.courts+'　·　ALTEZZA BASE '+v.h+' M':'VEDUTA DI INSIEME';
+ el('title').textContent=v.title;
+ el('desc').textContent=v.text||'Seleziona una delle 34 schede per isolare un palazzo sulla pianta e confrontarne le due versioni.';
+ el('map').setAttribute('viewBox',v.box||'70 1480 1060 1000');
+ el('trace').setAttribute('d',v.path||plots.map(p=>p.path).join(''));
+ location.hash=v.id;
+}
+if(views.some(v=>v.id===location.hash.slice(1)))lot.value=location.hash.slice(1);
+lot.onchange=show;
+for(const [id,d] of [['prev',-1],['next',1]])el(id).onclick=()=>{lot.selectedIndex=(lot.selectedIndex+views.length+d)%views.length;show()};
+function slide(n){
+ el('split').value=n;
+ el('prior').style.clipPath='inset(0 '+(100-n)+'% 0 0)';
+ el('marker').style.left=n+'%';
+ el('marker').hidden=n==0||n==100;
+}
+el('split').oninput=e=>slide(e.target.value);
+el('old').onclick=()=>slide(100);
+el('now').onclick=()=>slide(0);
+show();
+</script></html>

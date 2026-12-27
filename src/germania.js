@@ -13,6 +13,7 @@ import {buildBoulevardSquares} from './boulevard-squares.js';
 import {newReichstag} from './parliament.js';
 import {courtRoofFinishes} from './court-roofs.js';
 import {stoneUV,architecturalFinishes} from './architectural-finishes.js';
+import {apolloApron} from './apollo-island.js';
 import {apolloFountain} from './apollo.js';
 import {armyCommand} from './army-command.js';
 import {buildTourism} from './tourism.js';
@@ -266,6 +267,7 @@ export function* precinctStages(project,material,{tamms=false,compact=false,prog
   const root=new THREE.Group();
   const setWalk=promenade(root,material,{box,drum,add});
   const mesh=new THREE.Mesh(mergeGeometries(parts),material);
+  mesh.userData.includesBoulevard=!progressive;
   parts.length=0;
   yield 'Preparing the central square';
   const arch=compact?districtModel(mesh,material,archEnvelope(),root=>archFinish(root,shaded,material),redraw)
@@ -287,7 +289,8 @@ export function* precinctStages(project,material,{tamms=false,compact=false,prog
   yield 'Building the parliamentary quarter';
   const parliament=newReichstag(material);
   mesh.cutawayParliament=parliament.cutaway;
-  mesh.add(parliament.group,apolloFountain(),root,hall.group);
+  const apollo=apolloFountain();
+  mesh.add(parliament.group,apolloApron(),apollo,root,hall.group);
   if(!progressive)mesh.add(mesh.context,historic,corner);
   mesh.setPotsdamer=modern=>{
     historic.visible=historicContext.visible=!modern;
@@ -320,6 +323,7 @@ export function* precinctStages(project,material,{tamms=false,compact=false,prog
   mesh.setArchLight=setting=>{
     station.light(setting);
     arch.light(setting);
+    apollo.setLight(setting,boulevardYear);
     boulevardLight=setting;
     boulevard?.light(setting);
   };
@@ -378,6 +382,7 @@ export function* precinctStages(project,material,{tamms=false,compact=false,prog
     yield* buildBoulevard(courts.filter(court=>!inGovernmentQuarter(court)));
     boulevardBase=new THREE.Mesh(mergeGeometries(parts),boulevardTextured?finishes.stone:material);
     boulevardBase.name='Boulevard · massing';
+    boulevardBase.userData.includesBoulevard=true;
     stoneUV(boulevardBase.geometry,4*1.8,8*.82);
     parts.length=0;
     mesh.add(boulevardBase);

@@ -46,6 +46,26 @@ export const seatRuns=lawns.flatMap((_,i)=>{
   return [[i,front,21,.11],[i,front,21,.83],[i,outer,17,.48],[i,4-outer,14,.5]];
 });
 
+function lawnSurface([[left,top],,[right,bottom]],index){
+  const geometry=new THREE.PlaneGeometry(right-left,bottom-top,20,10)
+    .rotateX(-Math.PI/2).translate((left+right)/2,0,(top+bottom)/2);
+  const {position,uv}=geometry.attributes;
+  const colors=new Float32Array(position.count*3);
+  const damp=new THREE.Color('#a6b48b'),dry=new THREE.Color('#fff3d4');
+  const tint=new THREE.Color();
+  for(let i=0;i<position.count;i++){
+    const x=position.getX(i),z=position.getZ(i),phase=index*1.7;
+    uv.setXY(i,x,-z);
+    // Patches track soil moisture at roughly ten to twenty metres, so
+    // mown lawns keep depth even when blades and texture detail disappear.
+    const moisture=.51+.19*Math.sin(x*.137+phase)*Math.cos(z*.092-phase)
+      +.11*Math.sin(x*.092+z*.21+phase);
+    tint.lerpColors(damp,dry,moisture).toArray(colors,i*3);
+  }
+  geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
+  return geometry;
+}
+
 export function civicSquare(compact=false){
   const group=new THREE.Group(),trees=new THREE.Group();
   group.visible=false;
@@ -57,12 +77,12 @@ export function civicSquare(compact=false){
   const blades=grassTufts(group,lawns,groves,compact,grass);
   // Low limestone edges with flush gaps across the pedestrian routes.
   for(const [i,points] of lawns.entries()){
-    const shape=new THREE.Shape(points.map(([x,z])=>new THREE.Vector2(x,-z)));
-    const turf=new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(-Math.PI/2),
-      new THREE.MeshBasicMaterial({color:i%2?'#92ac66':'#849f61'}));
-    const cover=new THREE.MeshBasicMaterial({map:grass});
+    const turf=new THREE.Mesh(lawnSurface(points,i),
+      new THREE.MeshBasicMaterial({color:i%2?'#9ab872':'#91ae66',vertexColors:true}));
+    turf.name='Civic lawn '+(i+1);
+    const cover=new THREE.MeshBasicMaterial({map:grass,vertexColors:true});
     cover.userData.lawn=true;
-    cover.sunlit=new THREE.MeshStandardMaterial({color:cover.color,map:grass,roughness:1});
+    cover.sunlit=new THREE.MeshStandardMaterial({map:grass,roughness:1,vertexColors:true});
     // Sample at three scales and blend the direction of the cut grass.
     cover.sunlit.onBeforeCompile=shader=>{
       shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`

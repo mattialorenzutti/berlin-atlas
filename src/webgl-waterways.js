@@ -121,6 +121,8 @@ export function waterwayPass(renderer,scene,sun,sky,haze,compact){
         polygonOffset:plain.polygonOffset,polygonOffsetFactor:plain.polygonOffsetFactor,
         polygonOffsetUnits:plain.polygonOffsetUnits
       }));
+      const shader=materials.get(mesh);
+      mesh.geometry.addEventListener('dispose',()=>shader.dispose());
     }
     const material=materials.get(mesh);
     material.uniforms.waveTime.value=data.waterTime??0;

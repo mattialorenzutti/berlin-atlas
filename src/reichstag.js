@@ -329,6 +329,11 @@ export function wallotRoof(add){
     block(s*19.6,36,j*3.15,1,7.4,w,stone);
     block(j*3.15,36,s*19.6,w,7.4,1,stone);
   }
+  // The continuous lower clerestory carries two horizontal transoms.
+  for(const s of [-1,1])for(const y of [34.2,37.1]){
+    block(s*19.72,y,0,.46,.19,38.7,trim);
+    block(0,y,s*19.72,38.7,.19,.46,trim);
+  }
   block(0,39.8,0,42,1.1,42,light);
   block(0,40.6,0,40.5,.6,40.5,metal);
   // Rounded square springing, curving inward beneath the crown.

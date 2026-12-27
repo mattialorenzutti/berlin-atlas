@@ -78,3 +78,36 @@ Una prova aggiuntiva per motore con rete simulata a 10 Mbit/s in ricezione, 3 Mb
 | WebGPU | 2,84 | 11,78 | 12,25 |
 
 Nella prova di trascinamento WebGL il primo ridisegno della camera è avvenuto a 1,774 s, prima del fotogramma illuminato a 3,534 s. Anche il test senza pacchetto iniziale ha raggiunto il segnale atlas-ready. Il prossimo intervento utile su reti lente è suddividere per zona anche i file completi di edifici e terreno.
+
+## Terza iterazione · terreno ed edifici per zona
+
+Il percorso mobile usa gli stessi pacchetti nel server di sviluppo e nella build statica. Vite li genera dai dati originali. Il precaricamento globale di `city.json` e `overview.bin` è riservato agli schermi larghi con puntatore preciso. Sui dispositivi senza DecompressionStream resta disponibile il caricamento tradizionale.
+
+- Il terreno è diviso in 323 regioni da 2.048 m di lato. La selezione considera l’estensione effettiva dei triangoli per conservare strade, ponti e corsi d’acqua che attraversano il bordo. Le direzioni della corrente restano associate ai vertici. Per la panoramica lontana il motore richiede un pacchetto unico del terreno.
+- I 641.813 edifici sono distribuiti in 130 regioni da 3 × 3 km. Il manifesto conserva il numero totale degli edifici e degli interventi per il confronto delle epoche. La selezione comprende anche la zona attorno alla camera per le collisioni durante la camminata.
+- I dettagli usano 924 pacchetti compressi da 1 × 1 km. Se un dettaglio compresso è indisponibile, il client riprova con il corrispondente originale. Gli originali restano nel sito per le versioni precedenti. Le copie compresse dei dettagli occupano 140,4 MB aggiuntivi nella build.
+- La cache conserva fino a due regioni inattive degli edifici e sei del terreno. Le richieste superate dagli spostamenti vengono annullate. I materiali dell’acqua e le geometrie dei settori rimossi vengono rilasciati. In caso di errore durante il primo caricamento, ogni livello può tornare al proprio archivio completo.
+
+### Misure con rete simulata
+
+Stessa preview locale, Chrome headless con viewport 393 × 790, DPR 3, 10 Mbit/s in download, 3 Mbit/s in upload, latenza 70 ms. Una prova per motore sul commit `fecf95d`, poi tre aperture a freddo alternate per motore sulla nuova build. Medie in secondi dalla navigazione.
+
+| Motore | Vista illuminata precedente | Prima mappa attuale | Vista illuminata attuale | Distretto attuale |
+| --- | ---: | ---: | ---: | ---: |
+| WebGL | 11,66 | 1,25 | 2,88 | 3,22 |
+| WebGPU | 11,56 | 1,66 | 2,97 | 3,29 |
+
+La vista iniziale richiede 11 regioni di edifici (71.950 record) e 6 di terreno. Trasferimento dei due livelli, manifesti inclusi, circa 856 kB. Il pacchetto della prima mappa e i sei pacchetti di dettaglio sono separati. In una verifica aggiuntiva il download dell’ultimo dettaglio è terminato a 6,92 s in WebGL e 7,59 s in WebGPU. I controlli in Safari nel simulatore iOS sono visivi.
+
+### Controlli
+
+Eseguire i seguenti comandi con la stessa preview e lo stesso ambiente di Playwright descritti sopra. La prova senza limitazione di banda include la panoramica dell’intera città e il ritorno alla piazza.
+
+```sh
+node scripts/mobile-regions.cjs http://127.0.0.1:4173/berlin-atlas/ webgl
+node scripts/mobile-regions.cjs http://127.0.0.1:4173/berlin-atlas/ webgpu
+node scripts/mobile-regions.cjs http://127.0.0.1:4173/berlin-atlas/ webgl network
+node scripts/mobile-regions.cjs http://127.0.0.1:4173/berlin-atlas/ webgpu network
+```
+
+In console, `window.__atlasStats.performance()` espone i record e le regioni residenti in `city` e il numero di settori visibili, in attesa e in cache in `terrain`.

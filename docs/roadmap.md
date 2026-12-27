@@ -1,10 +1,129 @@
 # Berlin Atlas · piano di lavoro
 
+## Priorità prima delle prossime fasi · boulevard fino all’arco
+
+[Piano operativo per la notte del 25–26 dicembre](boulevard-piano-notte.md) · Otto fasi, dalle verifiche cartografiche al collaudo in entrambe le epoche.
+
+- [x] Riunire le prime otto tavole e aprire i [cinque piani di settore](boulevard-sud.md).
+- [x] Recuperare il foglio KART 152-012 e cinque carte K4. Riunire le [schede storiche e il confronto interattivo](boulevard-sud.md#risultati-della-ricerca). Separare le varianti del 1939 e del 1941.
+- [x] [Seconda campagna](boulevard-sud.md#seconda-campagna--programma-1941-e-pianta-1942). Acquisite la pianta del febbraio 1942 e la trascrizione del programma dell’8 settembre 1941. Censiti i ministeri per lato, due coppie di edifici e tre assi trasversali candidati.
+- [ ] Verificare i richiami di KS 3575 (2) e la cronaca integrale prima di assegnare i nomi ai lotti. Registrare la pianta 1942 e le fondazioni su punti indipendenti. Controllare piazza ottagonale, ponte e tre aperture orientali.
+- [x] [Riallineamento del boulevard](boulevard-realignment.md) in entrambe le epoche. Inseriti 34 corpi con 78 cortili, tre aperture a est e le due piazze trasversali. Verificate le percorrenze.
+- [x] Terza campagna sui [palazzi pubblici](boulevard-prospetti-pubblici.md) e [privati](boulevard-prospetti-privati.md).
+- [x] [Fasi 1–5 del boulevard](boulevard-fasi-1-5.md). Confrontare E11 con la variante Tamms di giugno e luglio. Studiare i fronti Rimpl sull’Achteckplatz e il raccordo AEG–Agfa. Conservare separati gli stati di progetto. Restano in coda le verifiche della piazza e gli interni del museo.
+
+- [x] [Fasi 5.1–8](boulevard-fasi-5-1-8.md) · Arco, fronti, corti, arredi, illuminazione e verifiche. [Confronto fotografico](../raw/boulevard/fasi-5-1-8/Confronto.html).
+
+- [x] [Fasi 9.1–9.8](boulevard-fase-9.md) · 34 studi architettonici, due piazze e dodici raccordi locali. [Confronto per lotto e ricalco sulla pianta](boulevard-9.html).
+
+### Arco e Prachtallee
+
+- [x] [9.9 · Triumphbogen](arco-fase-99.md). Verificati i varchi e le statue sui tre negativi Sep. 286. Aggiornati portici, collisioni, spalle, basamenti, rilievi e cassettoni nelle due epoche.
+- [x] [10.1 · Messbildarchiv](ricerca-10-bldam.md). Indicizzate le schede e verificati i disegni nominativi.
+- [x] [10.2 · Fondi e tavole individuali](ricerca-10-barch.md). Distinti i disegni visti dalle descrizioni di catalogo.
+- [ ] 10.3 · Acquisire direttamente KS 3575 (2) e KS 3573 (6). Recuperata una riduzione del Terminplan LAB 120. Occorrono copie leggibili e il profilo LAB 449.
+- [ ] [10.4 · Corrispondenza dei 34 lotti](prachtallee-10.md). Verificati fronte Pinnau, AEG e blocco Hentrich in sequenza. Restano i richiami alle singole impronte del 1942.
+- [x] [10.5 · Studi su tavole](http://localhost:5197/prachtallee.html). Confrontare i tre modelli separati con le fonti. Aggiornati in scena i padiglioni dell’Achteckplatz e la variante Tamms.
+- [x] 10.6 · Applicati tre tipi di portale per analogia su 25 ingressi della pianta di febbraio. Tenere separati i fronti su disegno.
+
+### Südbahnhof · prima restituzione 3D
+
+[Modello e limiti](suedbahnhof.md) · [Otto confronti con le fonti](suedbahnhof.html). Restano da verificare le sezioni ferroviarie, gli interni delle ali e i raccordi esterni.
+
+### Ricerca successiva
+
+- [x] [Stazioni](stazioni-11.md) · [Bacino](bacino-11.md) · [Altre aree](altre-fonti-11.md) · [Archivio consultabile](archivio-asse.html).
+- [ ] Confrontare varianti del Nordbahnhof e del Südbahnhof, individuare il piano di stazione nord e stabilire le quote dei binari.
+- [ ] Registrare le rive, i due corpi a torre isolati e gli edifici del bacino. Verificare l’inversione del lato dell’OKM e la posizione della polizia prima di spostare volumi.
+- [ ] Confrontare il modello corrente di OKH, Soldatenhalle, Reichsmarschallamt e Reichstag con i nuovi disegni e fotografie. Priorità LAB 83 e Sep. 381, 409 e 440.
+
 ## 1. Großer Platz e complesso di governo
 
 Il primo intervento riguarda la posizione dei volumi. La [verifica cartografica](alignment.md#großer-platz) riguarda il fronte ovest e l’accesso sud. Conservare gli ingombri verificati, l’asse est–ovest e il passaggio davanti alla Porta di Brandeburgo durante ogni modifica.
 
 Per il palazzo a ovest partire dalla [scheda della prima ricostruzione](palace.md). Confrontare pianta quotata, prospetto e fotografie del plastico della stessa variante. Verificare la profondità delle ali, la posizione dei cortili, il passo delle colonne e la quota del balcone. Ripetere per Cancelleria, OKW, ampliamento del Reichstag e Große Halle. Registrare per ogni misura fonte, anno e grado di attendibilità. Conservare le alternative quando due versioni divergono.
+
+### Großer Platz · stato dei lavori
+
+Integrate le fasi 1–3 per le due epoche. Le spunte indicano interventi presenti nel modello. Le forme dei raccordi e le nuove coperture sono ipotesi illustrative. Il [registro delle finiture](plaza-materials.md) distingue le verifiche del codice dalle prove visive. Restano aperti le sale del museo, il controllo continuo dei cambi di dettaglio e le misure su telefono.
+
+- [x] **1942 · Raccordare la piazza al piazzale della Große Halle.** Nella vista dall’alto del 25 dicembre 2026 alle 20.17.27 le fasce laterali si interrompono e una doppia cornice taglia la prospettiva verso la Halle. In `src/historic-square.js` le fasce del piazzale terminano a z = 158 m e la cornice trasversale occupa z = 180–186 m. Confrontare il raccordo con le planimetrie, poi proseguire il disegno delle lastre attraverso la fascia intermedia e raccordare i bordi laterali. Verificare dall’alto e a piedi che l’asse sia continuo, senza salti di quota, stacchi di colore o superfici sovrapposte. Conservare entrambe le gallerie e coordinare il raccordo con la variante 2026.
+- [x] **2026 · Unificare la pavimentazione e liberare il centro.** Riprendere la vista delle 20.17.47 e raccordare tono, quota, giunti e fasce laterali a z = 158 m. Rimuovere lo specchio d’acqua centrale e la fontana a pavimento mostrati alle 20.18.01. Chiudere anche i due ritagli della superficie 2026 in `src/historic-square.js`, eliminare getti e collisioni residue. Conservare i quattro giardini d’acqua del padiglione. Controllare dall’alto e a piedi, con e senza padiglione.
+- [x] **2026 · Estendere il mercato da ovest a est.** Sostituire il gruppo di banchi visibile alle 20.18.24 con una sequenza di moduli lungo l’intero attraversamento di circa 420 m. Provare pensiline leggere in legno e metallo, coperture traslucide e luce calda integrata. Alternare gruppi di banchi e varchi in corrispondenza dei percorsi tra i prati. Lasciare il corridoio centrale senza pilastri, coperture o banchi per mantenere la vista e il passaggio verso il museo e la Halle. Ridistribuire lampioni, visitatori e collisioni. Verificare entrambi gli assi a piedi di giorno e di notte.
+- [x] **2026 · Integrare l’ingresso al museo sotterraneo di storia urbana di Berlino.** Le [due scale circolari](civic-square.md#ingresso-circolare-al-museo) seguono i bordi est e ovest dell’oculo. Ciascuna ha un ascensore e un atrio. Il percorso assiale resta libero. Il piano continuo ritorna nel 1942 e senza padiglione.
+- [x] **1942 · Illuminazione perimetrale.** Rimossi gli otto lampioni trasversali e i relativi aloni e ostacoli.
+- [x] **Entrambe le epoche · Facciate secondarie e gallerie.** Estese le finiture in pietra e rivisti intradossi, giunti e coperture delle due ali. Vedi il [registro](plaza-materials.md#facciate-secondarie-e-gallerie).
+- [ ] **Museo · Interni rinviati.** Collegare i due atri a quota −5,12 m rispetto alla piazza. Valutare una sala comune sotto l’oculo con accoglienza e orientamento. Studiare struttura, accessibilità, drenaggio, uscite e percorso espositivo.
+
+### Großer Platz · revisione completa dei materiali e della luce
+
+**Obiettivo.** Verificare edificio per edificio quali superfici ricevono davvero le finiture previste. Nella vista del 25 dicembre 2026 alle 20.29.21 spiccano le coperture chiare e i fronti interni dei cortili. Usare questa inquadratura come riferimento iniziale. Prima di attribuire l’uniformità a una texture assente, ripetere la vista a distanza intermedia e da terra con la stessa luce.
+
+**Esito delle fasi 1–3.** Il [registro delle superfici e delle prove](plaza-materials.md) riporta le modifiche. Le spunte indicano le lavorazioni integrate. Le verifiche in movimento e su telefono rientrano nella fase 4.
+
+#### 1. Inventario prima delle modifiche
+
+- [x] Per ogni riga della tabella registrare separatamente fronte piazza, fianchi, retro, cortili, portici e coperture. Annotare scenario, materiale previsto, materiale effettivo, file o procedura che lo genera, scala in metri, distanza di attivazione, risposta alla luce e riferimento visivo. Assegnare a ogni superficie uno stato tra **verificata**, **da correggere**, **mancante**, **semplificata a distanza** e **non applicabile**. Motivare le ultime due scelte.
+- [x] Verificare che le mappe si carichino e raggiungano anche elementi replicati, angoli, risvolti, intradossi e facce posteriori. Controllare le sostituzioni di materiale dopo i cambi di anno, luce e distanza. Distinguere una superficie volutamente liscia da un materiale di ripiego.
+- [x] Partire dalle [finiture già descritte](#facciate-del-percorso), dalla proiezione dei conci in `src/reichstag-stone.js` e dai trattamenti di finestre e facciate in `src/night.js` e `src/webgpu.js`. Verificare sul modello la copertura effettiva di queste funzioni in entrambi i motori.
+
+| Settore da verificare | Materiali e dettagli prioritari | Prova serale e notturna |
+| --- | --- | --- |
+| Nord · Große Halle | Pietra del basamento, gradini, colonne, capitelli, rilievi, vetri del tamburo, nervature e patina della cupola. Includere il retro verso il bacino. | Separare luce del portico, vetri e lanterna. Controllare che si legga la curvatura del rame anche dal bacino. |
+| Nord · due gallerie | Continuità dei giunti tra campate, soffitti, pavimenti, pareti interne e raccordi terminali. | Confrontare le due ali dalla mezzeria. Evitare salti di luce e ripetizioni troppo regolari sotto le arcate. |
+| Ovest · palazzo e corti | Estendere la verifica dal balcone agli ordini superiori, alle ali, ai tetti e ai prospetti sul giardino. | Provare luce localizzata su portale e logge. Controllare finestre e ombra nelle corti. |
+| Sud · Cancelleria e OKW | Verificare separatamente i due edifici, i fronti verso il parco, il varco, i portali, i cancelli, le sculture e le coperture. | Controllare la soglia da entrambi i sensi e il contributo dei lampioni. Evitare di illuminare due volte la stessa superficie. |
+| Est · nuovo Reichstag e collegamenti | Conci della rotonda, gradinate, vetrate, coperture, passaggio sopraelevato e innesti con gli edifici vicini. | Verificare ingressi, sala e passaggio. Escludere luce attraverso pareti piene e solai. |
+| Est · Reichstag storico | Arenaria, torri, frontone, sculture, tetti e versioni della cupola nelle due epoche. | Confrontare trasmissione e riflessi delle due cupole. Controllare il rapporto con il nuovo Reichstag. |
+
+#### 2. Correzione dei materiali di giorno
+
+- [x] Correggere prima superfici mancanti, errori di scala, fughe interrotte, texture stirate o specchiate e ripetizioni evidenti. Confrontare i moduli con finestre e gradini. Sui tetti verificare orientamento dei giunti, bordi, raccordi e riflessi a luce radente.
+- [x] Per pietra, metallo, vetro, legno e intonaco verificare colore di base, rugosità, rilievo fine e riflettività. Usare mappe aggiuntive solo dove cambiano la lettura della superficie. Controllare che ombre incorporate, occlusione e ombre dinamiche non si sommino due volte. Riservare alla geometria i dettagli che cambiano il profilo di cornici, statue e bassorilievi.
+- [x] Separare le finiture ipotizzate per il 1942 dalle trasformazioni del 2026. Concentrare colature, patina e riparazioni presso giunti, davanzali e punti esposti. Documentare per ciascun edificio le fonti disponibili e le scelte interpretative.
+
+#### 3. Decisione sulle texture notturne e sulle nuove luci
+
+- [x] **Pietra, tetti e metalli.** Conservare le mappe fisiche nelle tre condizioni di luce. Se una parete perde dettaglio di notte, provare prima esposizione, direzione della luce, rugosità e ombre. Aggiungere una mappa notturna dedicata solo se il confronto a camera fissa dimostra un beneficio visibile e documentarne il costo.
+- [x] **Finestre e interni.** Separare riflesso del cielo ed emissione interna. Verificare le maschere esistenti e aggiungerne dove necessario per distinguere vetri, telai e ambienti accesi. Raggruppare le accensioni per locali e piani, mantenendole stabili durante il movimento. Prevedere intensità diverse al tramonto e di notte.
+- [x] **Luci esterne.** Per ogni ingresso, portico, scala e percorso verificare prima la luce già ricevuta. Provare nuovi apparecchi solo sui punti che restano illeggibili. Controllare sorgente visibile, ombra, attenuazione, riflessi nelle vasche e sul bacino. Tenere distinte l’ipotesi storica e l’illuminazione del riuso civile del 2026.
+- [x] **Campione prima dell’estensione.** Provare una campata della Cancelleria, una galleria e il portico della Halle. Confrontare stato attuale, sola correzione della luce e aggiunta delle eventuali maschere. Riutilizzare la soluzione più semplice che conserva il dettaglio alle distanze previste.
+
+#### 3.1 Reichstag storico · revisione notturna integrata
+
+- [x] **Luce esterna.** Sostituite l’emissione uniforme dell’arenaria in WebGPU e la zona rettangolare ambrata in WebGL con fasci legati alla geometria di portico, timpano, gradini, torri e ali. Esclusa la luce perimetrale della piazza sul complesso parlamentare. Il ponte ha tre zone di luce attenuata.
+- [x] **Finestre e cupole.** Accensioni stabili per campata e piano. Riflettore di Foster separato dai vetri delle stanze. Intensità ridotta per la cupola del 1942. La luce interna al tramonto è il 39% di quella notturna e si spegne di giorno.
+- [x] **Verifica desktop.** Confrontati in Chrome WebGPU e WebGL nelle due epoche. Viste `wallot-west`, `wallot`, `reich-pair`, `wallot-link` e `reich-entry`. Vedi il [registro delle prove](plaza-materials.md#est--reichstag-storico).
+
+#### 4. Verifica finale e consegna
+
+- [ ] Salvare confronti prima e dopo a camera fissa per 1942 e 2026 in Daylight, Golden hour e Night. Includere panoramica dello screenshot, viste oblique dei quattro lati, percorso pedonale dal varco alla Halle, corti e vista dal bacino. Usare i collegamenti diretti alle viste senza reintrodurre controlli nel pannello principale.
+- [ ] Ripetere in WebGL e WebGPU su dispositivi compatibili. Verificare assenza di sfarfallii, cambi bruschi di dettaglio, finestre accese di giorno, zone nere prive di dettaglio e alte luci bruciate. Confrontare tempo per fotogramma, memoria delle texture e caricamento su desktop e telefono rispetto alla stessa scena iniziale.
+- [ ] Chiudere la revisione con la tabella compilata, immagini di confronto e lista delle lacune residue. Dare precedenza a materiali assenti e difetti visibili dalla piazza, poi ai dettagli ravvicinati. Registrare le finiture volutamente semplificate e i casi in cui si è deciso di non aggiungere luci.
+
+### Varco sud · prima passata integrata
+
+- [x] **Incrocio obliquo.** Il raccordo mantiene i due assi della [planimetria](south-approach.md). La carreggiata si restringe da 88 a 66 m nel tratto di 32 m dopo il varco. Quattro raccordi curvi accompagnano i marciapiedi. La mediana trasversale si interrompe prima degli attraversamenti. Nel 2026 la soglia è in pietra chiara. Viste di confronto in `?view=junction&year=1942` e `?view=junction&year=2026`.
+
+### Tiergarten · dal varco sud alla trasversale meridionale
+
+- [x] **Alberature e radure.** Inseriti undici gruppi irregolari, con gli alberi della piazza e un filtro per lasciare liberi i camminamenti. Verificare ancora da vicino la sovrapposizione con la vegetazione della mappa di base lungo la sponda ovest.
+- [x] **Percorsi e luci, prima passata.** Aggiunti tre raccordi ai cinque percorsi di partenza e 66 lampioni con due modelli distinti. Nel 2026 due varchi nello spartitraffico collegano i sentieri. Viste `?view=tiergarten` e `?view=tiergarten-walk&year=2026&sun=night`.
+- [ ] **Percorsi e recinzioni.** Confrontare gli otto tracciati del modello con le [planimetrie del settore sud](south-approach.md) e la rete pedonale attuale. Collegare i sentieri interrotti ai viali e agli attraversamenti. Verificare separatamente sponde, aiuole e bordi stradali prima di inserire parapetti o recinzioni. Evitare una chiusura continua del parco in assenza di riscontri. Percorrere i raccordi in entrambe le epoche verificando quote e collisioni.
+- [ ] **Illuminazione stradale.** Verificare i modelli interpretativi del viale e della strada obliqua. Per il 1942 confrontare la [foto del DHM del 1939](https://www.dhm.de/lemo/bestand/objekt/germania-bau-der-ost-west-achse-1939) con i [candelabri dell’asse est–ovest, p. 9](https://druckschriften-digital.marchivum.de/download/pdf/83856.pdf#page=9). Segnalare come ipotesi l’eventuale estensione di questi modelli all’asse nord–sud. Per il 2026 coordinare luci stradali e punti luce più bassi agli ingressi dei sentieri. Verificare di notte la luce sul suolo e le interferenze con le chiome.
+- [ ] **Solo 1942 · Stendardi.** Verificare posizione, supporti e frequenza su foto e prospetti datati. Distinguere le insegne portate in [parata nell’aprile 1939](https://img.sub.uni-hamburg.de/kitodo/PPN1012344304_19390421/PDF/PPN1012344304_19390421.pdf#page=11) dagli allestimenti stradali. Se le fonti documentano solo un uso cerimoniale, prevedere una variante facoltativa collegata al comando Insignia. Escluderla dal 2026.
+
+### Padiglione 2026 · quattro giardini d’acqua
+
+- [x] **Uniformare le venti alberature.** Sostituire le chiome semplificate in `src/forecourt.js` con `plantGrove` della piazza. Integrare livelli di dettaglio, vento, ombre e comando Trees. Conservare gli isolotti e controllare l’appoggio dei tronchi.
+- [x] **Rifare la superficie e il comportamento dell’acqua.** Nella vista delle 20.19.52 le quattro vasche ripetono lo stesso motivo fisso. Estendere a queste vasche il sistema di `src/reflecting-pool.js` prima di rimuovere la vasca centrale. Prevedere riflessi di cielo, alberi e padiglione, increspature lievi ancorate alle coordinate reali, bordi in pietra e sfioro. Condividere il calcolo dei riflessi tra vasche alla stessa quota. Controllare da vicino e dall’alto, di giorno e di notte, in WebGL e WebGPU. Verificare movimento ridotto, arresto fuori campo, collisioni ai bordi e disattivazione con Pavilion.
+
+### Acqua dinamica · fiumi e Großes Becken
+
+- [x] **Sprea, fiumi e canali.** La mappa dei corsi d’acqua e i due tratti scoperti della deviazione usano increspature orientate lungo gli alvei. L’acqua del tunnel resta sotto la piazza. Controllare `?view=spree-water`, `?view=spree-bend` e `?view=canal-water`.
+- [x] **Großes Becken · 1942 e 2026.** Onde più calme, attenuate negli ultimi 28 m verso i bordi. La vista `?view=basin-water` guarda verso la Halle, `?view=basin-quay` parte dalla banchina.
+- [x] **Verifica desktop.** Confrontati WebGL e WebGPU, giorno, tramonto e notte. I fotogrammi a camera fissa sulla Sprea cambiano con le onde e restano identici con movimento ridotto. Eseguito anche il controllo WebGPU con schermo verticale simulato. [Note tecniche e viste](waterways.md).
+- [ ] **Verifica su dispositivo fisico.** Misurare fluidità, consumo e memoria su telefono. Esaminare le transizioni fra riflessi ravvicinati e cielo, le ombre dei ponti e l’allineamento ai bordi delle superfici con quote diverse.
 
 ## 2. Un tratto campione a livello pedonale
 

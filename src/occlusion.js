@@ -16,7 +16,7 @@ float atlasVisibility(vec3 viewPos, vec3 faceNormal){
   float pixelM=2.*distanceM*atlasInverse[1][1]/atlasSize.y;
   // At district scale a single pixel spans several metres. Widen the
   // footprint for whole buildings, and avoid resampling the same pixels.
-  float reach=clamp(7.*pixelM,5.,22.);
+  float reach=clamp(7.*pixelM,3.4+1.6*smoothstep(.08,.55,pixelM),22.);
   float radius=clamp(.9*reach/pixelM,3.,85.);
   int taps=radius<10. ? 16 : 48;
   float blocked=0.,contact=0.;

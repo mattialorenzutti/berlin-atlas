@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#0b0b0b">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 40'%3E%3Cpath fill='%23edff00' d='M0 8 13 0v32L0 40zm16-8 12 8v32l-12-8zm15 8 13-8v32l-13 8z'/%3E%3C/svg%3E">
   <title>Berlin Atlas — Urban history in 3D</title>
-  <link rel="preload" as="fetch" crossorigin href="%BASE_URL%data/city.json">
-  <link rel="preload" as="fetch" crossorigin href="%BASE_URL%data/overview.bin">
+  <link rel="preload" as="fetch" media="(min-width: 701px) and (pointer: fine)" crossorigin href="%BASE_URL%data/city.json">
+  <link rel="preload" as="fetch" media="(min-width: 701px) and (pointer: fine)" crossorigin href="%BASE_URL%data/overview.bin">
   <style>
     #startup {position:fixed;z-index:10;left:50%;top:50%;transform:translate(-50%,-50%);width:min(320px,84vw);box-sizing:border-box;background:#0b0b0bf5;color:#f4f4ed;padding:20px;pointer-events:none;font:600 14px 'Archivo Variable',sans-serif}
     #startup b {float:right;color:#edff00;font-variant-numeric:tabular-nums}

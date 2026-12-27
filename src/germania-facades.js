@@ -49,7 +49,7 @@ function arcadePanes(add,floors){
 }
 
 // A six-metre bay. The ground arcade is cut through the outer skin.
-function bay(floors,portal,study){
+function bay(floors,portal,study,profile){
   return moduleGeometry((box,add)=>{
     const h=10+floors*5;
     if(study){
@@ -83,6 +83,21 @@ function bay(floors,portal,study){
         box(side*.19,1.8,.52,.055,.68,.08,1.2,3);
         for(const y of [1.51,2.09])box(side*.19,y,.4,.055,.055,.24,.72,2);
       }
+      if(profile==='chancellery'){
+        // The western arcade has projecting springers and radial stone joints.
+        for(const side of [-1,1]){
+          box(side*2.52,5.73,1.57,.97,.22,.54,1.23);
+          box(side*2.5,2.54,1.59,.95,.115,.44,.78);
+        }
+        for(let i=1;i<10;i++){
+          const a=i*Math.PI/10,r=2.18;
+          add(new THREE.BoxGeometry(.28,.06,.12).rotateZ(a),r*Math.cos(a),5.4+r*Math.sin(a),1.64,.73);
+        }
+      }else if(profile==='okw'){
+        // The eastern range emphasizes tall piers and a continuous lintel.
+        box(0,8.24,1.57,5.96,.24,.45,1.13);
+        for(const side of [-1,1])box(side*2.57,3.66,1.74,.42,6.45,.43,1.09);
+      }
     }
     for(const sign of [-1,1]){
       box(sign*2.5,1,1.56,1,2,.46,.88);
@@ -100,6 +115,8 @@ function bay(floors,portal,study){
       box(0,y+3.15,.34,.12,3.7,.18,.76,2);
       box(0,y+3.98,.34,2.32,.12,.18,.76,2);
       box(0,y+4.85,1.27,2.66,.25,.26,1.05);
+      if(profile==='chancellery' && i===0)box(0,y+4.99,1.37,3.03,.24,.6,1.14);
+      if(profile==='okw')box(0,y+1.23,1.06,5.97,.115,.35,.73);
     }
     box(0,h-.37,1.18,6,.34,.96,.42);
     box(0,h-.06,1.03,6,.34,2.04,1.21);
@@ -120,17 +137,22 @@ function bay(floors,portal,study){
 
 // Compact recessed windows for the garden and courtyard ranges. The
 // plinth and cornice still belong to the main wall behind the relief.
-function secondaryBay(floors,detail){
+function secondaryBay(floors,detail,profile){
   return moduleGeometry((box,add)=>{
     const openings=[[5.9,4.7],...Array.from({length:floors},(_,i)=>[12.7+5*i,3.7])];
+    const width=profile==='okw'?1.94:2.32;
+    const jamb=profile==='chancellery'?.49:.42;
+    const reveal=profile==='okw'?.39:.48;
     for(const [y,h] of openings){
-      add(new THREE.PlaneGeometry(2.32,h),0,y,.14,.18,1);
+      add(new THREE.PlaneGeometry(width,h),0,y,.14,.18,1);
       if(!detail)continue;
-      for(const x of [-1.37,1.37])box(x,y,.29,.42,h,.48,1.02);
-      box(0,y+h/2+.18,.29,3.16,.36,.48,1.12);
-      box(0,y-h/2-.16,.33,3.24,.32,.6,1.21);
+      for(const side of [-1,1])box(side*(width+jamb)/2,y,.29,jamb,h,reveal,1.02);
+      box(0,y+h/2+.18,.29,width+2*jamb,.36,reveal,1.12);
+      box(0,y-h/2-.16,.33,width+2*jamb+.08,.32,reveal+.12,1.21);
       box(0,y,.19,.105,h,.1,.73,2);
-      box(0,y+h*.19,.2,2.32,.12,.1,.72,2);
+      box(0,y+h*.19,.2,width,.12,.1,.72,2);
+      if(profile==='chancellery' && y<6)box(0,y+h/2+.42,.32,width+1.23,.15,.55,1.18);
+      if(profile==='okw')box(0,y-h/2-.39,.19,5.97,.115,.28,.77);
     }
     if(detail){
       const top=10+floors*5;
@@ -297,27 +319,29 @@ export function addGermaniaFacades(project,material,north=null,{tamms=false}={})
     matrix.scale(new THREE.Vector3(sx,sy,sz)).setPosition(x,y,z);
     batches.get(key).matrices.push(matrix);
   }
-  function front(x,z,angle,length,height,base=0,entry=true,secondary=false){
+  function front(x,z,angle,length,height,base=0,entry=true,secondary=false,profile){
     const floors=Math.max(2,Math.round((height-10)/5));
     let count=Math.max(1,Math.round(length/6));
     if(count%2===0)count++;
     const step=length/count;
     const arcade=!!study && angle===Math.PI && Math.abs(z-405)<.01 && Math.abs(x)<360;
+    const createFar=profile && secondary ? ()=>secondaryBay(floors,false,profile) : undefined;
     for(let i=0;i<count;i++){
       const u=(i-(count-1)/2)*step;
       const portal=entry && count>=9 && Math.abs(u)<1.51*step;
-      const type=secondary?'secondary'+floors:'bay'+floors+portal+arcade;
+      const type=[secondary?'secondary'+floors:'bay'+floors+portal+arcade,profile].join('/');
       instance(type,x+u*Math.cos(angle),base,z-u*Math.sin(angle),
-        angle,step/6,height/(10+5*floors),1,()=>secondary?secondaryBay(floors,true):bay(floors,portal,arcade),
-        floors,arcade||secondary,secondary);
+        angle,step/6,height/(10+5*floors),1,()=>secondary?secondaryBay(floors,true,profile):bay(floors,portal,arcade,profile),
+        floors,arcade||secondary,secondary,createFar);
     }
   }
   for(const wing of north?.wings ?? wings){
     const {x,z,w,d,h,round,custom}=wing;
     if(custom)continue;
     if(!north && dressedWings.has(wing)){
+      const profile=southWings.includes(wing)?(x<0?'chancellery':'okw'):undefined;
       for(const face of exposedFronts(wing)){
-        front(face.x,face.z,face.angle,face.length,face.height,0,face.plaza,!face.plaza);
+        front(face.x,face.z,face.angle,face.length,face.height,0,face.plaza,!face.plaza,profile);
       }
       continue;
     }

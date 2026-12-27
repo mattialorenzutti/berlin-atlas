@@ -76,3 +76,23 @@ test('square gallery links route their folded metal to the gallery roof group',(
   }
   assert.equal(courtRoofFinishes()(1942,true).map,courtRoofFinishes()(1942,true).map);
 });
+
+test('folded hems stay over the roof skin and preserve the two existing batches',()=>{
+  for(const wing of southWings){
+    const options=wing.x>0?{pitch:2.05,hem:.24,rise:1.5}:{pitch:2.55,hem:.37,rise:2.15};
+    const build=hem=>{
+      const parts=[];
+      seamedRoof(g=>parts.push(g),wing,0,{...options,hem});
+      assert.equal(parts.length,2);
+      return parts;
+    };
+    const [skin,seams]=build(options.hem);
+    const [,plain]=build(0);
+    assert.equal(seams.attributes.position.count,plain.attributes.position.count+24);
+    skin.computeBoundingBox();
+    seams.computeBoundingBox();
+    assert.ok(skin.boundingBox.expandByScalar(.06).containsBox(seams.boundingBox));
+    const n=seams.attributes.normal;
+    for(let i=0;i<n.count;i++)assert.ok(n.getY(i)>.5);
+  }
+});

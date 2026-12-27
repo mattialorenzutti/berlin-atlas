@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {crescentMass,crescentWings} from './crescent-wings.js';
+import {crescentFront} from './crescent-front.js';
 import {RUNDER_PLATZ} from './alignment.js';
 
 // The plate crops the ends of the concave front. Estimate 21 full bays
@@ -23,18 +24,8 @@ export function buildTourism({outer,holes,h},add){
   });
   crescentMass({outer,holes,h},back,add);
   crescentWings({outer,holes,h},back,add,true);
-  // +u points north. Rotate the local surface normals with the arc.
-  function bend(g,u,y,v,tone){
-    const {position:p,normal:n}=g.attributes;
-    for(let i=0;i<p.count;i++){
-      const a=(u+p.getX(i))/radius,c=Math.cos(a),s=Math.sin(a),r=radius-v-p.getZ(i);
-      p.setXYZ(i,-r*c,p.getY(i)+y,-r*s);
-      const x=n.getX(i),z=n.getZ(i);
-      n.setXYZ(i,x*s+z*c,n.getY(i),-x*c+z*s);
-    }
-    add(g,0,0,centre,tone);
-  }
-  const box=(u,y,v,w,b,d,t=1)=>bend(new THREE.BoxGeometry(w,b,d,Math.ceil(w/(pitch*.5))),u,y,v,t);
+  // +u points north on the western crescent.
+  const {bend,box,glazing,arcadeJoints,flush}=crescentFront(radius,pitch,centre,-1,add);
   function window(u,y,w,b,v=0){
     box(u,y,v+.07,w,b,.18,.105);
     for(const s of [-1,1]){
@@ -42,6 +33,7 @@ export function buildTourism({outer,holes,h},add){
       box(u,y+s*(b/2+.09),v+.21,w+.54,.2,.48,1.18);
     }
     box(u,y,v+.2,.07,b,.13,.55);
+    if(b>4)glazing(u,y,v+.268,w,b);
   }
   const arch=new THREE.Shape();
   arch.moveTo(-pitch/2,0);
@@ -56,6 +48,7 @@ export function buildTourism({outer,holes,h},add){
     const u=i*pitch;
     bend(new THREE.ExtrudeGeometry(arch,{depth:1.24,bevelEnabled:false,curveSegments:8}),u,0,-1.24,1.05);
     bend(new THREE.TorusGeometry(opening+.14,.17,5,18,Math.PI),u,5.05,.02,1.13);
+    arcadeJoints(u,opening,5.05,pitch/2);
     for(const sign of [-1,1]){
       const x=u+sign*(pitch/2+opening)/2;
       box(x,.72,-.6,.6,1.44,1.52,.87);
@@ -65,6 +58,7 @@ export function buildTourism({outer,holes,h},add){
     window(u,14,2.35,7.66);
     window(u,21.24,1.87,2.42);
     box(u,18.15,.36,3.12,.24,.83,1.13);
+    for(const sign of [-1,1])box(u+sign*.94,17.85,.3,.22,.41,.61,1.04);
   }
   for(const s of [-1,1])box(s*11*pitch,4,-depth/2,pitch,8,depth);
   for(let i=-22;i<=22;i++)window(i*pitch/2,25.73,1.31,1.85);
@@ -72,6 +66,7 @@ export function buildTourism({outer,holes,h},add){
     [27.42,.42,.72],[28.15,.56,1.05],[28.61,.26,1.35],[31.65,.56,.38]]){
     box(0,y,d/2-.03,span*2,b,d,1.15);
   }
+  flush();
   // The plan shows a semicircular auditorium at the centre of the rear wing.
   for(const [y,r,b,t] of [[32.65,17,1.3,1],[33.45,17.45,.32,1.18],[33.89,15,.6,.76]]){
     add(new THREE.CylinderGeometry(r,r,b,64),-143,y,centre,t);

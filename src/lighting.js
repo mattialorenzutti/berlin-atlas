@@ -191,12 +191,14 @@ export function lighting(scene,renderer,roots,compact,precincts,square){
     atmosphere.evening.value=Number(setting==='late');
     atmosphere.dark.value=Number(setting==='night');
     grade.value=weight;
-    sky.intensity*=.79;
-    sun.intensity*=.915;
+    const daylight=setting==='night'?0:weight;
+    sky.intensity*=.79-.085*daylight;
+    sun.intensity*=.915+.045*daylight;
     const strength=occlusion && !fast ? 1-THREE.MathUtils.smoothstep(distance,3200,4800) : 0;
     // Stable close range, then extend coverage continuously for aerial views.
     // SunLight fits both slices to the view and snaps them to the texel grid.
-    const reach=THREE.MathUtils.clamp(distance*1.65,440,4800);
+    const reach=THREE.MathUtils.clamp(distance*1.65,440-105*weight,4800);
+    sun.shadow.normalBias=(mobile?.075:.045)*(1-.22*weight);
     sun.shadow.camera.far=reach;
     // During short gestures reuse world-space shadows within a small pose
     // tolerance. Refit on stops, scene changes and larger camera movements.

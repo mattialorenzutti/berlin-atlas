@@ -35,8 +35,8 @@ function petalRing(n,r){
 }
 
 function medallion({add},x,y,z,radius,leaves){
-  const section=[[0,.12],[.07,.18],[.17,.17],[.19,.11],[.94,.11],[.99,.14],
-    [1.05,.14],[1.08,.07],[1.11,.06],[1.11,-.04]];
+  const section=[[0,.17],[.06,.19],[.14,.18],[.19,.11],[.88,.11],[.92,.09],
+    [.96,.13],[.99,.16],[1.035,.14],[1.07,.08],[1.11,.06],[1.11,-.04]];
   // Rotating the local Y axis towards X exposes the front to the square.
   const disc=new LatheGeometry(section.map(([r,h])=>new Vector2(r*radius,h*radius)),32);
   // The section moves from centre to rim. Reverse its winding for an outward face.
@@ -72,5 +72,13 @@ export function palaceReliefs(parts,x,z){
 }
 
 export function cartoucheRelief(parts,x,z){
-  if(parts.add)parts.add(foliage(petalRing(8,.72)),x+9.035,26.5,z,1.28);
+  if(!parts.add)return;
+  const leaves=petalRing(8,.72);
+  for(const side of [-1,1]){
+    const facing=side===1 ? 0 : Math.PI;
+    for(const angle of [-.52,.52]){
+      leaves.push([side*.57,0,facing+angle,.59,.11,.1]);
+    }
+  }
+  parts.add(foliage(leaves),x+9.035,26.5,z,1.28);
 }

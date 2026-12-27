@@ -44,7 +44,7 @@ function surface(positions,add,x,y,z,tone,alongX){
 // Low standing-seam roofs on the existing caps. Each rectangular wing
 // drains separately around the open courts. The hips and seam directions
 // follow the long axis, so the cross wings turn through a right angle.
-export function seamedRoof(add,{x,z,w,d},y,{tone=.48,rise=2.1}={}){
+export function seamedRoof(add,{x,z,w,d},y,{tone=.48,rise=2.1,pitch=2.3,hem=0}={}){
   if(!add)return;
   const alongX=w>=d;
   const span=(alongX?w:d)/2-1.6;
@@ -69,7 +69,7 @@ export function seamedRoof(add,{x,z,w,d},y,{tone=.48,rise=2.1}={}){
     // Seams run down the fall and stop at the diagonal folds. The folded
     // joints are expressed as raised strips and share the sloping skin.
     const lee=side===1?.09:.07;
-    const steps=Math.ceil(2*span/2.3);
+    const steps=Math.ceil(2*span/pitch);
     for(let j=1;j<steps;j++){
       const u=span*(2*j/steps-1);
       const vEnd=fall*Math.max(.012,(Math.abs(u)+lee-ridge)/hip);
@@ -83,6 +83,17 @@ export function seamedRoof(add,{x,z,w,d},y,{tone=.48,rise=2.1}={}){
     for(const end of [-1,1]){
       quad(seams,[end*(span-.11),.032,side*fall],[end*span,.032,side*fall],
         [end*ridge,rise+.032,0],[end*(ridge-.11),rise+.032,0]);
+    }
+    if(hem){
+      const inner=fall-hem;
+      const inset=hip*hem/fall;
+      const high=rise*hem/fall+.048;
+      quad(seams,[-span,.042,side*fall],[span,.042,side*fall],
+        [span-inset,high,side*inner],[-span+inset,high,side*inner]);
+      const overlap=fall*hem/hip;
+      quad(seams,[side*span,.042,-fall],[side*span,.042,fall],
+        [side*(span-hem),rise*hem/hip+.048,fall-overlap],
+        [side*(span-hem),rise*hem/hip+.048,overlap-fall]);
     }
   }
   surface(skin,add,x,y,z,tone,alongX);

@@ -22,9 +22,9 @@ La spianata misura 452 × 247 metri, circa 11,16 ettari. Dal lato del palazzo a 
 
 **Al mattino.** Il percorso tra il palazzo e il Reichstag incrocia uno spazio centrale largo 104 m tra i prati. Le quattro aree verdi, incluse le bordure, occupano 32.984 m², il 29,5% del rettangolo di progetto. La superficie erbosa disegnata non equivale a permeabilità accertata.
 
-**All’ora di pranzo.** Le sedute sul bordo delle isole permettono di sostare anche senza consumare. In un giorno di mercato, rappresentato nel modello, 14 banchi occupano due file a sud del percorso. Le famiglie possono raggiungere i getti a raso senza attraversare le file dei banchi.
+**All’ora di pranzo.** Le sedute sul bordo delle isole permettono di sostare anche senza consumare. Il percorso trasversale di 420 m ospita 32 banchi in otto gruppi alternati, con coperture traslucide e illuminazione integrata. Il varco centrale verso la Halle supera i 104 m. La vista `?view=market&sun=late` segue la corsia libera fra le pensiline.
 
-**Lo specchio d’acqua.** Nella proposta per il 2026 una vasca a raso di 36 × 48 metri riflette la Große Halle lungo il suo asse. La superficie è quasi ferma, senza getti. Tra il bordo e il percorso trasversale restano dieci metri di pavimentazione asciutta. La fontana a getti rimane a est.
+**L’acqua.** Il selciato ricopre la precedente vasca centrale e la fontana a getti. Davanti alla Halle quattro specchi d’acqua da 78 × 52 m, ciascuno con un bordo di un metro, condividono una sola riflessione a quota 0,71 m. I venti alberi sugli isolotti usano le stesse chiome dei prati. La vista `?view=water-garden` inquadra la Halle dal bordo sud della vasca occidentale.
 
 **Nel pomeriggio.** A ovest nove pannelli segnano una possibile mostra pubblica su espulsioni, deportazioni e lavoro forzato legati al progetto. I [pannelli bilingui](wayfinding.md) introducono nove temi con domande aperte. Le biografie andrebbero sviluppate con archivi e comunità coinvolte. [Berliner Unterwelten, Mythos Germania](https://www.berliner-unterwelten.de/fileadmin/user_upload/berlinerunterwelten/F%C3%BChrungen_Ausstellungen/BUeV_Flyer_Germania_2026-01_SERVICE.pdf#page=1)
 
@@ -46,7 +46,7 @@ La vista 1942 mantiene la spianata aperta. Canaline, caditoie, modanature e fini
 
 ## Visitatori del 2026
 
-Le viste *People on the square*, *Garden seating* e *Night walk* mostrano i personaggi a livello strada. Le 194 figure sono statiche e stilizzate. Le pose rappresentano il passo, la conversazione, l’attesa, l’uso del telefono e il riposo sulle sedute. Posizioni, vestiti e accessori sono scelte illustrative. Il numero di persone non rappresenta una stima di affluenza.
+Le viste *People on the square*, *Garden seating* e *Night walk* mostrano i personaggi a livello strada. Le figure stilizzate comprendono gruppi fermi e visitatori in movimento. Le pose rappresentano il passo, la conversazione, l’attesa, l’uso del telefono e il riposo sulle sedute. Posizioni, vestiti e accessori sono scelte illustrative. Il numero di persone non rappresenta una stima di affluenza.
 
 Il modulo `src/visitors.js` genera forme e colori deterministici. Un’unica mesh usa indici diversi per scegliere il dettaglio di ogni figura. Il dettaglio ravvicinato si estende fino a 23 metri in modalità compatta e 38 metri su desktop. Oltre 290 e 500 metri rispettivamente, la figura esce dal disegno. I vertici restano fissi mentre il motore aggiorna la lista degli indici solo al cambio di livello. Le ombre notturne sul selciato usano sempre la stessa sagoma semplificata.
 
@@ -55,3 +55,26 @@ Il modulo `src/visitors.js` genera forme e colori deterministici. Un’unica mes
 La vista *Reichstag · West façade · 2026* inquadra l’edificio dalla piazza immaginata. Il riferimento per il prospetto è la fotografia frontale fornita dall’utente. La distribuzione delle aperture, le cornici, le torri, il frontone e le dimensioni relative della scritta sono interpretati dalla fotografia. I gruppi scultorei sono indicati con volumi in rilievo. Il punto di ripresa è più alto rispetto alla fotografia per lasciare visibile la facciata oltre gli alberi.
 
 Il [Bundestag](https://www.bundestag.de/besuche/architektur/reichstag/kuppel/kuppel-199186) descrive la cupola di Foster con un diametro di circa 40 m e un’altezza di circa 23 m. La forma delle vetrate, i riflessi, i dettagli della terrazza e le bandiere sono approssimazioni. La versione del 1942 condivide la muratura corretta e mantiene la copertura storica separata.
+
+## Il piazzale davanti alla Halle
+
+Nella variante 1942 i lampioni accompagnano i bordi e le gallerie. Il centro rimane libero. Posizioni e intensità sono interpretazioni grafiche, senza valore di rilievo o di calcolo illuminotecnico.
+
+Nel 2026 il parametro di confronto `&pavilion=off` permette di confrontare il piazzale aperto con un padiglione circolare e quattro giardini d’acqua da 80 × 54 m. La copertura di 88 m di diametro riprende la geometria della cupola e la traduce in un portico basso. La gronda risale al bordo, mentre una fascia vetrata e un oculo di 24 m portano luce sulle sedute e nella corte. Le vetrate curve lasciano aperto il percorso assiale. Le luci dei viali restano accese anche nella variante senza padiglione.
+
+Per confrontare la stessa inquadratura di notte usare `?view=square-1942`, `?view=square-2026` e `?view=square-2026&pavilion=off`. Per studiare l’intervento da vicino usare `?view=pavilion`, `?view=pavilion-plan` e `?view=pavilion-walk&sun=night`.
+
+### Ingresso circolare al museo
+
+Nella proposta 2026 due scale simmetriche seguono i bordi est e ovest dell’oculo. Una fascia centrale larga almeno 16 m resta attraversabile verso la Halle. Ogni accesso occupa un arco di circa 83° e ha un ascensore. Per ciascuna scala le due rampe da 16 gradini, larghe 5,60 m fra gli assi dei muri, scendono di 5,12 m dalla piazza. Sul raggio di 15,80 m la pedata misura 35 cm e il pianerottolo intermedio 1,80 m. Il parapetto di vetro e il corrimano in legno seguono la curva.
+
+Aprire `?view=museum-pair` per vedere i due accessi dalla piazza. Aggiungere `&sun=night` per la vista notturna. A piedi si scende curvando verso il centro, a sinistra da est e a destra da ovest.
+
+| Lato | Scala | Ascensore | Atrio |
+| --- | --- | --- | --- |
+| Est | `?view=museum-walk` | `?view=lift` | `?view=foyer` |
+| Ovest | `?view=museum-west` | `?view=lift-west` | `?view=foyer-west` |
+
+Gli ascensori trasferiscono il visitatore tra le due quote sullo stesso lato, senza animazione. I due atri terminano alle soglie delle future sale. Il collegamento sotterraneo è ancora da progettare.
+
+La geometria è una proposta di progetto. Restano da verificare struttura, drenaggio, accessibilità ed esodo. Il ritaglio del piano che nasconde il canale interrato riguarda soltanto la visualizzazione. Il tracciato della Sprea resta invariato.

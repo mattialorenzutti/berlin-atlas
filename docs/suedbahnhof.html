@@ -1,0 +1,30 @@
+<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Südbahnhof · Tavole di confronto</title>
+<style>
+body{margin:4vw;background:#f4f1e9;color:#23241f;font:17px/1.5 system-ui}header,article{border-top:1px solid;padding:24px 0}h1,h2{margin:0;font:normal clamp(36px,6vw,92px) Georgia}h2{font-size:clamp(26px,3vw,45px)}p{max-width:82ch}a{color:#095b55;text-underline-offset:4px}small{letter-spacing:.09em;text-transform:uppercase}section{display:grid;grid-template-columns:1fr 1fr;gap:16px}img{display:block;width:100%;aspect-ratio:1.58;object-fit:contain;background:#dedbd2;margin-bottom:6px}section a{font-size:14px}@media(max-width:750px){section{grid-template-columns:1fr}}
+</style>
+<header><small>Berlin Atlas / 12 &nbsp; · &nbsp; Progetto non realizzato</small><h1>Südbahnhof</h1>
+<p>Herbert Rimpl e GBI, circa 1940–42. Confronto tra le riproduzioni del Messbildarchiv del BLDAM e la ricostruzione. Apri le immagini per ingrandirle. Le viste 3D richiedono il server locale dell’atlante.</p>
+<a href="http://localhost:5197/?view=suedbahnhof&year=1942">Vista generale 1942</a> · <a href="http://localhost:5197/?view=sued-platform&year=2026">Banchina 2026</a></header>
+<main></main>
+<script>
+const rows=[
+['Impianto urbano','48-b-25_Sep-369_3','Plan','Nella carta il nord è a destra, nel modello in alto. Le due testate racchiudono la sala ferroviaria. Il piazzale curvo è a sud. Ingombro stimato di 400 × 480 m, escluso il piazzale.'],
+['Fronte verso l’arco','48-m-12_Sep-433_1','North','Il plastico guida le proporzioni dei piloni, dei colonnati e del registro arretrato. La variante di Speer con due orologi in facciata rimane separata.'],
+['Ingresso nord','48-m-13_Sep-433_2','Entry','La griglia centrale segue il dettaglio del plastico. La profondità del vestibolo e gli infissi sono interpretativi.'],
+['Pianta del corpo sud','47-q-5_Sep-350_1','Court','La pianta 1:200 documenta quattro corti. La vista mostra una coppia. L’albergo è a ovest secondo la tavola, mentre il programma del 1941 lo indica a est.'],
+['Prospetto sud','47-q-6_Sep-350_2','South','Il prospetto 1:200 guida la scansione delle finestre, le testate e la sala centrale. I locali interni delle ali restano da ricostruire.'],
+['Livello dei binari','47-q-7_Sep-350_3','Rail','La prospettiva suggerisce il rapporto fra i livelli. I venti binari, le undici banchine e le quattro scale sono ipotesi funzionali.'],
+['Parete della sala','47-q-8_Sep-350_4','Map','Il pannello riprende il motivo della rete ferroviaria europea. Il tracciato è schematico.'],
+['Sala e attraversamento','86-k-7_Sep-350_5','Hall','La tavola studia la parete trasversale. La vista lungo il ponte mostra come sono stati interpretati i sostegni e la copertura. Luci, orologi sospesi e cartelli sono aggiunte per la visita.']
+];
+for(const [i,[title,file,view,note]] of rows.entries()){
+ const a=document.createElement('article');
+ a.innerHTML='<small>0'+(i+1)+' / 08</small><h2>'+title+'</h2><p>'+note+'</p><section></section>';
+ for(const [path,label] of [['11-stazioni/BLDAM-'+file+'.jpg','BLDAM · '+file.split('_Sep-')[1].replace('_','.')],['12-suedbahnhof/sued/sued'+view+'-1942-day.png','Modello 3D · '+title]]){
+ const link=document.createElement('a');link.href='../raw/boulevard/'+path;
+ const image=new Image();image.src=link.href;image.alt=label;link.append(image,label);a.querySelector('section').append(link);
+ }
+ document.querySelector('main').append(a);
+}
+</script></html>

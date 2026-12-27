@@ -26,7 +26,11 @@ export function facadeFinishes(grain,modern){
   const streak=texture(grain,st.mul(vec2(1.4,.055))).r;
   const dirt=smoothstep(.5,3.4,p.y).oneMinus().mul(.17).add(streak.oneMinus().mul(.16));
   const wear=modern.mul(id.lessThan(.958).select(1,0)).mul(dirt.add(.08));
+  const south=v.greaterThanEqual(402).and(v.lessThanEqual(480)).and(u.abs().lessThanEqual(361));
+  const dressing=u.lessThan(0).select(vec3(1.055,.99,.92),vec3(.88,.94,1.045));
+  const plinth=mix(.68,1,smoothstep(.5,3.4,p.y));
   const stone=vec3(.73,.64,.5).mul(detail.mul(.22).add(id.mul(.11)).add(.82))
+    .mul(south.select(dressing.mul(plinth),vec3(1)))
     .mul(joint.mul(.32).oneMinus()).mul(wear.oneMinus());
   const h=st.y.sub(.35).div(4.72).fract();
   const sky=smoothstep(.32,.47,h.add(st.x.mul(1.7).sin().mul(.055)));
@@ -59,7 +63,9 @@ export function weathered(lit,name,modern){
 
 export function lawn(source){
   const node=new MeshStandardNodeMaterial().copy(source.sunlit);
-  const st=uv(),sod=texture(source.map,st.add(sin(st.yx.mul(1.4)).mul(.2))).rgb;
+  const st=uv().mul(vec2(source.map.repeat.x,source.map.repeat.y));
+  const warp=sin(st.yx.mul(1.4)).mul(.2).add(sin(st.mul(2.1).add(st.yx)).mul(.095));
+  const sod=texture(source.map,st.add(warp)).rgb;
   const field=texture(source.map,vec2(st.x.mul(.31).add(st.y.mul(.19)),st.y.mul(.31).sub(st.x.mul(.19)))).rgb;
   const mowing=smoothstep(-.13,.13,sin(st.x.mul(5.7).add(sin(st.y.mul(4)).mul(.06))));
   node.colorNode=mix(mix(sod,field,.49),texture(source.map,st.mul(5.3)).rgb,.29).mul(mowing.mul(.042).add(1));

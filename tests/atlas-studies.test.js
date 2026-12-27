@@ -6,6 +6,7 @@ import {floorAt,walkerCollision} from '../src/walking.js';
 import {armyCommand,memorial,obelisk,tower} from '../src/army-command.js';
 import {plazaGate} from '../src/plaza-gate.js';
 import {apolloFountain,basinRadius} from '../src/apollo.js';
+import {apolloApron} from '../src/apollo-island.js';
 import {runderConflict} from '../src/runder-plan.js';
 
 test('gate leaves flank the axis and two pedestrian paths in 1942 only',()=>{
@@ -52,4 +53,34 @@ test('the fountain is isolated from the ring road and both concave arcades can b
       assert.ok(runderConflict(x,RUNDER_PLATZ.z+2.16,.33,.33,true,modern));
     }
   }
+});
+
+test('Apollo keeps its four nozzle groups within the basin and the apron follows both walking surfaces',()=>{
+  const apron=apolloApron();
+  apron.updateMatrixWorld();
+  const down=new THREE.Vector3(0,-1,0);
+  for(const x of [basinRadius-.25,basinRadius+.3,46.5,50.7,51.3]){
+    const hit=new THREE.Raycaster(new THREE.Vector3(x,5,RUNDER_PLATZ.z),down).intersectObject(apron)[0];
+    if(x<basinRadius || x>51){
+      assert.equal(hit,undefined);
+      continue;
+    }
+    assert.ok(hit);
+    const p=pointOnAxis(RUNDER_PLATZ.z,x);
+    for(const modern of [false,true]){
+      assert.ok(Math.abs(hit.point.y-floorAt(p.x,p.z,true,modern))<.03);
+    }
+  }
+  const basin=apolloFountain();
+  const jets=basin.getObjectByName('Four jet groups').geometry.attributes.position;
+  const peaks=new Set();
+  for(let i=0;i<jets.count;i++){
+    const x=jets.getX(i),z=jets.getZ(i);
+    assert.ok(Math.hypot(x,z)<basinRadius-4.8);
+    if(jets.getY(i)>19)peaks.add(`${Math.sign(x)},${Math.sign(z)}`);
+  }
+  assert.equal(peaks.size,4);
+  const water=basin.getObjectByName('Water').material;
+  assert.ok(water.sunlit.normalMap && water.sunlit.roughnessMap);
+  assert.equal(water.sunlit.map,water.map);
 });

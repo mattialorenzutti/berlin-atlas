@@ -93,7 +93,7 @@ test('Wallot roof switching isolates the Foster mirror from both glazing systems
   assert.deepEqual(historicFinishes,new Set([0,1,2]));
 });
 
-test('the plaza perimeter wash cannot reach Wallot or the bridge through the general shader',async()=>{
+test('Wallot and the extension use local washes independent of the plaza perimeter',async()=>{
   const {applyNight}=await import('../src/night.js');
   const compile=kind=>{
     const shader={...THREE.ShaderLib.standard,uniforms:{}};
@@ -104,7 +104,9 @@ test('the plaza perimeter wash cannot reach Wallot or the bridge through the gen
     assert.doesNotMatch(compile(kind),/evening\(pos,faceN/);
   }
   for(const kind of ['chamberExterior','chamberWindow']){
-    assert.match(compile(kind),/evening\(pos,faceN,diffuseColor.rgb,true\)/);
+    const shader=compile(kind);
+    assert.doesNotMatch(shader,/evening\(pos,faceN/);
+    assert.match(shader,/totalEmissiveRadiance\+=chamberWash\(diffuseColor.rgb,atlasInterior.y\)/);
   }
-  assert.match(compile('bays'),/evening\(pos,faceN,diffuseColor.rgb,false\)/);
+  assert.match(compile('bays'),/evening\(pos,faceN,diffuseColor.rgb\)/);
 });

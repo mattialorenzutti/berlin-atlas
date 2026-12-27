@@ -1,7 +1,7 @@
 import {hallBanners} from './hall-banners.js';
 import {meridian} from './hall-ribs.js';
 import {porticoEagle,roofQuadriga} from './hall-ornament.js';
-import {bronzeMap} from './architectural-finishes.js';
+import {castBronze,roofCopper} from './hall-materials.js';
 import {basinFront,galleryUV,hallGallery} from './hall-loggias.js';
 import {HALL_Z} from './alignment.js';
 import {courtRoofFinishes} from './court-roofs.js';
@@ -17,37 +17,6 @@ const tau=Math.PI*2;
 export const dome={radius:133,rise:146.3,spring:116,ribs:36,piers:72};
 export const steps={width:174,count:33,rise:5.5/33,run:.36,foot:179,floor:.5};
 export const treadEdge=i=>steps.foot-i*steps.run;
-
-// Eight repeating sectors. Vertical sheet seams, run-off and occasional
-// patches are stable in the roof UVs as the camera and date change.
-function copper(){
-  const w=512,h=1024,data=new Uint8Array(w*h*4);
-  const hash=(a,b)=>Math.abs(Math.sin(a*135.72+b*37.13)*7919)%1;
-  for(let j=0;j<h;j++){
-    const row=Math.floor(j/16);
-    const cols=j<640 ? 72 : j<880 ? 36 : 18;
-    for(let i=0;i<w;i++){
-      const u=i/w*cols,id=Math.floor(u);
-      const seam=(u-id)*w/cols<.76;
-      const streak=Math.sin(tau*i/w*13+.9*Math.sin(j/112));
-      const lap=(j+Math.floor(hash(id,0)*24))%24===0;
-      const value=seam ? 181 : 212+15*hash(id,0)+6*hash(id,row)+9*streak+8*hash(i,j)-(lap?22:0);
-      const k=(j*w+i)*4;
-      data.fill(Math.round(value),k,k+3);
-      data[k+3]=255;
-    }
-  }
-  const map=new THREE.DataTexture(data,w,h);
-  map.colorSpace=THREE.SRGBColorSpace;
-  map.wrapS=THREE.RepeatWrapping;
-  map.repeat.x=8;
-  map.generateMipmaps=true;
-  map.minFilter=THREE.LinearMipmapLinearFilter;
-  map.magFilter=THREE.LinearFilter;
-  map.anisotropy=4;
-  map.needsUpdate=true;
-  return map;
-}
 
 // Two mirrored switchbacks. Five sloping runs per leg with level rests.
 // The profile is a design study, pending a survey of the buried channel.
@@ -73,9 +42,15 @@ function ashlar(){
   const map=surface('stone'),{data,width}=map.image;
   for(let j=0;j<width;j++)for(let i=0;i<width;i++){
     const row=Math.floor(j/16),u=(i+16*(row%2))%width;
-    const shade=(j%16===0 || u%32===0) ? .9 : 1+.018*Math.sin(row*13+Math.floor(u/32));
+    const edge=Math.min(j%16,u%32,16-j%16,32-u%32);
+    const block=Math.floor(u/32);
+    const bed=2*Math.sin(j*.39+.26*Math.sin(i*.19))+1.8*Math.sin(j*.88+.39*Math.sin(i*.28));
+    const joint=edge===0?-26:edge===1?4:0;
     const k=4*(j*width+i);
-    data.fill(Math.round(shade*(176+.22*data[k])),k,k+3);
+    const value=224+.48*(data[k]-224)+bed+7*Math.sin(row*13+block*5.4)+joint;
+    data[k]=Math.min(255,Math.round(value+3));
+    data[k+1]=Math.min(255,Math.round(value));
+    data[k+2]=Math.min(255,Math.round(value-5+bed*.65));
   }
   return map;
 }
@@ -168,6 +143,7 @@ export function hallExterior(model,bases,deferOrnaments=false){
   const changes=[],pendingOrnaments=[],aged={value:0};
   const paving=galleryStone??=stairStone(),pavingDetail=relief(paving,.04);
   const galleryRoofFinish=courtRoofFinishes();
+  let castDetail;
   function finish(geometry,name,early,late,map=null,metalness=0,parent=group){
     if(typeof geometry==='function' && !deferOrnaments)geometry=geometry();
     const deferred=typeof geometry==='function';
@@ -193,25 +169,41 @@ export function hallExterior(model,bases,deferOrnaments=false){
       });
     }
     parent.add(mesh);
-    const material=new THREE.MeshBasicMaterial({map,vertexColors:true});
-    const copper=name==='Seamed dome' || name==='Copper ribs';
+    const roof=name==='Seamed dome';
+    const copper=roof || name==='Copper ribs';
     const glass=name==='Glazing';
-    const depth=name==='Travertine shafts' ? .024 : name==='Ashlar walls' ? .032 : name==='Seamed dome' ? .065 : name==='Copper ribs' ? .02 : 0;
-    const lit=material.sunlit=new THREE.MeshStandardMaterial({
-      map,metalness,roughness:glass || name==='Enamel spheres' ? .14 : metalness ? .36 : .84,
-      ...(map===paving ? pavingDetail : depth ? relief(map,depth) : {})
-    });
-    if(glass)lit.userData.nightKind='hallGlass';
-    if(name.endsWith('gallery') || name.endsWith('gallery soffit'))lit.userData.nightKind='hallGallery';
-    if(depth)weathering(lit,aged,copper);
-    if(name==='Portico steps')portico.register('STEPS',material);
-    if(name==='Travertine shafts')portico.register('SHAFT',material);
+    const pair=Array.isArray(map)?map:null;
+    const depth=name==='Travertine shafts' ? .03 : name==='Ashlar walls' ? .045 :
+      roof ? .052 : pair ? .027 : name==='Stone trim' ? .022 : 0;
+    let detail;
+    if(map===paving)detail=pavingDetail;
+    else if(pair && !roof)detail=castDetail??=relief(pair[0],depth);
+    else if(depth)detail=relief(pair?.[0]??map,depth);
+    function finishFor(year,color,texture){
+      const material=new THREE.MeshBasicMaterial({map:texture,color,vertexColors:true});
+      const worn=year===2026;
+      const lit=material.sunlit=new THREE.MeshStandardMaterial({
+        map:texture,color,
+        metalness:pair ? (worn ? metalness*.46 : metalness) : metalness,
+        roughness:glass || name==='Enamel spheres' ? .14 :
+          pair ? (worn ? .83 : roof ? .57 : .48) : metalness ? .36 : .92,
+        ...detail
+      });
+      if(glass)lit.userData.nightKind='hallGlass';
+      if(name.endsWith('gallery') || name.endsWith('gallery soffit'))lit.userData.nightKind='hallGallery';
+      if(depth)weathering(lit,aged,copper);
+      return material;
+    }
+    const first=finishFor(1942,early,pair?.[0]??map);
+    const second=pair?finishFor(2026,late,pair[1]):first;
+    const primary=first.sunlit;
+    if(name==='Portico steps')portico.register('STEPS',first);
+    if(name==='Travertine shafts')portico.register('SHAFT',first);
     changes.push((year,textured)=>{
-      material.color.set(year===2026?late:early);
-      lit.color.copy(material.color);
-      if(copper){
-        lit.metalness=year===1942 ? .63 : .17;
-        lit.roughness=year===1942 ? .53 : .76;
+      const material=year===2026?second:first;
+      if(!pair){
+        material.color.set(year===2026?late:early);
+        primary.color.copy(material.color);
       }
       mesh.material=textured ? material : model;
     });
@@ -219,7 +211,7 @@ export function hallExterior(model,bases,deferOrnaments=false){
   const {radius,rise:height,spring,ribs,piers}=dome;
   const shell=new THREE.SphereGeometry(radius,288,72,0,tau,0,Math.PI/2);
   shell.scale(1,height/radius,1).translate(0,spring,0);
-  finish(shell,'Seamed dome','#afa698','#70a494',copper(),.23);
+  finish(shell,'Seamed dome','#b89a7b','#89adaa',roofCopper(),.65);
   const bronze=[],shafts=[],ribsGeo=[],stone=[],frames=[],glass=[],additions=[],walls=[];
   const box=(list,x,y,z,w,h,d,angle=0)=>list.push(new THREE.BoxGeometry(w,h,d).rotateY(angle).translate(x,y,z));
   function band(list,y,r,h){
@@ -414,7 +406,7 @@ export function hallExterior(model,bases,deferOrnaments=false){
     const eagle=porticoEagle();
     return mergeGeometries([-1,1].map(side=>eagle.clone().scale(1.28,1.37,1.28)
       .rotateY(-side*.38).translate(side*82,48.45,167)));
-  },'Portico eagles','#825b38','#50796a',bronzeMap(),.52);
+  },'Portico eagles','#8d7157','#7b8981',castBronze(),.52);
   for(const sx of [-1,1])for(const sz of [-1,1]){
     const angle=Math.atan2(-sz,sx),x=sx*143,z=sz*144;
     stone.push(new THREE.CylinderGeometry(8.22,8.46,.54,8).rotateY(Math.PI/8).translate(x,95.83,z));
@@ -426,7 +418,7 @@ export function hallExterior(model,bases,deferOrnaments=false){
       corners.push(cast.clone().rotateY(Math.atan2(-sz,sx)).translate(sx*143,96.68,sz*144));
     }
     return mergeGeometries(corners);
-  },'Corner quadrigas','#78563c','#52756a',bronzeMap(),.5);
+  },'Corner quadrigas','#886e5b','#788980',castBronze(),.5);
   const figures=[],enamel=[],gilt=[];
   globeBearers(stone,figures,enamel,gilt);
   const masonry=mergeGeometries(walls);
@@ -454,18 +446,18 @@ export function hallExterior(model,bases,deferOrnaments=false){
   const historic=new THREE.Group();
   historic.name='1942 · interpretive drapes';
   group.add(historic);
-  finish(mergeGeometries(figures),'Globe bearers','#855d3e','#54786e',bronzeMap(),.49);
+  finish(mergeGeometries(figures),'Globe bearers','#92755e','#7a8d87',castBronze(),.49);
   finish(mergeGeometries(enamel),'Enamel spheres','#23405b','#264e57',null,.24);
   finish(mergeGeometries(gilt),'Inlaid meridians','#dba64b','#b79058',null,.59);
   const banners=hallBanners(historic,model);
-  finish(mergeGeometries(bronze),'Bronze trim','#956c43','#506b61',bronzeMap(),.45);
+  finish(mergeGeometries(bronze),'Bronze trim','#a48568','#74857b',castBronze(),.45);
   finish(mergeGeometries(shafts),'Travertine shafts','#d7ad98','#c4aa98',travertine);
   finish(masonry,'Ashlar walls','#ddd1bf','#c5b9a4',ashlar());
-  finish(mergeGeometries(ribsGeo),'Copper ribs','#988574','#46766b',bronzeMap(),.32);
+  finish(mergeGeometries(ribsGeo),'Copper ribs','#a08167','#77a09a',castBronze(),.32);
   finish(mergeGeometries(stone),'Stone trim','#e3d6bb','#d4c9b5',surface('stone'));
-  finish(mergeGeometries(frames),'Metalwork','#896346','#38504f',bronzeMap(),.64);
+  finish(mergeGeometries(frames),'Metalwork','#896f58','#54645f',castBronze(),.64);
   finish(mergeGeometries(glass),'Glazing','#536164','#517786',surface('glass'),0);
-  finish(mergeGeometries(additions),'Rails and entrance doors','#60818b','#81a6ab',bronzeMap(),.25,modern);
+  finish(mergeGeometries(additions),'Rails and entrance doors','#60818b','#81a6ab',castBronze(),.25,modern);
   if(bases){
     const mesh=new THREE.Mesh(bases,model);
     mesh.name='Portico plinths';

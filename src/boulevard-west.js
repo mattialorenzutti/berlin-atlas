@@ -36,6 +36,24 @@ const designs={
     roofs:[[168,1008,218,1012,3.5,'ridge'],[195,989,215,1006,6.4,'hip'],[251,980,255,1006,4.8,'flat']]}
 };
 
+// Massing studies within the traced frontages. Each row gives the preferred
+// outer edge, the width and height of its attic, and its architectural form.
+const attics={
+  W01:[2,32,3.3,'gable'],
+  W02:[3,42,2.4,'band'],
+  W03:[1,28,3.6,'piers'],
+  W04:[4,37,3.1,'piers'],
+  W05:[6,25,2.6,'gable'],
+  W06:[5,29,2.8,'terrace'],
+  W07:[5,36,3.7,'screen'],
+  W08:[5,38,2.1,'band'],
+  W09:[3,26,3.2,'arcade'],
+  W10:[1,31,2.8,'terrace'],
+  W11:[0,24,3,'arcade'],
+  W12:[3,22,3.4,'piers'],
+  W13:[5,34,2.9,'terrace']
+};
+
 function localSurface(x,z,angle,add,metal,glass){
   const s=Math.sin(angle),c=Math.cos(angle);
   const place=(geometry,u,y,offset,tone,sink=add)=>{
@@ -51,7 +69,7 @@ function localSurface(x,z,angle,add,metal,glass){
 }
 
 function frontage(block,face,design,sinks,relief){
-  const {x,z,angle,length,h,role,entry}=face;
+  const {x,z,angle,length,h,entry}=face;
   if(length<9)return;
   const {box,place,metal}=localSurface(x,z,angle,sinks.add,sinks.metal,sinks.glass);
   const {box:course,drum:shaft}=localSurface(x,z,angle,relief.add,relief.metal,relief.glass);
@@ -134,6 +152,86 @@ function frontage(block,face,design,sinks,relief){
   }
 }
 
+function atticFront(face,study,tone,structure,relief){
+  const {x,z,angle,length,h}=face;
+  const [,width,height,form]=study;
+  const inset=.68;
+  const cx=x-Math.sin(angle)*inset,cz=z-Math.cos(angle)*inset;
+  const front=localSurface(cx,cz,angle,structure.add,structure.metal,structure.glass);
+  const ornament=localSurface(cx,cz,angle,relief.add,relief.metal,relief.glass);
+  const w=Math.min(width,length*.72),base=h+1.44;
+  const depth=2.2,offset=-depth/2+.28;
+  const wallHeight=form==='gable'?height*.39:height;
+  front.box(0,h+.7,offset,w,1.48,depth,tone*.94);
+  front.box(0,base+wallHeight/2,offset,w,wallHeight,depth,tone*.94);
+  front.box(0,base+.18,offset,w+.48,.36,depth+.22,tone);
+  if(form==='gable'){
+    const crown=height-wallHeight;
+    const shape=new THREE.Shape().moveTo(-w/2,0).lineTo(w/2,0).lineTo(0,crown).closePath();
+    front.place(new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:false}),
+      0,base+wallHeight,.28-depth,tone);
+    for(const side of [-1,1]){
+      const rake=new THREE.BoxGeometry(Math.hypot(w/2,crown),.24,depth+.28)
+        .rotateZ(-side*Math.atan2(crown,w/2));
+      front.place(rake,side*w/4,base+wallHeight+crown/2,offset,tone*1.07);
+    }
+    return;
+  }
+  front.box(0,base+height,offset,w+.4,.28,depth+.25,tone);
+  if(form==='band' || form==='screen'){
+    front.box(0,base+height+.19,offset,w+.25,.13,depth+.12,.76,structure.metal);
+  }
+  const count=form==='screen'?9:form==='band'?5:7;
+  const step=w/count;
+  for(let i=0;i<count;i++){
+    const u=(i-(count-1)/2)*step;
+    if(form==='terrace'){
+      front.box(u,base+height+.38,offset,.56,.8,depth*.82,tone);
+      continue;
+    }
+    const opening=Math.min(step*.62,form==='screen'?.72:3.35);
+    if(form==='arcade'){
+      const r=Math.min(opening/2,height*.29),y=base+height*.48;
+      const arch=new THREE.Shape().moveTo(-r,-height*.23).lineTo(r,-height*.23)
+        .lineTo(r,0).absarc(0,0,r,0,Math.PI).closePath();
+      ornament.place(new THREE.ShapeGeometry(arch,7),u,y,.293,.34,relief.glass);
+      ornament.place(new THREE.TorusGeometry(r,.12,4,9,Math.PI),u,y,.31,tone);
+    }else{
+      ornament.box(u,base+height*.53,.29,opening,height*(form==='band'?.23:.61),.055,.37,relief.glass);
+      if(form==='piers')ornament.box(u-step*.44,base+height*.51,.33,.38,height*.82,.35,tone);
+    }
+  }
+}
+
+function atticFace(block,faces,index){
+  const [x,z]=block.outer[index],[u,v]=block.outer[(index+1)%block.outer.length];
+  const angle=Math.atan2(v-z,x-u),length=Math.hypot(u-x,v-z);
+  const cx=(x+u)/2,cz=(z+v)/2;
+  return faces.filter(face=>
+    face.role!=='court' && face.length>=15 && Math.abs(face.angle-angle)<.005
+      && Math.abs((face.x-cx)*Math.sin(angle)+(face.z-cz)*Math.cos(angle))<.005
+      && Math.hypot(face.x-cx,face.z-cz)<length/2
+  ).sort((a,b)=>b.length-a.length)[0];
+}
+
+function courtFronts(block,design,faces,relief){
+  const [index,motif]=yardStudies[block.name];
+  const ring=block.holes[index];
+  for(const [i,[x,z]] of ring.entries()){
+    const [u,v]=ring[(i+1)%ring.length];
+    const face=faces.find(f=>f.role==='court' && Math.hypot(f.x-(x+u)/2,f.z-(z+v)/2)<.005);
+    if(!face || face.length<12)continue;
+    const {box}=localSurface(face.x,face.z,face.angle,relief.add,relief.metal,relief.glass);
+    box(0,face.h+.31,.14,face.length-.5,.44,.62,design.tone*.92);
+    const count=Math.min(7,Math.max(2,Math.round(face.length/12)));
+    for(let j=0;j<count;j++){
+      const offset=(j-(count-1)/2)*(face.length-2)/count;
+      const width=motif==='service'?1.4:2.1;
+      box(offset,face.h+.84,.08,width,.67,.43,design.tone);
+    }
+  }
+}
+
 function taperedRoof(w,h,d,topWidth,topDepth){
   const geometry=new THREE.BoxGeometry(w,h,d);
   const vertices=geometry.attributes.position;
@@ -145,7 +243,7 @@ function taperedRoof(w,h,d,topWidth,topDepth){
   return roof;
 }
 
-function roofRange(row,h,tone,{add,box,metal,glass}){
+function roofRange(row,h,tone,{box,metal},relief){
   const [left,north,right,south,rise,cap]=row;
   const x=(bx(left)+bx(right))/2,z=(bz(north)+bz(south))/2;
   const w=bx(right)-bx(left),d=bz(south)-bz(north);
@@ -158,10 +256,10 @@ function roofRange(row,h,tone,{add,box,metal,glass}){
     const count=Math.min(12,Math.max(1,Math.round((long?w:d)/4.5)));
     for(const side of [-1,1]){
       const angle=long?(side===1?0:Math.PI):side*Math.PI/2;
-      const face=localSurface(x+(long?0:side*w/2),z+(long?side*d/2:0),angle,add,metal,glass);
+      const face=localSurface(x+(long?0:side*w/2),z+(long?side*d/2:0),angle,relief.add,relief.metal,relief.glass);
       for(let i=0;i<count;i++){
         const u=(i-(count-1)/2)*(long?w:d)/count;
-        face.box(u,h+mainHeight*.52,.015,Math.min(1.9,(long?w:d)/count*.52),mainHeight*.45,.06,.25,glass);
+        face.box(u,h+mainHeight*.52,.015,Math.min(1.9,(long?w:d)/count*.52),mainHeight*.45,.06,.25,relief.glass);
         face.box(u,h+mainHeight*.31,.13,2,.15,.26,tone);
       }
     }
@@ -188,7 +286,7 @@ function roofRange(row,h,tone,{add,box,metal,glass}){
         const bayWidth=across*.36;
         const transom=new THREE.BoxGeometry(.055,crown*.48,bayWidth);
         if(!long)transom.rotateY(-Math.PI/2);
-        glass(transom,x+(long?u+along/2+.025:side*across*.23),y+crown*.4,
+        relief.glass(transom,x+(long?u+along/2+.025:side*across*.23),y+crown*.4,
           z+(long?side*across*.23:u+along/2+.025),.33);
       }
     }
@@ -197,9 +295,11 @@ function roofRange(row,h,tone,{add,box,metal,glass}){
   const long=w>d;
   const taper=cap==='hip'?.68:.93;
   metal(taperedRoof(w,crown,d,long?taper:.17,long?.17:taper),x,y+crown/2,z,cap==='hip'?.57:.72);
-  for(let i=0;i<Math.min(11,Math.floor(Math.max(w,d)/6));i++){
-    const u=(i+.5)*6-Math.max(w,d)/2;
-    metal(new THREE.BoxGeometry(long?.18:w*.12,.085,long?d*.12:.18),
+  const ridge=Math.max(w,d)*taper;
+  const count=Math.min(11,Math.floor(ridge/6));
+  for(let i=0;i<count;i++){
+    const u=(i-(count-1)/2)*ridge/count;
+    relief.metal(new THREE.BoxGeometry(long?.18:w*.12,.085,long?d*.12:.18),
       x+(long?u:0),h+rise+.037,z+(long?0:u),.86);
   }
 }
@@ -297,18 +397,23 @@ function gatePavilions({add,metal,glass},structure){
 
 export function buildWest({add,box,drum,metal=add,glass=add,structure,relief}){
   const sinks={add,box,drum,metal,glass};
-  gatePavilions(relief??sinks,structure??sinks);
+  const massing=structure??sinks,ornament=relief??sinks;
+  gatePavilions(ornament,massing);
   for(const block of boulevardBlocks){
     const design=designs[block.name];
     if(!design)continue;
     fitYard(block,box,drum);
-    for(const roof of design.roofs)roofRange(roof,block.h,design.tone,structure??sinks);
     const generic=boulevardFronts(block);
+    for(const roof of design.roofs)roofRange(roof,block.h,design.tone,massing,ornament);
+    const study=attics[block.name];
+    const accent=atticFace(block,generic,study[0]);
+    if(accent)atticFront(accent,study,design.tone,massing,ornament);
+    courtFronts(block,design,generic,ornament);
     for(const index of design.edges){
       if(rimplFront(block.name,index) || openingFronts.some(front=>front.name===block.name && front.edge===index))continue;
       const [x,z]=block.outer[index],[u,v]=block.outer[(index+1)%block.outer.length];
       const face=generic.find(f=>f.role!=='court' && Math.hypot(f.x-(x+u)/2,f.z-(z+v)/2)<.005);
-      if(face)frontage(block,face,design,sinks,relief??sinks);
+      if(face)frontage(block,face,design,sinks,ornament);
     }
   }
 }

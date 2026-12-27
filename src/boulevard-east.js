@@ -55,11 +55,29 @@ function roofMesh(w,d,h,hip){
   return w<d?mesh.rotateY(Math.PI/2):mesh;
 }
 
-function buildRoof([kind,l,t,r,b,height,lift=0],base,{add,box,metal,glass}){
+function sawtooth(w,d,h){
+  const a=[-w/2,0,-d/2],b=[w/2,0,-d/2];
+  const c=[w/2,h,d/2],e=[-w/2,h,d/2];
+  const baseRight=[w/2,0,d/2],baseLeft=[-w/2,0,d/2];
+  const roof=new THREE.BufferGeometry();
+  roof.setAttribute('position',new THREE.Float32BufferAttribute([
+    ...a,...e,...b, ...b,...e,...c,
+    ...a,...baseLeft,...e, ...b,...c,...baseRight
+  ],3));
+  roof.computeVertexNormals();
+  return roof;
+}
+
+function buildRoof([kind,l,t,r,b,height,lift=0],base,{box,metal,glass}){
   const x=(bx(l)+bx(r))/2,z=(bz(t)+bz(b))/2;
   const w=bx(r)-bx(l),d=bz(b)-bz(t),y=base+lift;
   if(kind==='hip' || kind==='gable'){
-    metal(roofMesh(w,d,height,kind==='hip'),x,y,z,.78);
+    const hip=kind==='hip';
+    const across=Math.min(w,d),span=Math.max(w,d);
+    const ridge=span-(hip?2*Math.min(across*.46,span*.27):0)-.4;
+    metal(roofMesh(w,d,height,hip),x,y,z,hip?.76:.89);
+    metal(new THREE.BoxGeometry(w>=d?ridge:.25,.23,w>=d?.25:ridge),
+      x,y+height-.02,z,hip?.95:1.04);
     box(x,y+.08,z,w,.15,d,.94);
     return;
   }
@@ -89,17 +107,26 @@ function buildRoof([kind,l,t,r,b,height,lift=0],base,{add,box,metal,glass}){
     for(let i=0;i<count;i++){
       const shift=span*(i+.5-count/2)/count;
       const px=x+(longX?shift:0),pz=z+(longX?0:shift);
-      const width=longX?pitch:w,depth=longX?d:pitch;
-      const cap=roofMesh(width,depth,height*.63,false);
-      metal(cap,px,y+height*.33,pz,.8);
-      glass(new THREE.BoxGeometry(width*.89,height*.29,depth*.89),px,y+height*.17,pz,.37);
+      const width=longX?d:w;
+      const tallSide=pitch/2-.15;
+      const angle=longX?Math.PI/2:0;
+      const cap=sawtooth(width,pitch,height);
+      metal(cap.rotateY(angle),px,y,pz,.8);
+      const pane=new THREE.BoxGeometry(width*.94,height*.96,.12).rotateY(angle);
+      glass(pane,px+(longX?tallSide:0),y+height*.48,pz+(longX?0:tallSide),.48);
+      const frame=new THREE.BoxGeometry(width,.22,.3).rotateY(angle);
+      metal(frame,px+(longX?tallSide:0),y+height*.93,pz+(longX?0:tallSide),.98);
     }
     return;
   }
   slab(w,height*.86,d,height*.43,kind==='terrace'?.75:.93);
   slab(w,height*.15,d,height*.93,1.12);
   if(kind==='terrace'){
-    slab(w-1,.17,d-1,height+ .03,.59);
+    slab(w-1,.17,d-1,height+.07,.59);
+    for(const side of [-1,1]){
+      box(x,y+height+.48,z+side*(d/2-.24),w,.92,.48,.92);
+      box(x+side*(w/2-.24),y+height+.48,z,.48,.92,d-.96,.92);
+    }
     return;
   }
   const longX=w>=d;
@@ -144,7 +171,7 @@ export function eastFacade(block,[side,line,along]){
   });
 }
 
-function decorateFacade(block,face,kind,{add,metal},relief){
+function decorateFacade(block,face,kind,{add,bronze},relief){
   const {x,z,angle,length,h,role,entry}=face;
   const sin=Math.sin(angle),cos=Math.cos(angle);
   const profile=boulevardProfile(block);
@@ -167,6 +194,13 @@ function decorateFacade(block,face,kind,{add,metal},relief){
   trim(centre,h+1.12,.36,span+.6,.58,1.65,1.15,relief.add);
   trim(centre,h+1.65,.30,span,.72,.97,.9,relief.add);
   trim(centre,clearance*scale,depth*.27,span,kind==='ledge'?.93:.46,depth,1.12,relief.add);
+
+  // An upper shadow joint and a contrasting plinth set off the approaches.
+  // Keep both bands in the masonry above and below the ordinary windows.
+  const lightStone=['keel','loggia','order','gallery','arcade'].includes(kind);
+  const baseTone=lightStone?.86:.73;
+  trim(centre,.67,.20,span,.30,.52,baseTone,relief.add);
+  trim(centre,h+.56,.39,span,.29,1.02,lightStone?1.06:.84,relief.add);
   if(['ledge','sills','gallery','stair'].includes(kind)){
     for(let i=1;i<storeys;i++){
       trim(centre,(10+5*i)*scale,.25,span,.46,1.0,i%2?.92:1.1);
@@ -237,8 +271,18 @@ function decorateFacade(block,face,kind,{add,metal},relief){
     trim(centre,h+1.8+crown,.31,width+.7,.48,1.72,1.17);
     for(let i=-2;i<=2;i++){
       const u=centre+i*width/6;
-      const relief=new THREE.BoxGeometry(width*.09,crown*.44,.18);
-      set(relief,u,h+1.85+crown/2,.95,.63,kind==='forum'?metal:add);
+      const panelWidth=width*(kind==='library'?.13:.09);
+      const panelHeight=crown*(kind==='loggia'?.60:.44);
+      trim(u,h+1.85+crown/2,.95,panelWidth,panelHeight,.18,kind==='forum'?.89:.63,
+        kind==='forum'?bronze:add);
+    }
+  }else if(kind==='arcade' && block.name==='E14'){
+    // Break the square-front arcade into three ranges, recalling the three courts.
+    const width=Math.min(span*.18,8);
+    for(const side of [-1,0,1]){
+      const u=centre+side*span*.30;
+      trim(u,h+2.32,.23,width,1.3,1.32,1.04,relief.add);
+      trim(u,h+3.06,.24,width+.36,.28,1.52,1.15,relief.add);
     }
   }else if(role==='street'){
     for(const side of [-1,1]){
@@ -273,8 +317,8 @@ function innerCourt(ring,kind,{box,drum}){
   }
 }
 
-export function buildEast({add,box,drum,metal=add,glass=add,tamms=false,structure,relief}){
-  const render={add,box,drum,metal,glass};
+export function buildEast({add,box,drum,metal=add,bronze=metal,glass=add,tamms=false,structure,relief}){
+  const render={add,box,drum,metal,bronze,glass};
   for(const block of boulevardBlocks){
     const study=eastStudies[block.name];
     if(!study || (tamms && block.name==='E11'))continue;

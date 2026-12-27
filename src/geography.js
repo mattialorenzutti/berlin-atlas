@@ -1,3 +1,4 @@
+import {fetchPack} from './geographic-pack.js';
 import {mobileOverview,overviewRecords} from './city-overview.js';
 import {sonyRecords} from './sony-records.js';
 import {facadeWalls,facadeMesh} from './facades.js';
@@ -8,6 +9,7 @@ import {cityDetailPool,mobileDetailTiles} from './city-detail.js';
 import {customBuilding,mayContainCustomBuilding} from './landmarks.js';
 import {conflicts,mayConflict,potsdamerRecord} from './scenario.js';
 import {markWater,waterBounds} from './water-geometry.js';
+import {fetchOverviewIndex,fetchOverviewRegion,initialOverview,overviewCollisionRange,overviewRegions,overviewStream} from './overview-stream.js';
 
 // Match the three records in potsdamer-towers.glb by the same decimetre
 // bounds as the LoD2 tiles. Only split them out for drawing, never for walking.
@@ -212,7 +214,14 @@ export function needsOverviewClassification(packed,start,end,east,north){
   return mayConflict(x,z,w,d) || mayContainCustomBuilding(x,z,w,d);
 }
 
-export async function loadCity({progress=()=>{},scene,base,affected,material,makeBoxes,redraw,warn,compareMaterial,compact=false}){
+// Normal, custom, removed and selectively restored building records.
+export function overviewDisposition(x,z,w,d){
+  if(customBuilding(x,z,w,d))return 1;
+  if(!conflicts(x,z,w,d))return 0;
+  return potsdamerRecord(x,z)?3:2;
+}
+
+async function loadOverview(progress){
   const [index,response]=await Promise.all([
     fetch(import.meta.env.BASE_URL+'data/city.json').then(r=>r.json()),
     fetch(import.meta.env.BASE_URL+'data/overview.bin')
@@ -229,11 +238,30 @@ export async function loadCity({progress=()=>{},scene,base,affected,material,mak
     loaded+=value.length;
     progress(10+65*loaded/bytes.length,'Loading city data');
   }
-  if(loaded!==bytes.length)throw Error('Incomplete overview');
-  const packed=new Int16Array(bytes.buffer);
-  if(packed.length!==index.count*5) throw Error('Invalid overview');
-  const tiles=[];
-  // A single roof pass for the top-down overview. Reuse the same building bounds.
+  if(loaded!==bytes.length || index.tiles.reduce((sum,t)=>sum+t[2],0)!==index.count)
+    throw Error('Incomplete overview');
+  return {index,packed:new Int16Array(bytes.buffer)};
+}
+
+export async function loadCity({progress=()=>{},scene,base,affected,material,makeBoxes,redraw,warn,
+  compareMaterial,compact=false,stream=false,camera,controls}){
+  const frustum=new THREE.Frustum(),matrix=new THREE.Matrix4();
+  function cameraFrustum(view){
+    view.updateMatrixWorld();
+    return frustum.setFromProjectionMatrix(matrix.multiplyMatrices(view.projectionMatrix,view.matrixWorldInverse),
+      view.coordinateSystem,view.reversedDepth);
+  }
+  function visibleRegions(regions,view,orbit,distance=orbit?.getDistance()){
+    const citywide=distance>=54000 && orbit.getPolarAngle()<.45;
+    return overviewRegions(regions,view && cameraFrustum(view),view?.position,orbit?.target,citywide);
+  }
+  const url=import.meta.env.BASE_URL+'data/overview/';
+  const fetchRegion=(region,signal)=>fetchOverviewRegion(url,region,signal);
+  const streaming=compact && stream;
+  const {index,packed}=streaming?{index:await fetchOverviewIndex(url)}:await loadOverview(progress);
+  const initial=streaming?await initialOverview(
+    visibleRegions(index.regions,camera,controls),fetchRegion):null;
+  const tiles=streaming?index.regions.flatMap(region=>region.tiles):[];
   const overview=compact?mobileOverview(base,makeBoxes):null;
   const plan=compact?null:new THREE.InstancedMesh(new THREE.PlaneGeometry().rotateX(-Math.PI/2),
     new THREE.MeshBasicMaterial({color:0x98989a}),index.count);
@@ -245,50 +273,54 @@ export async function loadCity({progress=()=>{},scene,base,affected,material,mak
   }
   const retained=new THREE.Group();
   base.add(retained);
-  let offset=0,removed=0,restored=0,hybrid=false;
+  let removed=index.removed??0,restored=index.restored??0,hybrid=false;
   const footprints=new Set();
   const noExtraRoofs=new Float32Array();
-  let lastYield=performance.now();
-  for(const [x,y,n] of index.tiles){
-    const tile=location(x,y,1);
-    const east=(x-391)*1000,north=(5820-y)*1000,end=offset+5*n;
-    if(compact && !needsOverviewClassification(packed,offset,end,east,north)){
-      // Ordinary tiles stay packed until they are needed for drawing or walking.
-      tile.packedBoxes=packed.subarray(offset,end);
+
+  function populateTile(tile,records,start,end){
+    const east=(tile.x-391)*1000,north=(5820-tile.y)*1000;
+    if(compact && !needsOverviewClassification(records,start,end,east,north)){
+      tile.packedBoxes=records.subarray(start,end);
       tile.extraRoofs=noExtraRoofs;
       tile.low=[];
-      offset=end;
-    }else{
-      const normal=[],hits=[],potsdamer=[],extra=[];
-      for(let i=0;i<n;i++,offset+=5){
-        const left=packed[offset],top=packed[offset+1],right=packed[offset+2],bottom=packed[offset+3];
-        const cx=east+(left+right)/20,cz=north+(top+bottom)/20;
-        const w=(right-left)/10,d=(bottom-top)/10;
-        const custom=customBuilding(cx,cz,w,d);
-        const isHit=!custom && conflicts(cx,cz,w,d);
-        if(isHit) removed++;
-        else {
-          if(plan)plan.setMatrixAt(plan.count++,matrixBox.makeScale(w,1,d).setPosition(cx,packed[offset+4]/10,cz));
-          if(custom){
-            if(compact)extra.push(cx,cz,w,d,packed[offset+4]/10);
-            continue;
-          }
-        }
-        (isHit?(potsdamerRecord(cx,cz)?potsdamer:hits):normal).push(cx,cz,w,d,packed[offset+4]/10);
-      }
-      restored+=potsdamer.length/5;
-      if(compact){
-        tile.boxes=Float32Array.from(normal);
-        tile.extraRoofs=Float32Array.from(extra);
-      }
-      tile.low=[!compact && makeBoxes(normal,base),makeBoxes(hits,affected),makeBoxes(potsdamer,retained)].filter(Boolean);
+      return;
     }
-    tiles.push(tile);
-    if(performance.now()-lastYield>(compact?14:40)){
-      progress(75+22*offset/packed.length,'Building the city');
-      if(compact && globalThis.scheduler?.yield)await globalThis.scheduler.yield();
-      else await new Promise(resolve=>setTimeout(resolve,0));
-      lastYield=performance.now();
+    const normal=[],extra=[],hits=[],potsdamer=[];
+    const buckets=[normal,extra,hits,potsdamer];
+    for(let i=start;i<end;i+=5){
+      const left=records[i],top=records[i+1],right=records[i+2],bottom=records[i+3];
+      const x=east+(left+right)/20,z=north+(top+bottom)/20;
+      const w=(right-left)/10,d=(bottom-top)/10,h=records[i+4]/10;
+      const kind=overviewDisposition(x,z,w,d);
+      if(kind<2 && plan)plan.setMatrixAt(plan.count++,matrixBox.makeScale(w,1,d).setPosition(x,h,z));
+      buckets[kind].push(x,z,w,d,h);
+    }
+    if(!streaming){
+      removed+=(hits.length+potsdamer.length)/5;
+      restored+=potsdamer.length/5;
+    }
+    if(compact){
+      tile.boxes=Float32Array.from(normal);
+      tile.extraRoofs=Float32Array.from(extra);
+    }
+    const retainedBoxes=makeBoxes(potsdamer,retained);
+    if(streaming && retainedBoxes)retainedBoxes.material=compareMaterial();
+    tile.low=[!compact && makeBoxes(normal,base),makeBoxes(hits,affected),retainedBoxes].filter(Boolean);
+  }
+
+  if(!streaming){
+    let offset=0,lastYield=performance.now();
+    for(const [x,y,n] of index.tiles){
+      const tile=location(x,y,1),end=offset+5*n;
+      populateTile(tile,packed,offset,end);
+      tiles.push(tile);
+      offset=end;
+      if(performance.now()-lastYield>(compact?14:40)){
+        progress(75+22*offset/packed.length,'Building the city');
+        if(compact && globalThis.scheduler?.yield)await globalThis.scheduler.yield();
+        else await new Promise(resolve=>setTimeout(resolve,0));
+        lastYield=performance.now();
+      }
     }
   }
   // The Forum straddles the tile seam. Load a single model for both halves.
@@ -296,7 +328,13 @@ export async function loadCity({progress=()=>{},scene,base,affected,material,mak
   const sonyTiles=tiles.filter(t=>t.x===389 && (t.y===5818 || t.y===5819));
   async function loadDetail(tile,signal){
     const {x,y}=tile;
-    const data=await binary('detail/'+x+'_'+y,signal);
+    const path='detail/'+x+'_'+y;
+    const data=streaming
+      ? await fetchPack(import.meta.env.BASE_URL+'data/'+path+'.pack',signal).catch(()=>{
+          signal.throwIfAborted();
+          return binary(path,signal);
+        })
+      : await binary(path,signal);
     signal?.throwIfAborted();
     const {buckets,walls,potsdamerWalls,towerRanges,sonyWalls,sonyRoof}=decode(data,(x-391)*1000,(5820-y)*1000);
     const meshes=[];
@@ -416,7 +454,6 @@ export async function loadCity({progress=()=>{},scene,base,affected,material,mak
     };
   },redraw,warn);
   const updateAerial=aerialLayer(scene,index.aerial,redraw,warn);
-  const frustum=new THREE.Frustum(),matrix=new THREE.Matrix4();
   let flat=false,previousActive=new Set();
   function showSony(){
     // Switch both halves atomically, independent of fetch completion order.
@@ -439,17 +476,16 @@ export async function loadCity({progress=()=>{},scene,base,affected,material,mak
       tile.plainWindows.visible=!tiled;
     }
     if(tile.overview)tile.overview.visible=!detailed;
-    for(const mesh of tile.low)mesh.visible=!detailed && (!flat || mesh.parent!==base);
+    for(const mesh of tile.low??[])mesh.visible=!detailed && (!flat || mesh.parent!==base);
   }
   function update(camera,controls,photo,moving,trees,mode,enabled,quality){
-    camera.updateMatrixWorld();
-    frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),
-      camera.coordinateSystem,camera.reversedDepth);
     const distance=controls.getDistance();
+    const regions=streamed?.update(visibleRegions(index.regions,camera,controls,distance));
+    if(!streamed)cameraFrustum(camera);
     const wasFlat=flat;
     flat=distance>13000 && controls.getPolarAngle()<.45;
     if(plan)plan.visible=flat;
-    overview?.update(tiles,frustum,flat);
+    overview?.update(tiles,frustum,flat,regions?.map(region=>region.tiles));
     const selected=compact?mobileDetailTiles(tiles,frustum,camera.position,controls.target,distance,moving,quality):
       distance<13000?nearest(tiles,frustum,controls.target,30):[];
     const active=new Set(moving && !compact?selected.slice(0,8):selected);
@@ -475,7 +511,7 @@ export async function loadCity({progress=()=>{},scene,base,affected,material,mak
   }
   // Reuse the overview bounds even while the detailed tile is streaming.
   // Only refresh a small walking neighbourhood after crossing 20 metres.
-  let cx=Infinity,cz=Infinity,scenario;
+  let cx=Infinity,cz=Infinity,scenario,missingNearby=false;
   const nearby=[];
   function setPotsdamer(mode,modern){
     hybrid=modern;
@@ -488,8 +524,14 @@ export async function loadCity({progress=()=>{},scene,base,affected,material,mak
     if(germania && hybrid)for(const contains of footprints)if(contains(x,z))return true;
     if(Math.abs(x-cx)>20 || Math.abs(z-cz)>20 || scenario!==germania){
       cx=x;cz=z;scenario=germania;nearby.length=0;
+      missingNearby=false;
       for(const tile of tiles){
-        if(Math.abs(tile.center.x-x)>650 || Math.abs(tile.center.z-z)>650)continue;
+        if(Math.abs(tile.center.x-x)>overviewCollisionRange || Math.abs(tile.center.z-z)>overviewCollisionRange)continue;
+        if(!tile.low){
+          // Wait for cadastral footprints before allowing a walk through the tile.
+          missingNearby=true;
+          continue;
+        }
         if(compact){
           const a=overviewRecords(tile);
           for(let i=0;i<a.length;i+=5){
@@ -507,7 +549,29 @@ export async function loadCity({progress=()=>{},scene,base,affected,material,mak
         }
       }
     }
-    return nearby.some(r=>Math.abs(x-r.u)<r.w && Math.abs(z-r.v)<r.d);
+    return missingNearby || nearby.some(r=>Math.abs(x-r.u)<r.w && Math.abs(z-r.v)<r.d);
   }
-  return {count:index.count,removed,restored,tiles:tiles.length,update,blocked,setPotsdamer,detailStats:()=>({...mobileDetail?.stats(),...overview?.stats()})};
+  const streamed=streaming?overviewStream(fetchRegion,(region,records)=>{
+    for(const tile of region.tiles){
+      populateTile(tile,records,tile.start,tile.end);
+      showTile(tile);
+    }
+    cx=Infinity;
+    return ()=>{
+      overview.release(region.tiles);
+      for(const tile of region.tiles){
+        for(const mesh of tile.low){
+          mesh.removeFromParent();
+          mesh.dispose();
+        }
+        tile.low=tile.boxes=tile.packedBoxes=tile.extraRoofs=null;
+      }
+      cx=Infinity;
+    };
+  },initial,redraw,warn):null;
+  function ready(view,orbit){
+    return streamed?.ready(visibleRegions(index.regions,view,orbit)) ?? Promise.resolve();
+  }
+  return {count:index.count,removed,restored,tiles:tiles.length,update,blocked,setPotsdamer,ready,
+    detailStats:()=>({...mobileDetail?.stats(),...overview?.stats(),...streamed?.stats()})};
 }

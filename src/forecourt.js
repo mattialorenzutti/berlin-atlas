@@ -48,6 +48,46 @@ function batch(root){
   }
   return {add,box,beam,done};
 }
+
+function islandPlanting(root,positions){
+  const vertices=[];
+  let seed=4142;
+  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  // One low tuft shared by all islands. Taper each blade across a bent
+  // shoulder so the planting reads from the rim and from above.
+  for(let i=0;i<14;i++){
+    const a=i*2.4,dx=Math.cos(a),dz=Math.sin(a);
+    const radius=.14+.28*random(),height=.25+.45*random(),w=.025+.03*random();
+    const base=[dx*.06,0,dz*.06];
+    const left=[dx*radius*.48-dz*w,height*.67,dz*radius*.48+dx*w];
+    const right=[dx*radius*.48+dz*w,height*.67,dz*radius*.48-dx*w];
+    const tip=[dx*radius,height,dz*radius];
+    vertices.push(...base,...left,...right,...left,...tip,...right);
+  }
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+  geometry.computeVertexNormals();
+  const material=new T.MeshBasicMaterial({side:T.DoubleSide});
+  material.sunlit=new T.MeshLambertMaterial({side:T.DoubleSide});
+  const plant=new T.InstancedMesh(geometry,material,positions.length*12);
+  plant.name='Water gardens · island sedges';
+  const matrix=new T.Matrix4(),scale=new T.Vector3(),tint=new T.Color();
+  const hues=[0x888453,0x78854c,0x9d925d,0x596c46];
+  positions.forEach(([x,z],island)=>{
+    for(let i=0;i<12;i++){
+      const edge=i<6?-1:1;
+      const u=x+edge*(3.1+1.65*random()),v=z+(i%6-2.5)*1.12+.46*random();
+      const size=.64+.53*random();
+      const id=island*12+i;
+      plant.setMatrixAt(id,matrix.makeRotationY(random()*pi*2)
+        .scale(scale.set(size,.71+.51*random(),size)).setPosition(u,1.17,v));
+      plant.setColorAt(id,tint.set(hues[Math.floor(random()*hues.length)]));
+    }
+  });
+  plant.userData.noSunCast=true;
+  root.add(plant);
+  return plant;
+}
 export function glows(root,lights,ground,drawGlass=true){
   const group=new T.Group(),lit=batch(group),spill=batch(group);
   for(const [x,z,y,r,power=1] of lights){
@@ -133,6 +173,7 @@ function pavilion(root){
   }
   for(const r of [12,12.7,43.8,45])band(shell,r,.553,r+.25,.553,ink);
   const edges=batch(root);
+  const soil=batch(root);
   for(const {x,z,w,d} of gardens){
 
     for(const sign of [-1,1]){
@@ -143,12 +184,17 @@ function pavilion(root){
     for(let j=-2;j<=2;j++){
       const u=x+s*25,v=z+j*9;
       shell.box(u,.88,v,12,.4,8.4,ink);
-      shell.box(u,1.11,v,11.7,.12,8.1,0x708352);
+      soil.box(u,1.11,v,11.7,.12,8.1,0x70654d);
+      soil.box(u,1.167,v,7,.008,7.5,0x78805d);
       positions.push([u,v]);
     }
     strip.box(x,.73,z-Math.sign(z-z0)*(d/2-.46),w-2,.045,.11,0xffdb91);
   }
-  edges.done('Water gardens · stone coping');
+  const coping=edges.done('Water gardens · stone coping');
+  coping.material.sunlit=new T.MeshStandardMaterial({vertexColors:true,roughness:.86});
+  const islandSoil=soil.done('Water gardens · raised planting soil');
+  islandSoil.material.sunlit=new T.MeshStandardMaterial({vertexColors:true,roughness:1});
+  const sedges=islandPlanting(root,positions);
   const frame=shell.done('Circular pavilion · timber and patinated roof',{side:T.DoubleSide});
   const glass=glazing.done('Curved glass screens',{transparent:true,opacity:.36,side:T.DoubleSide,depthWrite:false});
   const trees=new T.Group();
@@ -163,11 +209,14 @@ function pavilion(root){
     const p=point(i*pi/10,28,0);return [p.x,p.z,0,14,.24];
   }));
   return {
-    reflectors:[frame,glass,line,...trees.children],
+    reflectors:[frame,glass,line,coping,islandSoil,sedges,...trees.children],
     update(camera,wind,showTrees,materials){
       trees.visible=showTrees;
       grove.wind.value=wind;
       grove.setMaterials(materials);
+      camera.getWorldPosition(local);
+      root.worldToLocal(local);
+      sedges.visible=showTrees && Math.hypot(local.x,local.y,local.z-z0)<155;
       if(!showTrees)return false;
       camera.getWorldPosition(local);
       return grove.update(trees.worldToLocal(local));

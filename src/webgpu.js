@@ -1,8 +1,8 @@
 import {places} from './landmarks.js';
-import {skyProbe,interiorLevel} from './plaza-light.js';
+import {skyProbe,interiorLevel,plazaWeight} from './plaza-light.js';
 import {cloudShade,facadeFinishes,weathered,lawn,leaves,lampHalo,blades} from './webgpu-finishes.js';
 import {surface as stoneTexture} from './street.js';
-import {parliament,fosterGlass} from './webgpu-reichstag.js';
+import {parliament,fosterGlass,extensionFinish} from './webgpu-reichstag.js';
 import {granite} from './webgpu-stone.js';
 import {bakeLampLight} from './lamp-shadows.js';
 import {effects} from './webgpu-effects.js';
@@ -38,21 +38,23 @@ function atmosphere(horizon,zenith,direction,glow,late,dark,noise,clock){
   const sky=mix(horizon,top,h.mul(-3.9).exp().oneMinus())
     .add(late.mul(vec3(.23,.053,.028)).mul(h.sub(.17).pow2().mul(-22).exp()))
     .add(glow.mul(phase.add(mu.pow(256).mul(.15))));
-  let p=ray.xz.div(h.add(.085)).mul(vec2(2.4,5.9)).add(vec2(31,48)).add(clock.mul(vec2(.012,.003)));
-  let field=texture(noise,p.div(256)).r.mul(.48);
+  const wind=vec2(ray.x.mul(.92).sub(ray.z.mul(.39)),ray.x.mul(.39).add(ray.z.mul(.92)));
+  let p=wind.div(h.add(.085)).mul(vec2(2.4,5.9)).add(vec2(31,48)).add(clock.mul(vec2(.012,.003)));
+  let field=texture(noise,p.add(.5).div(256)).r.mul(.48);
   for(let i=1;i<5;i++){
     p=vec2(p.x.mul(1.72).sub(p.y.mul(1.13)),p.x.mul(1.13).add(p.y.mul(1.72))).add(19.2);
-    field=field.add(texture(noise,p.div(256)).r.mul(.48*.53**i));
+    field=field.add(texture(noise,p.add(.5).div(256)).r.mul(.48*.53**i));
   }
-  const opacity=smoothstep(.425,.67,field).mul(smoothstep(.01,.21,h));
+  const opacity=smoothstep(.43,.68,field).mul(smoothstep(.01,.21,h));
   const light=mix(vec3(1,.99,.96),vec3(1,.59,.32),late);
   const shade=mix(vec3(.44,.55,.68),vec3(.46,.33,.39),late);
   const clouds=mix(light,shade,smoothstep(.48,.79,field)).add(glow.mul(phase.mul(.42)));
-  return mix(sky,mix(clouds,vec3(.037,.055,.102),dark),opacity.mul(.74))
+  return mix(sky,mix(clouds,vec3(.037,.055,.102),dark),opacity.mul(mix(.76,.42,dark)))
+    .add(vec3(.022,.010,.005).mul(dark).mul(h.mul(-11).exp()))
     .add(glow.mul(smoothstep(.99992,.99998,mu)).mul(opacity.oneMinus()));
 }
 
-function reflectingWater(water,mobile,dark){
+function reflectingWater(water,mobile,dark,horizon){
   const mirror=reflector({resolutionScale:mobile ? .35 : .55,bounces:false});
   mirror.target.rotation.x=-Math.PI/2;
   water.add(mirror.target);
@@ -73,8 +75,23 @@ function reflectingWater(water,mobile,dark){
   const margin=vec2(.5).sub(uv().sub(.5).abs()).mul(extent);
   const edge=margin.x.min(margin.y);
   mirror.uvNode=mirror.uvNode.add(short.add(long).mul(.0032).mul(smoothstep(.39,2.1,edge)));
-  const bed=vec3(.045,.12,.14).mul(smoothstep(.02,.75,edge).mul(.65).add(.35));
-  material.colorNode=mix(bed.mul(dark.mul(-.94).add(1)),mirror.rgb.mul(vec3(.85,.945,.98)),fresnel.mul(.56).add(.36));
+  const bed=mix(horizon.mul(vec3(.047,.115,.138)),vec3(.009,.034,.048),dark)
+    .mul(smoothstep(.2,4,edge).mul(.28).add(.72));
+  const ripple=sin(z.mul(.51).add(x.mul(.16)).sub(t.mul(.59)).add(sin(x.mul(.37).sub(z.mul(.24)))))
+    .mul(smoothstep(1.2,3.8,footprint).oneMinus());
+  const across=x.abs().sub(54).abs().min(x.abs().sub(159).abs());
+  const along=z.add(108).mod(24).sub(12);
+  const glint=across.pow2().mul(-.0042).sub(along.pow2().mul(.033)).exp();
+  const strip=z.abs().sub(10).abs().mul(-.55).exp();
+  const spill=vec3(1,.66,.32).mul(dark).mul(glint.mul(.12).add(strip.mul(.065))).mul(ripple.mul(.12).add(.88));
+  const distant=horizon.mul(.23);
+  // Fade to a sky approximation without scheduling a distant mirror pass.
+  const blend=uniform(1);
+  material.reflectionStrength=blend;
+  const surface=sky=>mix(bed,sky,fresnel.mul(.82).add(.12)).mul(ripple.mul(.055).add(.97)).add(spill);
+  material.colorNode=surface(mix(distant,mirror.rgb.mul(vec3(.85,.945,.98)),blend));
+  material.distant=new GPU.MeshBasicNodeMaterial();
+  material.distant.colorNode=surface(distant);
   material.mirror=mirror.reflector;
   // Surface-only frames sample the last reflection. Camera, lighting and
   // asset changes still go through Three's regular reflection pass.
@@ -123,6 +140,27 @@ function windowLight(mesh,interior,modern,dark,albedo){
   return rooms.add(wash).mul(smoothstep(750,1600,positionView.length()).oneMinus());
 }
 
+function boulevardLight(albedo,dark,modern){
+  const p=positionLocal,h=p.y,dz=p.z.sub(1530),x=p.x.abs();
+  const d=length(vec2(x,dz));
+  const wave=atan(dz,x).mul(159.23077).cos();
+  const wall=normalLocal.y.abs().oneMinus();
+  const arcade=beam(d.sub(111),4.8).mul(beam(h.sub(4),6)).mul(wave.mul(-.22).add(.62));
+  const upper=beam(d.sub(110),2.4).mul(beam(h.sub(17),12)).mul(wave.mul(-.055).add(.14));
+  const front=arcade.add(upper).mul(smoothstep(47,52,dz.abs()).oneMinus()).mul(wall.mul(.68).add(.32));
+  const bay=p.z.sub(1178.55).add(4.85).mod(9.7).sub(4.85);
+  const piers=beam(p.x.add(81),4).mul(beam(bay,h.mul(.06).add(1.7))).mul(beam(h.sub(13),25));
+  const steps=beam(p.x.add(72),7).mul(beam(h.sub(2),3)).mul(beam(bay,3).mul(.08).add(.10));
+  const memorial=piers.mul(.65).mul(wall).add(steps).mul(smoothstep(82,87,p.z.sub(1261).abs()).oneMinus());
+  const rhythm=p.z.sub(1945).mul(.14959965).cos().mul(.42).add(.58);
+  const arcades=beam(x.sub(93),5).mul(beam(h.sub(6),11)).mul(rhythm).mul(.52);
+  const top=beam(h.sub(27),6).mul(beam(x.sub(94),3)).mul(.083);
+  const along=smoothstep(1748,1755,p.z).mul(smoothstep(4005,4011,p.z).oneMinus());
+  const avenue=arcades.add(top).mul(wall).mul(along);
+  return mix(vec3(1,.62,.32),vec3(1,.78,.57),modern).mul(front.add(memorial).add(avenue))
+    .mul(mix(.43,1,modern)).mul(albedo).mul(dark);
+}
+
 function portalLight(albedo,dark,modern){
   const p=positionLocal;
   const east=beam(p.x.sub(249),5).mul(beam(p.z.sub(80),14));
@@ -137,7 +175,22 @@ function portalLight(albedo,dark,modern){
   const west=beam(p.x.add(236),7).mul(beam(p.z.sub(282),116))
     .mul(mix(beam(p.y.sub(13),18).mul(.17).mul(facing),
       shaft.mul(beam(p.y.sub(10),11)).mul(.68).add(beam(p.y.sub(34),5).mul(.24)).mul(rake),modern));
-  return vec3(1,.62,.32).mul(albedo).mul(focus.add(west)).mul(dark);
+  // As in evening() the door leaves, carved band and niches occupy
+  // different planes. Keep these accents off the paving between the piers.
+  const x=p.x.abs(),dz=p.z.sub(440).abs();
+  const doors=beam(dz.min(dz.sub(15).abs()),4.4).mul(beam(x.sub(53),4)).mul(beam(p.y.sub(9),7));
+  const frieze=beam(x.sub(46),3).mul(beam(p.y.sub(16.83),2.3));
+  const niches=beam(x.sub(50),6).mul(beam(p.y.sub(27),9)).mul(beam(dz.sub(15),5));
+  const gateway=doors.mul(.51).add(frieze.mul(.32)).mul(mix(.55,1,modern))
+    .add(niches.mul(.20).mul(modern)).mul(smoothstep(21,25,dz).oneMinus())
+    .mul(smoothstep(42,44,x)).mul(smoothstep(1,2,p.y)).mul(normalLocal.y.abs().mul(.8).oneMinus());
+  const ledge=beam(p.x.add(226),4).mul(beam(p.y.sub(15.4),2.6));
+  const panels=beam(p.x.add(232),3).mul(beam(p.y.sub(32),6));
+  const carving=ledge.mul(.48).add(panels.mul(.32)).mul(beam(p.z.sub(282),10))
+    .mul(dot(normalLocal,vec3(.82,-.36,.28)).max(0)).mul(mix(.45,1,modern));
+  const amber=vec3(1,.62,.32);
+  return amber.mul(focus.add(west).add(carving))
+    .add(mix(amber,vec3(1,.78,.53),modern).mul(gateway)).mul(albedo).mul(dark);
 }
 
 // Elevation batches encode material IDs in the red channel of instanceColor.
@@ -174,9 +227,17 @@ function facadeLight(name,modern){
   const amber=vec3(1,.62,.32);
 
   if(name==='Seamed dome' || name==='Copper ribs'){
-    const flutes=atan(positionLocal.x,positionLocal.z).mul(36).cos().mul(.19).add(.81);
-    return mix(vec3(.14,.13,.12),vec3(.39,.64,.74),modern).mul(flutes).mul(h.sub(116).max(0).mul(-.017).exp().mul(.82).add(.17))
-      .mul(normalLocal.z.abs().mul(.62).add(.38));
+    // Match the 36 meridians. Individual grazing beams overlap and soften
+    // towards the crown, leaving the lantern as a separate warm source.
+    const rise=h.sub(116).max(0);
+    const wave=atan(positionLocal.x,positionLocal.z).mul(36).cos().mul(.5).add(.5);
+    const ribs=wave.pow(4).mul(smoothstep(22,127,rise).oneMinus());
+    const copper=vec3(.16,.117,.078).mul(rise.mul(-.012).exp().mul(.76).add(.24));
+    const civic=vec3(.47,.73,.79).mul(rise.mul(-.014).exp().mul(.83).add(.17))
+      .mul(ribs.mul(.72).add(.68));
+    const crown=beam(h.sub(261),8).mul(mix(.035,.21,modern));
+    return mix(copper,civic,modern).mul(normalLocal.z.abs().mul(.26).add(.74))
+      .add(amber.mul(crown));
   }
   if(name==='Basin loggia'){
     const bay=positionLocal.x.abs().add(4.4).mod(8.8).sub(4.4);
@@ -192,7 +253,9 @@ function facadeLight(name,modern){
   const wash=beam(h.sub(12),24).mul(.56).add(.16);
   const ledge=beam(h.sub(57),5).mul(.18).add(beam(h.sub(111),3).mul(.21));
   const front=normalLocal.z.mul(positionLocal.z.sign()).mul(.56).add(.58).max(.15);
-  const drum=wall.mul(.39).add(.24).add(beam(h.sub(111),2).mul(.21));
+  const fluting=atan(positionLocal.x,positionLocal.z).mul(72).cos().mul(.5).add(.5);
+  const drum=wall.mul(.27).add(.085).mul(fluting.mul(.48).add(.65))
+    .mul(beam(h.sub(92),18)).add(beam(h.sub(111),2).mul(.17));
   const main=h.greaterThan(85).select(h.greaterThan(263).select(beam(h.sub(275),13).mul(.35),drum),
     wash.mul(wall).add(ledge).add(.04).mul(front));
   const porch=beam(positionLocal.z.sub(164),12).mul(beam(h.sub(13),25))
@@ -271,7 +334,7 @@ export function lighting(scene,renderer,water,mobile,precincts,reflectors=[]){
     node.colorNode=node.colorNode.mul(shade);
     return node;
   }
-  const pool=reflectingWater(water,mobile,dark);
+  const pool=reflectingWater(water,mobile,dark,horizon);
   const rivers=waterways(renderer,scene,{horizon,zenith,direction,glow,late,dark},mobile);
   scene.add(sky,sun,sun.target);
   for(const light of [sky,sun])light.layers.enable(waterReflectionLayer);
@@ -291,7 +354,7 @@ export function lighting(scene,renderer,water,mobile,precincts,reflectors=[]){
   // would restrict sunlight blockers to the reflection subset (29).
   sun.shadow.camera.layers.enable(29);
   sun.shadow.mapSize.setScalar(mobile?1024:2048);
-  sun.shadow.normalBias=.14;
+  sun.shadow.normalBias=mobile?.12:.075;
   sun.shadow.bias=-.00015;
   const cache=new WeakMap(),nightCache=new WeakMap();
   const litNight=uniform(0),interior=uniform(0),windowMaterials=new WeakMap();
@@ -309,14 +372,19 @@ export function lighting(scene,renderer,water,mobile,precincts,reflectors=[]){
   function surface(source,mesh){
     if(mesh.userData.waterKind)return rivers.surface(source,mesh);
     const nightKind=source.sunlit?.userData.nightKind;
-    if(dark.value && mesh===precincts && source.sunlit?.isMeshStandardMaterial){
+    if(dark.value && (mesh===precincts || mesh.userData.includesBoulevard) && source.sunlit?.isMeshStandardMaterial){
       const lit=source.sunlit;
-      if(!cache.has(lit)){
+      // Direct links share one stone mesh. Streaming builds the boulevard
+      // separately, so the lighting cache must follow the mesh, not the stone.
+      if(!nightCache.has(mesh)){
         const node=new GPU.MeshStandardNodeMaterial().copy(lit);
-        node.emissiveNode=portalLight(materialColor.rgb.mul(attribute('color','vec3')),dark,modern);
-        cache.set(lit,node);
+        const albedo=materialColor.rgb.mul(attribute('color','vec3'));
+        let wash=mesh===precincts?portalLight(albedo,dark,modern):vec3(0);
+        if(mesh.userData.includesBoulevard)wash=wash.add(boulevardLight(albedo,dark,modern));
+        node.emissiveNode=wash;
+        nightCache.set(mesh,node);
       }
-      const node=cache.get(lit);
+      const node=nightCache.get(mesh);
       node.color.copy(lit.color);
       return node;
     }
@@ -342,17 +410,15 @@ export function lighting(scene,renderer,water,mobile,precincts,reflectors=[]){
         source.userData.foliage?leaves(source,clock,direction,daylight):shaded(lawn(source)));
       return cache.get(source);
     }
-    if(nightKind==='chamberWindow' || nightKind==='wallotLink'){
-      if(!cache.has(source)){
-        const glass=new GPU.MeshStandardNodeMaterial().copy(source.sunlit);
-        if(nightKind==='wallotLink'){
-          const offset=vec2(uv().x.mul(3).fract(),uv().y).sub(.5);
-          const pools=dot(offset,offset).mul(-8).exp().mul(.72).add(.28);
-          glass.emissiveNode=vec3(.155,.095,.052).mul(pools).mul(interior);
-        }else glass.emissiveNode=vec3(.48,.285,.14).mul(interior);
-        cache.set(source,glass);
-      }
-      return cache.get(source);
+    if(['chamberExterior','chamberWindow','wallotLink'].includes(nightKind)){
+      const lit=source.sunlit;
+      if(!cache.has(lit))cache.set(lit,extensionFinish(lit,dark,interior,modern));
+      const node=cache.get(lit);
+      node.color.copy(lit.color);
+      node.map=lit.map;
+      node.metalness=lit.metalness;
+      node.roughness=lit.roughness;
+      return node;
     }
     if(source.sunlit?.userData.nightKind==='parliament'){
       if(!cache.has(source.sunlit))cache.set(source.sunlit,shaded(parliament(dark,source.sunlit,interior,modern)));
@@ -362,7 +428,11 @@ export function lighting(scene,renderer,water,mobile,precincts,reflectors=[]){
       if(!cache.has(source))cache.set(source,fosterGlass(horizon));
       return cache.get(source);
     }
-    if(mesh===water && cameraPosition.distanceTo(mesh.getWorldPosition(poolCentre))<220)return pool;
+    if(mesh===water){
+      const distance=cameraPosition.distanceTo(mesh.getWorldPosition(poolCentre));
+      pool.reflectionStrength.value=1-GPU.MathUtils.smoothstep(distance,160,260);
+      return pool.reflectionStrength.value>0?pool:pool.distant;
+    }
     if(source.isShaderMaterial && source.sunlit){
       if(!cache.has(mesh))cache.set(mesh,shaded(elevation(mesh,interior,modern,dark)));
       return cache.get(mesh);
@@ -420,6 +490,7 @@ export function lighting(scene,renderer,water,mobile,precincts,reflectors=[]){
   let lastReach=0,lastCrowd=-1,lastShadowTime=-Infinity,lastReflection=-Infinity,reflectedVersion;
   return (camera,target,setting,occlusion=true,plaza=false,breeze=false,civic=false,rays=true,printing=false,moving=false,motionScale=mobile ? .75 : 1,quality=1,time=0)=>{
     cameraPosition.copy(camera.position);
+    const district=plaza?plazaWeight(target,camera.position.distanceTo(target)):0;
     clock.value=time;
     modern.value=Number(civic);
     pool.waveTime.value=water.userData.waveTime.value;
@@ -453,20 +524,21 @@ export function lighting(scene,renderer,water,mobile,precincts,reflectors=[]){
       scene.fog.color.copy(horizon.value);
       sky.color.set(preset.sky);
       sky.groundColor.set(preset.ground);
-      sky.intensity=preset.fill*.85;
+      sky.intensity=preset.fill*(.85-.105*district*(1-dark.value));
       sun.color.set(preset.sun);
-      sun.intensity=preset.power*.88;
+      sun.intensity=preset.power*(.88+.05*district*(1-dark.value));
       // At plaza level a 1024-wide map spanning 400 m can miss an
       // 18 cm pole. Match desktop texel density here, retaining depth
       // for tall blockers and easing back to city coverage outside.
       const proximity=cameraPosition.distanceTo(water.getWorldPosition(poolCentre));
-      const minimum=mobile && civic
+      const minimum=mobile && plaza
         ? 100+100*GPU.MathUtils.smoothstep(proximity,215,320)
         : 200;
       // Maintain fine shadows near the west facade too, on either date.
       const west=cameraPosition.distanceTo(parliamentCentre);
       const close=100+100*GPU.MathUtils.smoothstep(west,125,215);
       const reach=GPU.MathUtils.clamp(camera.position.distanceTo(target)*.85,Math.min(close,minimum),2200);
+      sun.shadow.normalBias=GPU.MathUtils.lerp(mobile?.065:.036,.14,GPU.MathUtils.smoothstep(reach,140,680));
       // The orthographic map is in world space. Small camera movements
       // can use the same map until the centre leaves its safe margin.
       const version=crowd?.geometry.attributes.position.version??0;

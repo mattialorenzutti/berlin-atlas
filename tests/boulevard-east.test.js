@@ -60,3 +60,23 @@ test('the east relief batches materials and skips only the February E11 body for
   const triangles=Object.values(normal).flat().reduce((sum,g)=>sum+g.triangles,0);
   assert.ok(triangles<36000,triangles);
 });
+
+test('the E02 sawtooth range keeps glazing on the steep faces and on the structure tier',()=>{
+  const block=eastern.find(block=>block.name==='E02');
+  const [,l,t,r,b,height]=eastStudies.E02.roofs[0];
+  const glass=[];
+  const ignore=()=>{};
+  const structure={box:ignore,metal:ignore,glass:(geo,x,y,z)=>{
+    if(x>bx(l) && x<bx(r) && z>bz(t) && z<bz(b))glass.push({geo,y,z});
+  }};
+  buildEast({add:ignore,box:ignore,drum:ignore,structure});
+  const pitch=(bz(b)-bz(t))/glass.length;
+  assert.ok(glass.length>2);
+  for(const [i,{geo,y,z}] of glass.entries()){
+    geo.computeBoundingBox();
+    const size=geo.boundingBox.getSize(new THREE.Vector3());
+    assert.ok(size.z<.13 && size.x>3);
+    assert.ok(y-size.y/2>=block.h-.001 && y+size.y/2<block.h+height);
+    assert.ok(Math.abs(z-(bz(t)+(i+1)*pitch-.15))<.001);
+  }
+});

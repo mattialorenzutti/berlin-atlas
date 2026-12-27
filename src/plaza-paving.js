@@ -54,19 +54,26 @@ function finish(source,map,normalMap,surface,parallax){
       vec2 metres=(stoneUV-vec2(.095,0.))*${repeatM.toFixed(1)};
       float span=max(footprint.x,footprint.y);
       float fade=1.-smoothstep(.12,.65,span);
-      float slab=(rand(floor(metres)/20.)-.5)*fade;
+      vec2 flag=floor(metres);
+      float slab=(fract(sin(dot(flag,vec2(127.1,311.7)))*43758.5453)-.5)*fade;
+      float warmth=(fract(sin(dot(flag+17.,vec2(127.1,311.7)))*43758.5453)-.5)*fade;
+      // Broad changes in aggregate remain visible after the flags blend.
+      vec2 wear=(vMapUv-vec2(.095,.8))*${repeatM.toFixed(1)};
+      float aggregate=1.+.037*sin(dot(wear,vec2(.081,.049)))*sin(dot(wear,vec2(-.032,.091)))
+        +.019*sin(dot(wear,vec2(.174,-.117)));
       vec4 properties=textureGrad(roughnessMap,stoneUV,du,dv);
       vec3 albedo=textureGrad(map,stoneUV,du,dv).rgb;
       // Soften the repeating mineral clouds once the scan is minified.
       vec3 stone=mix(sqrt(albedo),vec3(.40,.34,.28),.72*smoothstep(.035,.18,span));
-      diffuseColor.rgb*=stone*vec3(1.15,1.19,1.22)*(1.+.22*slab);
-      diffuseColor.rgb*=mix(.58,1.,smoothstep(.3,.7,properties.a));
+      float joint=1.-smoothstep(.3,.7,properties.a);
+      diffuseColor.rgb*=stone*vec3(1.15,1.19,1.22)*aggregate
+        *(1.+.31*slab+vec3(.1,.017,-.09)*warmth)*(1.-.42*joint);
       #define vAoMapUv stoneUV
     `).replace('#include <roughnessmap_fragment>',`
-      float roughnessFactor=clamp(properties.g-.2+.15*slab,.34,.95);
+      float roughnessFactor=clamp(properties.g-.2+.19*slab+.12*joint,.34,.95);
     `).replace('#include <normal_fragment_maps>',`
       vec3 stoneNormal=textureGrad(normalMap,stoneUV,du,dv).xyz*2.-1.;
-      stoneNormal.xy*=1.65;
+      stoneNormal.xy*=1.65*fade;
       normal=normalize(tbn*stoneNormal);
     `);
   };
@@ -122,7 +129,11 @@ export async function loadPaving(renderer,sources){
         const {data,width,height}=texture.mipmaps[0];
         if(texture.format!==THREE.RGBAFormat || data.byteLength!==width*height*4)
           throw new Error('Expected RGBA8 paving scan');
-        return new THREE.DataTexture(data,width,height);
+        const map=new THREE.DataTexture(data,width,height);
+        map.generateMipmaps=true;
+        map.minFilter=THREE.LinearMipmapLinearFilter;
+        map.magFilter=THREE.LinearFilter;
+        return map;
       });
       return plazaPaving(sources,...raw);
     }finally{

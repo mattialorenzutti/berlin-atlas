@@ -30,10 +30,15 @@ export function entrancePylon({box,add,addMetal},side,entrance){
   band(25,50,0,1);
   band(50.5,1,1.1,1.12);
   band(51.4,.8,.3,.9);
+  band(50.08,.18,1.12,1.17);
   slab(0,.65,29,34,1.3,12,.56);
   for(const s of [-1,1]){
     // Projecting corner masses and the paired giant pilasters framing the portal.
     slab(s*30.5,20,5,13,40,10);
+    for(const y of [1.05,1.99,2.93,3.87,4.81]){
+      slab(s*30.5,y,.01,13,.86,.68,.92);
+    }
+    slab(s*30.5,5.3,-.04,13,.32,.9,1.14);
     for(const u of [25.3,35.65]){
       slab(s*u,20,.3,2.4,36,1.5,1.12);
       slab(s*u,2.25,.4,2.8,2.3,1.8,1.07);
@@ -48,9 +53,11 @@ export function entrancePylon({box,add,addMetal},side,entrance){
       const u=21+i*7.4;
       for(const y of [9.2,18.9,29.6]){
         const h=y<10?5.5:7;
-        end(u,y,.12,3.55,h,.4,.16);
-        end(u,y,.38,.17,h,.2,.7);
+        end(u,y,.12,3.55,h,.4,.24);
+        end(u,y,.38,.17,h,.2,.72);
+        for(const sign of [-1,1])end(u+sign*1.88,y,.24,.31,h,.71,.92);
         end(u,y+1,.38,3.56,.17,.2,.72);
+        end(u,y+h/2+.15,.29,4.07,.3,.79,1.12);
         end(u,y-h/2-.21,.43,4.4,.42,1,1.09);
       }
     }
@@ -62,13 +69,26 @@ export function entrancePylon({box,add,addMetal},side,entrance){
   }
   // Low stair and deeply recessed portico. Four paired uprights, with a
   // clear central doorway. The upper alcoves are independent of this rhythm.
-  for(let i=0;i<10;i++)slab(0,.5+(i+1)*.09,(10+i*.4)/2,48,(i+1)*.18,10-i*.4,1.08);
+  for(let i=0;i<10;i++){
+    const riser=i*.4,top=.5+(i+1)*.18;
+    slab(0,(.5+top)/2,(10+riser)/2,48,top-.5,10-riser,1.08);
+    slab(0,top-.035,riser+.12,48,.07,.38,1.17);
+  }
   for(const u of [-15,0,15]){
     slab(u,8.3,9.62,7,11.8,.82,.14);
     for(const du of [-3.7,3.7])slab(u+du,8.2,9.1,.54,12,1.6,1.08);
     slab(u,14.18,9,8.5,.58,1.88,1.13);
     slab(u,8.25,9.14,.22,11.85,.35,.57);
     slab(u,11.8,9.14,7,.22,.35,.57);
+    // Closed double leaves below the transom. Larger panels remain legible
+    // after the individual rails and the threshold disappear at a distance.
+    for(const sign of [-1,1]){
+      for(const [y,h] of [[4.55,2.1],[8.32,4.9]]){
+        slab(u+sign*1.75,y,9.15,2.61,h,.17,.5);
+        slab(u+sign*1.75,y,9.05,2.29,h-.32,.18,.24);
+      }
+    }
+    slab(u,2.63,9.08,7.14,.16,.79,1.09);
   }
   for(const u of [-22.5,-7.5,7.5,22.5]){
     for(const off of [-1,1])slab(u+off,8.6,4.5,1.44,12.6,2.9,1.12);
@@ -125,7 +145,10 @@ export function entrancePylon({box,add,addMetal},side,entrance){
   slab(0,19.05,4,14.9,1.05,11,1.18);
   slab(0,20.38,-1,14.65,1.6,.8);
   slab(0,21.25,-1,15,.25,1.2,1.18);
-  for(let i=-4;i<=4;i++)slab(i*1.49,20.4,-1.41,1.19,1,.13,.81);
+  for(let i=-4;i<=4;i++){
+    slab(i*1.49,20.4,-1.41,1.19,1,.13,.81);
+    slab(i*1.49,20.4,-1.48,.77,.62,.12,.92);
+  }
   for(const sign of [-1,1]){
     slab(sign*7,20.38,2.6,.78,1.6,7.2);
     const u=sign*15;
@@ -140,7 +163,12 @@ export function entrancePylon({box,add,addMetal},side,entrance){
   }
   for(let i=-24;i<=24;i++)slab(i*1.5,40.56,-.57,.82,.65,.95,1.14);
   for(let i=-7;i<=7;i++){
-    for(const off of [-.79,.79])slab(i*4.9+off,46,1.77,1.16,7.8,2.3,1.15);
+    for(const off of [-.79,.79]){
+      const u=i*4.9+off;
+      slab(u,46,1.77,1.16,7.8,2.3,1.15);
+      slab(u,46,.58,.7,6.44,.15,1.02);
+    }
+    for(const y of [42.22,49.8])slab(i*4.9,y,1.58,3.2,.34,2.79,1.17);
   }
   for(const s of [-1,1]){
     for(let i=0;i<8;i++){

@@ -87,6 +87,7 @@ export function waterways(renderer,scene,lighting,mobile){
       if(!entry){
         entry=waterMaterial(material,mesh.userData.waterKind,image,lighting);
         materials.set(mesh,entry);
+        mesh.geometry.addEventListener('dispose',()=>entry.material.dispose());
       }
       entry.time.value=mesh.userData.waterTime??0;
       entry.range.value=mesh.userData.waterNear?mesh.userData.waterRange:0;

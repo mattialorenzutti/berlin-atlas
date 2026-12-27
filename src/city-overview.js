@@ -20,7 +20,7 @@ export function mobileOverview(base,makeBoxes){
   const resident=new Set(),bounds=new T.Box3();
   const roof=new T.PlaneGeometry().rotateX(-Math.PI/2);
   const ink=new T.MeshBasicMaterial({color:0x98989a});
-  let plan;
+  const plans=new Map();
   function flatPlan(tiles){
     const count=tiles.reduce((sum,t)=>sum+((t.packedBoxes??t.boxes).length+t.extraRoofs.length)/5,0);
     const mesh=new T.InstancedMesh(roof,ink,count);
@@ -35,29 +35,48 @@ export function mobileOverview(base,makeBoxes){
     base.add(mesh);
     return mesh;
   }
-  function update(tiles,frustum,flat){
-    if(flat && !plan)plan=flatPlan(tiles);
-    if(!flat && plan){
-      plan.removeFromParent();
-      plan.dispose();
-      plan=null;
+  function remove(mesh){
+    mesh.removeFromParent();
+    // Geometry and material are shared with all other city tiles.
+    mesh.dispose();
+  }
+  function release(tiles){
+    const plan=plans.get(tiles);
+    if(plan){
+      remove(plan);
+      plans.delete(tiles);
     }
-    if(!flat)for(const t of tiles){
-      if(!(t.packedBoxes??t.boxes).length || resident.has(t) || !frustum.intersectsBox(bounds.copy(t.box).expandByScalar(320)))continue;
+    for(const tile of tiles){
+      if(!resident.delete(tile))continue;
+      remove(tile.overview);
+      tile.overview=null;
+    }
+  }
+  function update(tiles,frustum,flat,groups=[tiles]){
+    if(flat){
+      for(const tiles of groups)if(!plans.has(tiles))plans.set(tiles,flatPlan(tiles));
+    }
+    const wanted=new Set(flat?groups:[]);
+    for(const [tiles,plan] of plans){
+      if(wanted.has(tiles))continue;
+      remove(plan);
+      plans.delete(tiles);
+    }
+    if(!flat)for(const tiles of groups)for(const t of tiles){
+      if(!(t.packedBoxes??t.boxes).length || resident.has(t) ||
+        !frustum.intersectsBox(bounds.copy(t.box).expandByScalar(320)))continue;
       t.overview=makeBoxes(overviewRecords(t),base);
       t.overview.visible=!(t.high && t.useDetail);
       resident.add(t);
     }
     for(const t of resident){
       if(!flat && frustum.intersectsBox(bounds.copy(t.box).expandByScalar(850)))continue;
-      t.overview.removeFromParent();
-      // Geometry and material are shared with all other city tiles.
-      t.overview.dispose();
+      remove(t.overview);
       t.overview=null;
       resident.delete(t);
     }
   }
-  return {update,stats:()=>({overviewTiles:resident.size,flat:!!plan})};
+  return {update,release,stats:()=>({overviewTiles:resident.size,flat:plans.size>0})};
 }
 
 export function boxInstances(geometry,material,records){

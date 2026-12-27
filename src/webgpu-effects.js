@@ -50,7 +50,7 @@ export function effects(renderer,scene,camera,sun,mobile){
   const contact=ao(depth,null,camera);
   contact.resolutionScale=mobile ? .5 : .75;
   contact.samples.value=mobile?8:16;
-  contact.radius.value=3.8;
+
   const volume=godrays(depth,camera,sun);
   volume.resolutionScale=mobile ? .25 : .4;
   volume.raymarchSteps.value=mobile?18:32;
@@ -85,7 +85,9 @@ export function effects(renderer,scene,camera,sun,mobile){
     halo.threshold.value=night ? .21 : late ? .5 : .72;
     halo.strength.value=(night ? .23 : .095)*(.65+.35*settle);
     tint.value.copy(sun.color).multiplyScalar(settle).multiplyScalar(rays?(night ? .009 : late ? .085 : .036):0);
-    shade.value=occlusion?Math.min(1,Math.max(0,(4800-distance)/1600))*.42*(.35+.65*settle):0;
+    // Resolve small joints at street level and larger recesses from the square.
+    contact.radius.value=2.8+2.7*Math.min(1,Math.max(0,(distance-60)/800));
+    shade.value=occlusion?Math.min(1,Math.max(0,(4800-distance)/1600))*(night ? .36 : .47)*(.35+.65*settle):0;
     if(fast){
       if(!motion){
         motion=new RenderPipeline(renderer);

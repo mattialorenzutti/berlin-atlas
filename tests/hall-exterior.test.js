@@ -86,10 +86,14 @@ test('copper oxidises and stone keeps matching relief and roughness across eras'
   assert.equal(walls.normalMap.colorSpace,THREE.NoColorSpace);
   assert.ok(material('Glazing').roughness<walls.roughness);
   update(2026,true);
-  assert.ok(roof.metalness<metalness);
-  assert.ok(roof.roughness>roughness);
+  const oxidised=material('Seamed dome');
+  assert.ok(oxidised.metalness<metalness);
+  assert.ok(oxidised.roughness>roughness);
+  assert.notEqual(oxidised.map,roof.map);
+  assert.equal(oxidised.normalMap,roof.normalMap);
+  assert.equal(oxidised.roughnessMap,roof.roughnessMap);
   update(1942,true);
-  assert.equal(roof.metalness,metalness);
+  assert.equal(material('Seamed dome'),roof);
 });
 
 test('paired shafts, side galleries and date-specific drapes',()=>{

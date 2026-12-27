@@ -1,0 +1,213 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-23T18:02:00.227025+00:00",
+  "title": "Design System: Berlin Atlas",
+  "extensions": {
+    "colorMeta": {
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#0b0b0b",
+        "tonalRamp": [
+          "oklab(15% 0.00000 0.00000)",
+          "oklab(26% 0.00000 0.00000)",
+          "oklab(38% 0.00000 0.00000)",
+          "oklab(49% 0.00000 0.00000)",
+          "oklab(61% 0.00000 0.00000)",
+          "oklab(72% 0.00000 0.00000)",
+          "oklab(84% 0.00000 0.00000)",
+          "oklab(95% 0.00000 0.00000)"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "canonical": "#f4f4ed",
+        "tonalRamp": [
+          "oklab(15% -0.00040 0.00133)",
+          "oklab(26% -0.00079 0.00266)",
+          "oklab(38% -0.00119 0.00399)",
+          "oklab(49% -0.00158 0.00532)",
+          "oklab(61% -0.00198 0.00665)",
+          "oklab(72% -0.00227 0.00763)",
+          "oklab(84% -0.00248 0.00834)",
+          "oklab(95% -0.00190 0.00639)"
+        ]
+      },
+      "signal": {
+        "role": "primary",
+        "displayName": "Signal",
+        "canonical": "#edff00",
+        "tonalRamp": [
+          "oklab(15% -0.01362 0.02939)",
+          "oklab(26% -0.02723 0.05877)",
+          "oklab(38% -0.04085 0.08816)",
+          "oklab(49% -0.05447 0.11754)",
+          "oklab(61% -0.06808 0.14693)",
+          "oklab(72% -0.07807 0.16848)",
+          "oklab(84% -0.08533 0.18415)",
+          "oklab(95% -0.06536 0.14105)"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Line",
+        "canonical": "#424240",
+        "tonalRamp": [
+          "oklab(15% -0.00014 0.00048)",
+          "oklab(26% -0.00029 0.00096)",
+          "oklab(38% -0.00043 0.00144)",
+          "oklab(49% -0.00057 0.00192)",
+          "oklab(61% -0.00071 0.00240)",
+          "oklab(72% -0.00082 0.00276)",
+          "oklab(84% -0.00090 0.00301)",
+          "oklab(95% -0.00069 0.00231)"
+        ]
+      },
+      "concrete": {
+        "role": "neutral",
+        "displayName": "Concrete",
+        "canonical": "#98989a",
+        "tonalRamp": [
+          "oklab(15% 0.00012 -0.00042)",
+          "oklab(26% 0.00024 -0.00083)",
+          "oklab(38% 0.00037 -0.00125)",
+          "oklab(49% 0.00049 -0.00167)",
+          "oklab(61% 0.00061 -0.00209)",
+          "oklab(72% 0.00070 -0.00239)",
+          "oklab(84% 0.00077 -0.00261)",
+          "oklab(95% 0.00059 -0.00200)"
+        ]
+      },
+      "conflict": {
+        "role": "secondary",
+        "displayName": "Conflict",
+        "canonical": "#ff644d",
+        "tonalRamp": [
+          "oklab(15% 0.02488 0.01490)",
+          "oklab(26% 0.04976 0.02981)",
+          "oklab(38% 0.07464 0.04471)",
+          "oklab(49% 0.09951 0.05962)",
+          "oklab(61% 0.12439 0.07452)",
+          "oklab(72% 0.14264 0.08545)",
+          "oklab(84% 0.15590 0.09340)",
+          "oklab(95% 0.11942 0.07154)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Wordmark and dialog heading"
+      },
+      "scenario": {
+        "displayName": "Scenario",
+        "purpose": "Scenario switches"
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Dialog text"
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Legend and desktop footer"
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "reveal",
+        "value": "240ms cubic-bezier(.16,1,.3,1)",
+        "purpose": "Dialog opening unless reduced motion is requested."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "max-width-compact",
+        "value": "800px"
+      },
+      {
+        "name": "max-width-stacked",
+        "value": "620px"
+      },
+      {
+        "name": "max-height-short",
+        "value": "480px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Berlin switch",
+      "kind": "button",
+      "refersTo": "scenario-switch",
+      "description": "Scenario choice with its current pressed state.",
+      "html": "<button class=\"ds-item\" aria-pressed=\"false\">Berlin</button>",
+      "css": ".ds-item{box-sizing:border-box;color:var(--paper,#f4f4ed);background:var(--ink,#0b0b0b);font:500 13px 'Archivo Variable',sans-serif;display:inline-flex;align-items:center;justify-content:center}.ds-item svg{width:22px;height:22px;stroke:currentColor;stroke-width:1.8;fill:none}button.ds-item{cursor:pointer;text-transform:uppercase;border:0}.ds-item:hover,.ds-item:active{color:var(--signal,#edff00);background:#30302d}.ds-item:focus-visible{outline:3px solid currentColor;outline-offset:-5px}button.ds-item{font:400 clamp(18px,1.6vw,27px) Anton,sans-serif;letter-spacing:.015em;padding:0 clamp(18px,3vw,60px);height:44px;border-left:1px solid var(--line,#424240)}.ds-item[aria-pressed=true]{color:var(--ink,#0b0b0b);background:var(--signal,#edff00)}"
+    },
+    {
+      "name": "Compare switch",
+      "kind": "button",
+      "refersTo": "scenario-selected",
+      "description": "Scenario choice with its current pressed state.",
+      "html": "<button class=\"ds-item\" aria-pressed=\"true\">Compare</button>",
+      "css": ".ds-item{box-sizing:border-box;color:var(--paper,#f4f4ed);background:var(--ink,#0b0b0b);font:500 13px 'Archivo Variable',sans-serif;display:inline-flex;align-items:center;justify-content:center}.ds-item svg{width:22px;height:22px;stroke:currentColor;stroke-width:1.8;fill:none}button.ds-item{cursor:pointer;text-transform:uppercase;border:0}.ds-item:hover,.ds-item:active{color:var(--signal,#edff00);background:#30302d}.ds-item:focus-visible{outline:3px solid currentColor;outline-offset:-5px}button.ds-item{font:400 clamp(18px,1.6vw,27px) Anton,sans-serif;letter-spacing:.015em;padding:0 clamp(18px,3vw,60px);height:44px;border-left:1px solid var(--line,#424240)}.ds-item[aria-pressed=true]{color:var(--ink,#0b0b0b);background:var(--signal,#edff00)}"
+    },
+    {
+      "name": "Project area",
+      "kind": "button",
+      "refersTo": "camera-button",
+      "description": "Frame the planned axis.",
+      "html": "<button class=\"ds-item\" aria-label=\"Project area\"><svg viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"7\"/><path d=\"M12 1v6m0 10v6M1 12h6m10 0h6\"/></svg></button>",
+      "css": ".ds-item{box-sizing:border-box;color:var(--paper,#f4f4ed);background:var(--ink,#0b0b0b);font:500 13px 'Archivo Variable',sans-serif;display:inline-flex;align-items:center;justify-content:center}.ds-item svg{width:22px;height:22px;stroke:currentColor;stroke-width:1.8;fill:none}button.ds-item{cursor:pointer;text-transform:uppercase;border:0}.ds-item:hover,.ds-item:active{color:var(--signal,#edff00);background:#30302d}.ds-item:focus-visible{outline:3px solid currentColor;outline-offset:-5px}button.ds-item{width:46px;height:46px;position:relative;margin-left:135px}.ds-item:is(:hover,:focus-visible)::before{content:attr(aria-label);position:absolute;right:100%;background:var(--ink,#0b0b0b);padding:12px;white-space:nowrap}"
+    },
+    {
+      "name": "Info",
+      "kind": "button",
+      "refersTo": "info-button",
+      "description": "Open scenario notes and sources.",
+      "html": "<button class=\"ds-item\" aria-haspopup=\"dialog\"><svg viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 10v7m0-11v2\"/></svg>Info</button>",
+      "css": ".ds-item{box-sizing:border-box;color:var(--paper,#f4f4ed);background:var(--ink,#0b0b0b);font:500 13px 'Archivo Variable',sans-serif;display:inline-flex;align-items:center;justify-content:center}.ds-item svg{width:22px;height:22px;stroke:currentColor;stroke-width:1.8;fill:none}button.ds-item{cursor:pointer;text-transform:uppercase;border:0}.ds-item:hover,.ds-item:active{color:var(--signal,#edff00);background:#30302d}.ds-item:focus-visible{outline:3px solid currentColor;outline-offset:-5px}button.ds-item{font-size:14px;font-weight:700;min-height:44px;gap:8px}"
+    },
+    {
+      "name": "Map key",
+      "kind": "custom",
+      "refersTo": "legend",
+      "description": "Identify the visible city layers.",
+      "html": "<div class=\"ds-item\"><span>Berlin 2019</span><span>Unbuilt plan</span><span>Potential conflicts</span></div>",
+      "css": ".ds-item{box-sizing:border-box;color:var(--paper,#f4f4ed);background:var(--ink,#0b0b0b);font:500 13px 'Archivo Variable',sans-serif;display:inline-flex;align-items:center;justify-content:center}.ds-item svg{width:22px;height:22px;stroke:currentColor;stroke-width:1.8;fill:none}.ds-item{gap:18px;padding:14px 16px;flex-wrap:wrap}.ds-item span{display:flex;align-items:center;gap:7px}.ds-item span:before{content:\"\";width:12px;height:12px;background:#999a9c}.ds-item span:nth-child(2):before{background:var(--signal,#edff00)}.ds-item span:last-child:before{background:#ff644d}"
+    },
+    {
+      "name": "North",
+      "kind": "custom",
+      "refersTo": "compass",
+      "description": "Show orientation as the camera turns.",
+      "html": "<div class=\"ds-item\">N<svg viewBox=\"0 0 22 28\"><path d=\"M11 2 2 25l9-5 9 5z\"/><path fill=\"currentColor\" d=\"M11 2v18l-9 5z\"/></svg></div>",
+      "css": ".ds-item{box-sizing:border-box;color:var(--paper,#f4f4ed);background:var(--ink,#0b0b0b);font:500 13px 'Archivo Variable',sans-serif;display:inline-flex;align-items:center;justify-content:center}.ds-item svg{width:22px;height:22px;stroke:currentColor;stroke-width:1.8;fill:none}.ds-item{display:inline-grid;place-content:center;justify-items:center;gap:2px;width:46px;height:46px;border-radius:50%;font-weight:800;font-size:11px;color:var(--signal,#edff00)}.ds-item svg{width:16px;height:20px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Berlin record sleeve",
+    "overview": "The city is the cover image. A dense field of grey rooftops makes the fluorescent avenue legible from across the room.\n\nA narrow masthead and a line of small print frame the view. The controls sit along the edges, leaving the centre free for comparing buildings.",
+    "keyCharacteristics": [
+      "Condensed capitals and a folded map mark",
+      "Square switches separated by fine rules",
+      "Flat colours on untextured volumes"
+    ],
+    "rules": [
+      {
+        "name": "The Conflict Rule",
+        "body": "Coral marks existing volumes that intersect the estimated plan. Show it only in Compare, alongside the matching legend entry.",
+        "section": "colors"
+      }
+    ],
+    "dos": [
+      "Do keep the camera fixed when switching scenarios.",
+      "Do pair each visible swatch with a text label."
+    ],
+    "donts": [
+      "Don't carry coral into general controls or error messages.",
+      "Don't add façade textures to the simplified volumes."
+    ]
+  }
+}

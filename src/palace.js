@@ -83,20 +83,22 @@ function palaceAttic({box,addPanel}){
 // face the courtyard and sit just ahead of the model's dark backing.
 export function palaceWindows(box,finished=false){
   function window(wall,u,y,height){
+    const transom=y+height*.17;
     if(finished){
       wall(u,y,.271,2.8,height-.04,.012,1);
-      wall(u,y,.365,.116,height-.04,.012,2);
-      wall(u,y+height*.17,.381,2.82,.136,.012,2);
+      wall(u,y,.365,.116,height-.04,.035,2);
+      wall(u,transom,.381,2.82,.136,.035,2);
       return;
     }
     wall(u,y,.12,2.85,height,.25,.18);
     wall(u,y+height*.31,.252,2.61,height*.285,.024,.35);
     for(const s of [-1,1]){
-      wall(u+s*1.56,y,.21,.29,height+.14,.46,1.18);
-      wall(u,y+s*(height/2+.19),.28,3.75,.38,.67,1.16);
+      wall(u+s*1.59,y,.21,.34,height+.14,.46,1.14);
     }
+    wall(u,y+height*.5+.17,.28,3.45,.34,.59,1.15);
+    wall(u,y+height*.5+.38,.38,3.72,.14,.77,1.23);
     wall(u,y,.29,.12,height,.14,.7);
-    wall(u,y+height*.17,.3,2.84,.14,.15,.7);
+    wall(u,transom,.3,2.84,.14,.15,.7);
     wall(u,y-height*.5-.19,.51,3.6,.17,.38,1.23);
     wall(u,y-height*.5-.43,.32,3.35,.3,.48,.74);
   }
@@ -137,7 +139,9 @@ export function palaceWindows(box,finished=false){
 function courtColumn({box,drum},u,v){
   box(u,1.17,v,1.83,.83,1.83,1.06);
   drum(u,1.69,v,.82,.23,1.22,16);
-  drum(u,6.24,v,.65,9,1.17,16);
+  drum(u,1.91,v,.73,.2,1.08,16);
+  drum(u,6.35,v,.65,8.92,1.17,16);
+  drum(u,10.77,v,.71,.16,1.08,16);
   drum(u,10.9,v,.8,.43,1.21,16);
   box(u,11.27,v,1.8,.38,1.8,1.22);
 }
@@ -159,6 +163,8 @@ function sideCourt(parts,s){
       box(cx,y,cz+end*18,54,h,6.6+overhang);
       box(cx+end*24,y,cz,6.6+overhang,h,30);
     }
+    box(cx,12.57,cz+end*15,48,.22,.54,.81);
+    box(cx+end*21,12.57,cz,.54,.22,30,.81);
     // Narrow metal decks sit behind the peristyle cornice on each side.
     seamedRoof(addRoof,{x:cx,z:cz+end*18,w:54,d:7.1},13.15,{tone:.49,rise:.49});
     seamedRoof(addRoof,{x:cx+end*24,z:cz,w:7.1,d:30},13.15,{tone:.49,rise:.49});
@@ -185,6 +191,7 @@ function gardenFront({box,drum,addPanel}){
     }
   }
   box(rear-3,17,z,9,1.3,135,1.14);
+  box(rear-7,17.56,z,1.12,.27,133,1.18);
   box(rear-7,19.26,z,.94,.36,133,1.14);
   box(rear-4,1.66,z,12,.6,139);
   box(rear-.85,32.08,z,2.2,.65,146,1.15);
@@ -212,7 +219,12 @@ export function palace(parts){
     northWall(cx,y,.45,110,h,1.05,1.14);
   }
   // Open axial court from the square to the reception block.
-  box(cx,.66,z,110,.28,40,.77);
+  // Inlaid borders share the 0.80 m walk datum with the adjacent court.
+  box(cx,.66,z,110,.28,6.7,.83);
+  for(const side of [-1,1]){
+    box(cx,.66,z+side*3.48,110,.28,.26,.56);
+    box(cx,.66,z+side*11.805,110,.28,16.39,.77);
+  }
   for(const s of [-1,1]){
     sideCourt(parts,s);
     box(cx,.86,z+s*17,110,.2,5,.98);
@@ -258,6 +270,9 @@ export function palace(parts){
     for(const y of [1,2.5,4,5.5])box(x+8,y,mid,.28,.14,108,.58);
     for(const [y,h,w] of [[7,.8,10],[24,1.2,10],[26.5,4,8],[29,.8,10],[37.8,1.3,10],[39,1,11],[41,.5,10]]){
       box(x+w/2,y,mid,w,h,108,1.16);
+    }
+    for(const [u,y,h,tone] of [[10.05,24.37,.16,.76],[8.02,28.7,.2,.78],[10.04,37.44,.18,.78],[11.04,39.23,.18,1.24]]){
+      box(x+u,y,mid,.14,h,108,tone);
     }
     for(const [j,v] of palaceBays(s).entries()){
       // Continuous painted backing. The two storeys have no window openings.

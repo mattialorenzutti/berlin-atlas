@@ -78,6 +78,7 @@ export function atmosphericSky(background){
         float wisps=smoothstep(.49,.82,clouds(cirrusUV))*smoothstep(.08,.48,h);
         sky=mix(sky,light,.15*wisps*daylight);
         sky=mix(sky,mix(cloud,vec3(.037,.055,.102),dark),opacity*mix(.76,.42,dark));
+        sky+=vec3(.022,.010,.005)*dark*exp(-11.*h);
         float disc=smoothstep(.99992,.99998,s);
         sky+=glow*disc*daylight*(1.-opacity);
         gl_FragColor=vec4(sky,1.);

@@ -13,6 +13,56 @@ export function memorialFloor(x,z){
   return .3+stair.rise*Math.min(stair.count,Math.ceil((stair.x-x)/stair.run));
 }
 
+// Small profiles sit on the existing solids. The stone and metal go through
+// the boulevard's separate relief and close-detail distance bands.
+export function memorialFinishes({relief,detail}){
+  const bronze=(x,y,z,w,h,d,t)=>relief.bronze(new THREE.BoxGeometry(w,h,d),x,y,z,t);
+  const bronzeDetail=(x,y,z,w,h,d,t)=>detail.bronze(new THREE.BoxGeometry(w,h,d),x,y,z,t);
+  for(let i=1;i<memorialPiers.length;i++){
+    const v=(memorialPiers[i-1].z+memorialPiers[i].z)/2;
+    for(const s of [-1,1]){
+      const u=v+s*1.18;
+      bronze(-84.30,11,u,.10,12.96,2.30,.68);
+      for(const y of [8,14]){
+        bronze(-84.18,y,u,.12,5.31,1.85,.83);
+        bronzeDetail(-84.11,y,u,.04,5.08,1.61,.73);
+      }
+      bronzeDetail(-84.055,6.3,v+s*.24,.23,1.37,.11,1.30);
+      for(const y of [5.55,11,16.45])bronzeDetail(-84.20,y,u,.15,.12,2.17,1.08);
+    }
+    // Recessed bronze screen continues the vertical bays above the doors.
+    for(const s of [-1,1])bronze(-84.02,38.85,v+s*1.98,.15,40.9,.13,.74);
+    for(const y of [25,39,53])bronze(-84.025,y,v,.14,.14,4.47,.86);
+  }
+  for(const {z:v} of memorialPiers){
+    for(const s of [-1,1]){
+      const u=v+s*1.3;
+      for(const [y,w,h,t] of [[6.75,4.68,.22,.91],[7,4.57,.25,1.14],
+        [59.12,4.56,.24,.96],[59.88,4.73,.23,1.17]]){
+        relief.box(-82.9,y,u,w,h,2.1,t);
+      }
+      for(let y=9.2;y<58;y+=3.02){
+        detail.add(new THREE.PlaneGeometry(2.07,.045).rotateY(Math.PI/2),-80.686,y,u,.78);
+      }
+    }
+  }
+  for(const s of [-1,1]){
+    const v=1261+s*97;
+    for(const [y,depth,height,tone] of [[5.8,.30,.22,1.12],[59.65,.38,.25,.9],[60.19,.48,.23,1.13],[64.12,.36,.20,.9]]){
+      relief.box(-46.93,y,v,depth,height,24,tone);
+    }
+    for(const y of [32.99,42.99])relief.box(-46.98,y,v,.84,.19,20.1,1.17);
+    for(let i=-1;i<=1;i++){
+      detail.box(-47.957,11,v+i*5.85,.20,8.5,.035,.79);
+    }
+  }
+  for(let i=0;i<stair.count;i++){
+    const top=.3+(i+1)*stair.rise;
+    const x=stair.x-i*stair.run;
+    detail.box(x-.035,top-.045,stair.z,.074,.06,stair.d,.91);
+  }
+}
+
 export function armyCommand({add,box}){
   const {x,z}=tower;
   // Kuo fig. 44. Five vertical axes, fifteen office floors and a recessed crown.

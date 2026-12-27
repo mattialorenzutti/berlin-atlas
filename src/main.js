@@ -1,4 +1,6 @@
 import {desktopMap} from './desktop-map.js';
+import {fetchPack} from './geographic-pack.js';
+import {loadTerrain} from './terrain-stream.js';
 import {startupLayer} from './startup-map.js';
 import {boxInstances} from './city-overview.js';
 import {mapPosition,touchMap} from './touch-map.js';
@@ -71,11 +73,8 @@ const mapMode=touch.matches && engine!=='babylon';
 const progressive=mapMode && !['view','history','atmosphere','pool','paving','portico','steps','variant'].some(key=>query.has(key));
 // Fetch in parallel with renderer initialization. Older browsers can use
 // the ordinary city loader when the streaming gzip decoder is unavailable.
-const mapBytes=progressive && import.meta.env.PROD && typeof DecompressionStream==='function'
-  ? fetch(import.meta.env.BASE_URL+'data/startup.pack').then(response=>{
-      if(!response.ok)throw Error('Initial map unavailable');
-      return new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-    }).catch(error=>{console.warn(error);return null})
+const mapBytes=progressive && typeof DecompressionStream==='function'
+  ? fetchPack(import.meta.env.BASE_URL+'data/startup.pack').catch(error=>{console.warn(error);return null})
   : null;
 const trial=engine==='babylon'
   ? await import('./babylon.js') : null;
@@ -243,18 +242,37 @@ async function openMap(overview){
 }
 const land=new THREE.Group(),details=new THREE.Group();
 scene.add(land,details);
-function cityData(){
-  return loadCity({progress:startupProgress,compact:mobileDetail,
-    scene,base,affected,material:conflictMat,makeBoxes,warn,
-    redraw:streamRedraw,compareMaterial:()=>mode==='compare'?compareMat:conflictMat
-  });
+const waterways=waterMotion(compact);
+const regional=mobileDetail && typeof DecompressionStream==='function';
+let terrainStream;
+async function cityData(stream=regional){
+  try{
+    return await loadCity({progress:startupProgress,compact:mobileDetail,stream,camera,controls,
+      scene,base,affected,material:conflictMat,makeBoxes,warn,
+      redraw:stream?regionRedraw:streamRedraw,compareMaterial:()=>mode==='compare'?compareMat:conflictMat
+    });
+  }catch(error){
+    if(!stream)throw error;
+    console.warn('Using complete city overview',error);
+    return cityData(false);
+  }
+}
+async function terrainData(){
+  if(regional){
+    try{
+      terrainStream=await loadTerrain({land,camera,controls,redraw:streamRedraw,warn,waterways});
+      return;
+    }catch(error){console.warn('Using complete landscape',error)}
+  }
+  await addLandscape(land,touch.matches);
+  waterways.add(land);
 }
 // Keep the city-wide downloads off the first frame's network path. The
-// regular loader remains the fallback in development or with an old cache.
+// regular loader remains available for browsers without gzip decoding.
 const firstLayer=mapBytes?.then(bytes=>bytes?startupLayer(bytes,makeBoxes):null)
   .catch(error=>{console.warn(error);return null});
 const earlyCity=progressive && !firstLayer?cityData().catch(error=>error):null;
-const terrain=progressive && !firstLayer?addLandscape(land,true).catch(warn):null;
+const terrain=progressive && !firstLayer?terrainData().catch(warn):null;
 const precincts=await prepareDistrict();
 const north=buildNorth(project,plannedMat);
 const proposedCount=precinctCount+3+northBlocks.length+1;
@@ -276,7 +294,7 @@ if(progressive){
 }
 // Start the full map in parallel with the remaining landmark construction.
 const fullCity=earlyCity??(progressive?cityData().catch(error=>error):null);
-const fullTerrain=terrain??(progressive?addLandscape(land,true).catch(warn):null);
+const fullTerrain=terrain??(progressive?terrainData().catch(warn):null);
 if(initialLayer)base.visible=land.visible=false;
 const southPark=southApproach(precincts);
 if(initialMap)await initialMap.yieldFrame();
@@ -307,7 +325,6 @@ if(initialMap)civic.group.visible=false;
 startupProgress(null,'Building the scene');
 await paintStartup();
 
-const waterways=waterMotion(compact);
 waterways.add(project);
 
 function traceRiver(enabled){
@@ -798,6 +815,11 @@ for(const button of document.querySelectorAll('[data-ground]')){
 let firstFramePending=false,motionPrimed=false;
 
 // Coalesce partial layers. A drag still marks the scene dirty immediately.
+function regionRedraw(){
+  // Newly resident city packs still need their visible instances selected.
+  refresh=true;
+  streamRedraw();
+}
 function streamRedraw(){
   if(!mobileDetail){dirty=true;return}
   streamTimer??=setTimeout(()=>{streamTimer=undefined;dirty=true},95);
@@ -807,13 +829,11 @@ async function load(){
   await paintStartup();
   setMode(mode);
   addTrees(details,streamRedraw,warn,southPark.setRows,!!trial,mapMode).then(update=>{trees=update;refreshView()}).catch(warn);
-  (fullTerrain??addLandscape(land,touch.matches)).then(()=>{
-    waterways.add(land);
-    refreshView();
-  }).catch(warn);
+  const landscape=fullTerrain??terrainData().catch(warn);
+  landscape.then(refreshView);
   try{
     const loaded=await (fullCity??cityData());
-    if(initialLayer)await fullTerrain;
+    if(initialLayer || regional)await landscape;
     if(loaded instanceof Error)throw loaded;
     city=loaded;
     count=city.count;
@@ -916,6 +936,18 @@ async function load(){
     }
     startupProgress(98,'Rendering Berlin');
     if(initialMap)await initialMap.yieldFrame();
+    // Study links and early touch gestures can leave the initial district
+    // before the data arrives. Wait for the final camera's visible packs.
+    if(regional){
+      const pose=new THREE.Matrix4();
+      do{
+        camera.updateMatrixWorld();
+        pose.copy(camera.matrixWorld);
+        await Promise.all([city.ready(camera,controls),terrainStream?.ready(camera,controls)]).catch(warn);
+        if(initialMap)await initialMap.yieldFrame();
+        camera.updateMatrixWorld();
+      }while(initialMap && !pose.equals(camera.matrixWorld));
+    }
     initialMap?.stop();
     initialMap=null;
     if(initialLayer){
@@ -925,7 +957,7 @@ async function load(){
     firstFramePending=true;
     dirty=true;
     window.__atlasStats={count,removed,tiles:city.tiles,
-      performance:()=>({city:city.detailStats?.(),...precincts.districtStats()})};
+      performance:()=>({city:city.detailStats?.(),terrain:terrainStream?.stats(),...precincts.districtStats()})};
   } catch(error){
     if(!initialLayer)initialMap?.stop();
     document.body.classList.remove('loading-details');
@@ -1134,6 +1166,7 @@ renderer.setAnimationLoop(time=>{
     Math.min(altitude*.06,distance*.025));
   if(trial)camera.near=Math.min(camera.near,Math.max(.035,distance*.025));
   camera.updateProjectionMatrix();
+  if(refresh)terrainStream?.update(camera,controls);
   if(!trial && !breezeOnly)waterways.update(camera,time,true,waves);
   if(refresh)updatePlaces(camera,mode==='germania' && year===1942,
     mode==='germania' && finishes.getAttribute('aria-pressed')==='true');

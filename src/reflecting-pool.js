@@ -73,7 +73,7 @@ const fragmentShader=`
   uniform sampler2D reflection;
   uniform vec2 viewport,extent;
   uniform vec3 skyTint;
-  uniform float strength,waveTime;
+  uniform float strength,waveTime,night;
   varying vec2 metres,basin;
   varying vec3 sight;
   void main(){
@@ -96,8 +96,19 @@ const fragmentShader=`
     vec3 reflected=texture2D(reflection,st).rgb;
     float grazing=1.-clamp(normalize(sight).y,0.,1.);
     float fresnel=.085+.9*pow(grazing,3.2);
-    vec3 bed=skyTint*vec3(.047,.095,.105);
-    vec3 water=mix(bed,mix(skyTint*.23,reflected,strength),fresnel);
+    // A longer, filtered swell still reads from the plaza galleries.
+    float swellMask=1.-smoothstep(1.2,3.8,footprint);
+    float ripple=sin(.51*z+.16*x-t*.59+sin(.37*x-.24*z)) * swellMask;
+    vec3 bed=mix(skyTint*vec3(.047,.115,.138),vec3(.009,.034,.048),night);
+    bed*=.72+.28*smoothstep(.2,4.,edge);
+    vec3 water=mix(bed,mix(skyTint*.23,reflected,strength),fresnel)*(.97+.055*ripple);
+    // Light spill from the real columns at ±54 / ±159 m, and from the
+    // narrow inset along the short return facing the central promenade.
+    float across=min(abs(abs(x)-54.),abs(abs(x)-159.));
+    float alongLamp=mod(z+12.,24.)-12.;
+    float glint=exp(-.0042*across*across-.033*alongLamp*alongLamp);
+    float strip=exp(-.55*abs(abs(z)-10.));
+    water+=night*vec3(1.,.66,.32)*(.12*glint+.065*strip)*(.88+.12*ripple);
     float aa=max(.003,fwidth(edge));
     // A narrow dark overflow slot and a light cut-stone border, at grade.
     float along=clearance.x<clearance.y?basin.y:basin.x;
@@ -124,7 +135,7 @@ export function poolPass(renderer,scene,mesh,objects,compact){
   const distanceToVisiblePool=poolVisibility(mesh);
   const uniforms={
     waveTime:mesh.userData.waveTime,viewport:{value:size},extent:{value:mesh.userData.poolExtent},
-    skyTint:{value:new THREE.Color()},strength:{value:0},reflection:{value:target.texture}
+    night:{value:0},skyTint:{value:new THREE.Color()},strength:{value:0},reflection:{value:target.texture}
   };
   const plain=mesh.material;
   const water=new THREE.ShaderMaterial({
@@ -151,6 +162,7 @@ export function poolPass(renderer,scene,mesh,objects,compact){
     if(mesh.material===plain || !mesh.visible || !mesh.parent?.visible)return false;
     const distance=distanceToVisiblePool(camera);
     if(!Number.isFinite(distance))return false;
+    uniforms.night.value=Number(setting==='night');
     uniforms.skyTint.value.set(preset.horizon);
     uniforms.strength.value=1-THREE.MathUtils.smoothstep(distance,115,220);
     if(!uniforms.strength.value)return false;

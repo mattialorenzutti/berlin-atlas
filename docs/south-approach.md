@@ -29,7 +29,11 @@ Sommer, p. 49, note 203, distinguishes a closed plan from a contemporary model r
 
 The existing [alignment](alignment.md) puts the entrance between local X ±44 m, with the south façade at Z 477 m. The street centre crosses the axis at Z 568.78 m, leaving about 92 m between the façade and the street centre. The kerbs follow crossingAt(x), preserving the two existing carriageways. No change was made to the position of the Brandenburg Gate.
 
-Paving, the 11 m ramp widths, lamp spacing, the treatment of the median and tree species are estimates. The surface study does not reconstruct the tunnel network or propose exact portal locations. The existing city ground remains visible through the junction. Use Landmarks → Tiergarten · approaches, South gateway or OKW · East walk to inspect the result.
+Paving, the 11 m ramp widths, lamp spacing, the treatment of the median and tree species are estimates. The surface study does not reconstruct the tunnel network or propose exact portal locations. A continuous surface now covers the base map within the junction. Four quadratic curves meet the oblique road and avenue tangentially. The east–west divider ends 65 m to either side of the avenue axis. The pale stone threshold and the pedestrian crossings across the median at Z 898 and 1069 m belong to the 2026 proposal.
+
+Both versions share 34 lamp positions on the avenue and 32 on the cross street. The historic lanterns and modern cantilevered fixtures are illustrative. Night views use emissive glass and a simulated pool of light. The three additional footpaths and eleven planting groups are design choices. The western stream crossing, permanent fences and street banners remain unresolved.
+
+Use `?view=junction`, `?view=tiergarten` and `?view=tiergarten-walk`. Append `&year=1942` or `&year=2026` and `&sun=night` for the lighting comparison.
 
 ## South frontage check
 

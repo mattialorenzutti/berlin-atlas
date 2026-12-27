@@ -16,6 +16,18 @@ L’indice delle immagini di Sommer, pp. 95–96, rimanda per le figure 3 e 91 a
 - La nuova lettura orienta la corte centrale fra il portale ad arco e il corpo sul giardino. Le corti laterali sono più compatte. La prima versione disponeva il lato lungo parallelamente alla piazza. L’ipotesi va ricontrollata sulla pagina 66, soprattutto alle estremità delle ali. Il passaggio sotto il balcone è ora aperto nel modello. I sotterranei restano esclusi.
 - [Schizzo per il teatro, lotto 5061](https://www.lot-art.com/auction-lots/Albert-Speer-and-Adolf-Hitler-an-architecture-sketch-Layout-of-the-Fuehrer-Palace-Theatre/5061-albert_speer-20.5.22-hermann), attribuzione e datazione del catalogo. Nessuna geometria interna derivata da questa scheda.
 
+## Fronte est sul Großer Platz
+
+La revisione segue la descrizione di [Sommer, § 4.3.1, p. 54](https://fileserver-az.core.ac.uk/download/pdf/11590600.pdf). Dietro il colonnato rimane una parete cieca con campiture rosse su entrambi i livelli. Sopra le coppie di colonne inferiori si alzano lesene doppie. I cartigli ora cadono fra due coppie successive. Al piano superiore le colonne scanalate si alternano a intervalli quasi regolari.
+
+Il [dettaglio a colori del plastico, fig. 307](https://ediss.sub.uni-hamburg.de/bitstream/ediss/3404/1/Dissertation_Bildband.pdf#page=136), mostra balaustri fitti, mensole, lesene scanalate sull’attico e basamenti agli angoli. La forma delle coppe deriva dalla variante bassa in alto a sinistra della fig. 306. Nel modello il profilo ruota attorno all’asse del piede e comprende il bordo e l’interno concavo. Le dieci coppe in tinta dorata si dispongono lungo la balaustra, fuori dall’ingombro dell’attico.
+
+Il numero delle coppe, la spaziatura e la geometria delle cornici sono stime. Il soggetto del rilievo centrale non è leggibile nelle riproduzioni consultate. Per dare profondità alla parete il modello usa una rosetta con due rami, ripresa in scala ridotta nei pannelli del portale e nei cartigli. È una decorazione inventata per questa ricostruzione. La forma e i colori delle campiture rosse e dei bordi dorati sono indicativi, ispirati alla descrizione dei mosaici e delle modanature in Sommer, cap. 5. Le quattro statue drappeggiate sui plinti angolari, le corone e le volute sul giardino sono ipotesi plastiche. Non è stato attribuito un soggetto storico alle figure. Restano escluse le scene figurative centrali e la luce delle fiamme.
+
+### Corti e giardino
+
+I due passaggi fra la corte principale e i peristili ora includono pavimentazione, spalle e un corpo di raccordo di 6 m. Le colonne hanno plinto, collarino e abaco. Gli stipiti, le finestre con traversa e le fasce lapidee articolano i prospetti interni. La corte principale termina davanti a un portale a due battenti. Sul giardino, la terrazza porticata accompagna il parterre con quattro basse aiuole lungo il bacino. Questi dettagli sono proposte per completare i volumi. Le fonti consultate confermano la sequenza delle corti e il loro carattere colonnato, ma non stabiliscono né la disposizione delle finestre né il disegno dei serramenti e del parterre.
+
 ## Quote nel modello
 
 | Elemento | Valore adottato | Attendibilità |
@@ -24,7 +36,7 @@ L’indice delle immagini di Sommer, pp. 95–96, rimanda per le figure 3 e 91 a
 | Corte centrale | 110 × 40 m | Lunghezza riportata da Speer. Orientamento est–ovest interpretato dalla pianta, larghezza ipotizzata |
 | Corti laterali | 54 × 42 m ciascuna | Presenza e colonnati documentati. Simmetria, passaggi e dimensioni ipotizzati |
 | Colonne inferiori | 11 coppie per lato, passo circa 9,8 m | Tipologia documentata, conteggio stimato |
-| Cornice e attico | 39 e 53 m | Stime. Sommer correla il coronamento alle torri storiche del Reichstag |
+| Cornice e attico | 39 e 53 m, basamenti angolari fino a 54,4 m | Stime. Sommer correla il coronamento alle torri storiche del Reichstag |
 | Balcone | 14 m | Valore indicativo dalla [voce tedesca](https://de.wikipedia.org/wiki/F%C3%BChrerpalast), da verificare sul prospetto |
 | Giardino e ali | ali esterne al corpo centrale di 140 m a nord e 196 m a sud | Lunghezze illustrative entro il limite ovest X −604 m. La funzione idraulica del rettangolo centrale non è confermata |
 

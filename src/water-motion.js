@@ -17,6 +17,10 @@ export function waterMotion(compact){
     });
     changed=true;
   }
+  function remove(group){
+    group.traverse(mesh=>meshes.delete(mesh));
+    changed=true;
+  }
   function inRange(mesh,camera){
     for(let obj=mesh;obj;obj=obj.parent)if(!obj.visible)return false;
     const {waterKind,waterRange,waterBounds}=mesh.userData;
@@ -53,5 +57,5 @@ export function waterMotion(compact){
     for(const mesh of meshes)mesh.userData.waterTime=seconds;
     return true;
   }
-  return {add,update};
+  return {add,remove,update};
 }

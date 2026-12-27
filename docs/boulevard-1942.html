@@ -1,0 +1,40 @@
+<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Berlin Atlas · Il boulevard nel 1942</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#e9e5da;color:#182e2e;font:16px/1.44 system-ui}header{background:#153833;color:#fff;padding:21px 4vw;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}small{font:600 12px system-ui;letter-spacing:2px;color:#b5e6da}h1{font:normal clamp(27px,3vw,42px) Georgia;margin:6px 0}main{max-width:1420px;margin:auto;padding:24px 4vw;display:grid;grid-template-columns:minmax(290px,350px) 1fr;gap:30px}button{font:inherit;cursor:pointer;border:1px solid #9ba49b;background:transparent;color:inherit;padding:9px 12px;border-radius:4px}nav button{display:block;width:100%;text-align:left;margin:5px 0}button[aria-pressed=true]{background:#155951;color:white;border-color:#155951}button:hover{outline:2px solid #47958e}h2{font:normal 26px Georgia;margin:6px 0 12px}p{margin:10px 0 16px}article{border-top:1px solid #97a79e;margin-top:18px;padding-top:14px}a{color:inherit}section{min-width:0}aside,footer{font-size:14px}figure{margin:0;background:#fcfaf3;border:1px solid #b4baae}figcaption{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 16px}svg{width:100%;height:min(71vh,830px);display:block;background:#d9d6cb}text{font:700 12px system-ui;fill:white;paint-order:stroke;stroke:#183734;stroke-width:4px;stroke-linejoin:round}.off g{display:none}footer{margin:12px 0}input{accent-color:#155951}#keys{color:#854325;font-weight:bold}#src{font-size:14px} @media(max-width:810px){main{display:flex;flex-direction:column;gap:14px}nav{display:flex;overflow:auto;gap:5px}nav button{white-space:nowrap}section{order:-1}svg{height:45vh}article{margin-top:10px}header{padding:12px 4vw}}
+</style>
+<header><div><small>BERLIN ATLAS　 /　 QUADERNO DI RICERCA</small><h1>Dal Runder Platz all’arco</h1></div><div><button id="wide">Intero tratto</button> <button id="mid">Gruppo centrale</button></div></header>
+<main><aside><h2>Febbraio 1942</h2><nav></nav><article aria-live="polite"><div id="keys"></div><h2 id="name"></h2><p id="description"></p><p id="basis"></p></article>
+<a href="../raw/boulevard/1940-42/controlli/Kuo-2004.pdf#page=259">Elenco del 1941 ↗</a> · <a href="../raw/boulevard/1940-42/slarghi/Confronto.html">Confronto 1938 ↗</a></aside>
+<section><figure><figcaption><b>Ovest　 ·　 ↑ Nord　 ·　 Est</b><label><input type="checkbox" id="trace" checked> Isolati 3D in arancio</label><label><input type="checkbox" id="guides" checked> Mostra riferimenti</label></figcaption>
+<svg viewBox="270 1685 610 445" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Pianta di febbraio 1942, orientata con nord in alto. Le sigle sono riferimenti di ricerca.">
+<image href="../raw/boulevard/1940-42/piante/Schaeche-GBI-Nord-Sued-Achse-1942-02.jpg" width="1200" height="3141"/>
+<image id="lots" href="boulevard-1942.svg" width="1200" height="3141"/></svg><figcaption id="src"><span>Fotobestand W. Schäche, Berlin · GBI</span><a href="https://immermodern.de/strassen-von-heute/westachse">Fonte e cartiglio ↗</a></figcaption></figure>
+<footer>Le linee indicano allineamenti visibili. I nomi proposti per A, B e C sono ipotesi basate sulla sequenza del 1941. La carta del 1942 non assegna i nomi ai lotti. Nessuna equivalenza automatica con gli slarghi del 1938.</footer></section></main>
+<script>
+const items=[
+['R','Runder Platz',1474,544,660,'Riferimento','La piazza circolare segna l’inizio del tratto. Le due rive del canale sono visibili più a sud.','La pianta mostra il tracciato in superficie. Per il ponte servono anche una sezione e un disegno degli appoggi.'],
+['A','Asse settentrionale',1835,535,780,'Ipotesi di lavoro','Ovest · Ministero delle Colonie. Est · Philharmonie.','La coppia è citata nelle memorie di Speer. La posizione è dedotta dalla sequenza. Più a nord si vede anche un rientro laterale, a circa y = 1745.'],
+['B','Asse centrale',1916,536,776,'Ipotesi di lavoro','Ovest · Ministero dell’Economia. Est · Reichsoper.','Fra A e B il fronte orientale presenta un corpo a due corti. Nell’elenco del 1941 fra Philharmonie e Reichsoper compare il Ministero dell’Interno.'],
+['C','Asse meridionale',2012,536,772,'Ipotesi più debole','Est · possibile Schauspielhaus. L’edificio di fronte rimane da identificare.','Un secondo corpo a due corti separa B da C. L’elenco colloca l’Istruzione tra Reichsoper e Schauspielhaus, senza indicare le particelle.'],
+['D','Piazza ottagonale',2283,495,725,'Forma documentata','A ovest del viale compare la piazza ottagonale, sullo stesso allineamento di un piazzale rettangolare orientale.','La forma conferma la presenza della piazza nella variante tarda. Le tavole BLDAM distinguono Achteckplatz e Rechteckplatz. Il progetto di Tamms per il lato nord del Rechteckplatz è successivo alla pianta di febbraio.'],
+['T','Arco e piazzale',2400,574,618,'Posizione indicativa','Quattro corpi delimitano il passaggio alla testa del lungo piazzale diretto alla stazione.','La progressiva dell’arco va controllata su punti esterni alla composizione. La carta del 1938 presenta qui un simbolo diverso.']
+];
+const $=s=>document.querySelector(s),svg=$('svg');
+function show(i){
+ const view=i<0?(i===-1?'250 1380 690 1150':'365 1690 515 430'):'345 '+(items[i][2]-155)+' 530 310';
+ svg.setAttribute('viewBox',view);
+ document.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.n)===i));
+ svg.querySelectorAll('g').forEach((g,j)=>{g.setAttribute('opacity',i<0||i===j?1:.35)});
+ const r=items[i]??['',i===-1?'L’intero tratto':'Tre assi trasversali',0,0,0,'Lettura della carta','Seleziona una voce per esaminare il dettaglio. I marcatori seguono la direzione nord–sud.','A e B rappresentano due possibili posizioni per le coppie di edifici culturali e ministeri. C resta aperto.'];
+ $('#keys').textContent=r[5];$('#name').textContent=r[1];$('#description').textContent=r[6];$('#basis').textContent=r[7];
+}
+items.forEach(([id,title,y,x1,x2],i)=>{
+ const b=document.createElement('button');b.textContent=id+'　'+title;b.dataset.n=i;b.onclick=()=>show(i);$('nav').append(b);
+ svg.insertAdjacentHTML('beforeend','<g><path d="M'+x1+' '+y+'H'+x2+'" stroke="#0d766f" stroke-width="3" stroke-dasharray="6 3"/>'+[x1,x2].map(x=>'<circle cx="'+x+'" cy="'+y+'" r="5" fill="#073f3c" stroke="white" stroke-width="1.5"/>').join('')+'<text x="'+(x2+9)+'" y="'+(y+4)+'">'+id+'</text></g>');
+});
+['#wide','#mid'].forEach((s,i)=>{$(s).dataset.n=-i-1;$(s).onclick=()=>show(-i-1)});
+$('#trace').onchange=e=>$('#lots').style.display=e.target.checked?'':'none';
+$('#guides').onchange=e=>svg.classList.toggle('off',!e.target.checked);
+show(-2)
+</script></html>

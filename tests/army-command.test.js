@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {armyCommand,memorialPiers,tower} from '../src/army-command.js';
+import {armyCommand,memorialFinishes,memorialFloor,memorialPiers,tower} from '../src/army-command.js';
 
 function geometry(){
   const boxes=[],reliefs=[];
@@ -40,6 +40,28 @@ test('the seventeen portico bays remain clear of the new door leaves and reveals
     const v=(memorialPiers[i-1].z+memorialPiers[i].z)/2;
     assert.ok(clear.every(([,,z,,,d])=>Math.abs(z-v)-d/2>=2.5-1e-6));
   }
+});
+
+test('memorial finish details preserve the clear openings and the stair plane',()=>{
+  const relief=[],detail=[];
+  function capture(list){
+    const box=(x,y,z,w,h,d)=>list.push({x,y,z,w,h,d});
+    const add=(g,x,y,z)=>{
+      g.computeBoundingBox();
+      const {min,max}=g.boundingBox;
+      box(x,y,z,max.x-min.x,max.y-min.y,max.z-min.z);
+    };
+    return {box,add,bronze:add};
+  }
+  memorialFinishes({relief:capture(relief),detail:capture(detail)});
+  const front=[...relief,...detail].filter(({x,y,w,h})=>x+w/2> -83.9 && x-w/2< -80 && y+h/2>4.51 && y-h/2<59);
+  for(let i=1;i<memorialPiers.length;i++){
+    const v=(memorialPiers[i-1].z+memorialPiers[i].z)/2;
+    assert.ok(front.every(({z,d})=>Math.abs(z-v)-d/2>=2.5-1e-6));
+  }
+  const nosings=detail.filter(({d})=>d===166);
+  assert.equal(nosings.length,28);
+  for(const {x,y,z,h} of nosings)assert.ok(y+h/2<memorialFloor(x,z));
 });
 
 test('short tower elevations retain three vertical strips with fifteen office floors',()=>{

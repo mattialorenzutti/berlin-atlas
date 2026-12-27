@@ -1,0 +1,16 @@
+# Triumphbogen · portici e apparato scultoreo
+
+## Lettura dei plastici
+
+I due plastici del 1939 e del 1941 inquadrano l’arco da nord, verso il Südbahnhof. Entrambi mostrano un corpo colonnato basso al centro del fornice, con una linea di copertura distinta dalle spalle dell’arco. Il plastico del 1941 allarga in piazzale il tratto verso la stazione. La foto d’insieme del Bundesarchiv, presa nel verso opposto, mostra una struttura bassa simile sul fronte sud. Le fotografie suggeriscono due portici avanzati ai piedi dell’arco. Il collegamento esatto tra queste strutture, il fornice e le quote del piazzale resta indeterminato. [Geschichtsparcours Papestraße, p. 56](../raw/boulevard/Tavole-asse-sud.pdf#page=8) · [Bundesarchiv Bild 146III-373](https://germanhistorydocs.org/de/deutschland-nationalsozialismus-1933-1945/ghdi:image-2335).
+
+La ripresa ravvicinata dello stato progettuale del 1939 mostra fasce scolpite sopra gli zoccoli, con risvolto sulla fiancata, e un gruppo figurativo sul piedistallo centrale dell’attico. I plastici urbani mostrano masse scure sull’attico anche nel 1941. La qualità delle fotografie consente di collocare le fasce e i gruppi nella composizione. Il numero dei soggetti, le pose e le finiture restano interpretativi. La fotografia della Große Halle nella stessa tavola aiuta a leggere il contrasto tra le figure scure e la pietra chiara. [FH Münster, tavola 8, fotografie riprodotte da Reichhardt e Schäche](https://www-backend.fh-muenster.de/msa/downloads-msa/downloads-msa-buerklin/vorlesungen-ws25-26/10_NationalsozialismusWS25.pdf#page=8).
+
+La lettera di Paul Bonatz a Georg Kolbe attesta l’incarico di Arno Breker per i rilievi del Triumphbogen. Il Deutsches Historisches Museum documenta i bozzetti allegorici di Breker per l’asse Nord–Sud e la loro funzione nella propaganda del regime. Le immagini dei plastici non consentono di associare con certezza un singolo bozzetto a un pannello della facciata. [Georg Kolbe Museum, corrispondenza Bonatz–Kolbe](https://sammlung.georg-kolbe-museum.de/de/korrespondenzen/brief-von-paul-bonatz-an-georg-kolbe/69101) · [Deutsches Historisches Museum, *Kameraden*](https://www.dhm.de/lemo/kapitel/ns-regime/kunst-und-kultur/arno-breker-kameraden).
+
+## Interpretazione nell’atlante
+
+- La [revisione 9.9](arco-fase-99.md) integra i fotogrammi Sep. 286.1–3. I portici hanno due varchi arcuati ciascuno e sostengono quattro figure in totale. Il passo è variabile e tiene liberi il percorso assiale e quelli a 10 m sui due lati.
+- I bassorilievi si impostano circa a quota 12 m sui fronti delle spalle e lungo i fianchi. Le figure panneggiate e i gesti sono composizioni originali. Lo sfondo arretrato, le cornici e l’aggetto dei corpi danno profondità al rilievo in luce radente.
+- I gruppi di coronamento combinano due cavalli e tre figure panneggiate per fronte, con plinti in pietra a quota 117 m. Il bronzo è una scelta di ricostruzione. Le sagome dei gruppi arrivano a circa 129 m sopra il piano del viale. La composizione è una lettura del portamento monumentale dei modelli.
+- Le figure e i cavalli non recano iscrizioni o emblemi. La geometria si raccoglie in due passaggi di finitura, pietra e bronzo. [Modulo delle sculture](../src/arch-sculpture.js) · [Verifiche del passaggio e dei materiali](../tests/arch-sculpture.test.js).

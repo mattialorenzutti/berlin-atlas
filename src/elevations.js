@@ -55,6 +55,10 @@ vec3 elevationColor(){
   stone*=.79+.18*grainValue+.15*block;
   stone*=1.-age*(runoff+.16*base);
   stone=mix(stone,vec3(.636,.571,.467),modern*replaceBlock);
+  // Contrasting stone and granite plinths on the two southern wings.
+  float south=step(402.,p.z)*step(p.z,480.)*step(abs(p.x),361.);
+  vec3 dressing=mix(vec3(1.055,.99,.92),vec3(.88,.94,1.045),step(0.,p.x));
+  stone*=mix(vec3(1.),dressing*mix(1.,.68,base),south);
   stone*=1.-joint*.39;
   float light=.76+.22*n.y-.14*n.x-.09*n.z;
   #ifdef ARCADE

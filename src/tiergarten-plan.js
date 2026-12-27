@@ -131,6 +131,11 @@ for(const side of [-1,1]){
   band('junction',.4,side*shoulder,end,x=>crossingAt(x)-17,x=>crossingAt(x)+17);
   band('divider',.43,side*65,end,x=>crossingAt(x)-.52,x=>crossingAt(x)+.52);
 }
+// Flush granite transition at the south gate. The drainage joint stays
+// inside the threshold and the two flanking pedestrian ramps remain clear.
+band('edge',.444,-33,33,475.64,475.86);
+band('stone',.442,-33,33,475.86,476.78);
+band('edge',.444,-33,33,476.78,477);
 phase=1942;
 band('threshold',.42,-33,33,405,477);
 phase=2026;

@@ -46,17 +46,19 @@ function windowOccupancy(x,y,z){
   return ((key^(key>>>16))>>>8)/0x1000000;
 }
 
-function parliamentMaterial(maps={}){
+function parliamentMaterial(maps={},age={value:0}){
   const mat=new THREE.MeshStandardMaterial(maps);
   mat.userData.nightKind='parliament';
+  mat.userData.wallotAge=age;
   mat.onBeforeCompile=shader=>{
+    shader.uniforms.wallotAge=age;
     shader.vertexShader='attribute vec4 parliamentSurface; varying vec4 finishData; varying vec3 localStone;\n'+
       shader.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
         finishData=parliamentSurface;
         localStone=position;
       `);
-    shader.fragmentShader='varying vec4 finishData; varying vec3 localStone;\n'+shader.fragmentShader
+    shader.fragmentShader='uniform float wallotAge; varying vec4 finishData; varying vec3 localStone;\n'+shader.fragmentShader
       .replace('#include <map_fragment>',`
         #ifdef USE_MAP
           vec3 sandstone=texture2D(map,vMapUv).rgb;
@@ -83,10 +85,12 @@ function parliamentMaterial(maps={}){
           #endif
           // Weathered parapets and sheltered stone below the projecting courses.
           float course=min(abs(p.y-25.9),abs(p.y-35.5));
-          diffuseColor.rgb*=1.-.26*exp(-course*2.)-.33*smoothstep(36.6,38.2,p.y);
+          diffuseColor.rgb*=1.-mix(.15,.26,wallotAge)*exp(-course*2.)-mix(.20,.33,wallotAge)*smoothstep(36.6,38.2,p.y);
           diffuseColor.rgb*=1.-.24*(1.-smoothstep(.3,1.8,p.y));
+          diffuseColor.rgb*=mix(vec3(1.,.94,.84),vec3(.96,.98,1.),wallotAge);
         }else if(finishData.a<1.5){
-          diffuseColor.rgb*=.65+.68*smoothstep(6.,26.,localStone.y);
+          diffuseColor.rgb*=(.65+.68*smoothstep(6.,26.,localStone.y))*
+            mix(vec3(.79,.89,.96),vec3(.85,.98,1.12),wallotAge);
         }`)
       .replace('#include <roughnessmap_fragment>',`
         float roughnessFactor=finishData.a<.5 ? .82 : finishData.a<1.5 ? .16 : .44;
@@ -100,7 +104,7 @@ function parliamentMaterial(maps={}){
           if(finishData.a<.5)normal=normalize(tbn*vec3(slope,1.));
         #endif
       `)
-      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=finishData.a>1.5 ? .62 : 0.;');
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=finishData.a>1.5 ? mix(.48,.66,wallotAge) : 0.;');
   };
   return mat;
 }
@@ -296,13 +300,15 @@ export function landmarks(scene,redraw){
   const tvTower=model(tower,places.tower);
   const meshes=[model(gate,places.gate,.087),reichstag,tvTower];
   scene.add(...meshes);
-  const physical=parliamentMaterial();
+  const age={value:0};
+  const physical=parliamentMaterial({},age);
   let body=physical,requested=false;
   return (camera,historical=false,textured=false)=>{
+    age.value=Number(!historical);
     if(textured && redraw && !requested && camera.position.distanceToSquared(reichstag.position)<240**2){
       requested=true;
       loadSandstone().then(maps=>{
-        body=parliamentMaterial(maps);
+        body=parliamentMaterial(maps,age);
         redraw();
       }).catch(error=>console.warn('Keeping procedural Reichstag stone',error));
     }

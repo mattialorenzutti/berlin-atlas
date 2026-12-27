@@ -6,6 +6,7 @@ import {stoneUV} from './architectural-finishes.js';
 import {buildWest} from './boulevard-west.js';
 import {buildEast} from './boulevard-east.js';
 import {buildCultural} from './boulevard-cultural.js';
+import {memorialFinishes} from './army-command.js';
 
 export function boulevardArchitecture(root,shaded,finishes,tamms){
   const batches=new Map();
@@ -26,7 +27,7 @@ export function boulevardArchitecture(root,shaded,finishes,tamms){
   function sinks(layer){
     const add=collect('stone',layer);
     return {
-      add,metal:collect('metal',layer),glass:collect('glass',layer),
+      add,metal:collect('metal',layer),bronze:collect('bronze',layer),glass:collect('glass',layer),
       box:(x,y,z,w,h,d,t)=>add(new T.BoxGeometry(w,h,d),x,y,z,t),
       drum:(x,y,z,r,h,t,n=24)=>add(new T.CylinderGeometry(r,r,h,n),x,y,z,t)
     };
@@ -34,13 +35,14 @@ export function boulevardArchitecture(root,shaded,finishes,tamms){
   const structure=sinks('structure'),relief=sinks('relief'),detail=sinks('detail');
   for(const builder of [buildWest,buildEast,buildCultural])builder({...detail,structure,relief,tamms});
   buildPortals({...relief,detail,tamms});
+  memorialFinishes({relief,detail});
   drawPublicRealm({...structure,tamms,garden:collect('garden','structure'),sculpture:relief.metal});
   const garden=new T.MeshBasicMaterial({color:0x799356,vertexColors:true});
   const zinc=new T.MeshBasicMaterial({map:finishes.metal.map,vertexColors:true});
   zinc.sunlit=new T.MeshStandardMaterial({map:zinc.map,vertexColors:true,roughness:.56,metalness:.33});
   const pane=new T.MeshBasicMaterial({color:0x4e6671,vertexColors:true});
   pane.sunlit=new T.MeshStandardMaterial({color:pane.color,vertexColors:true,roughness:.25,metalness:.22});
-  const materials={garden,stone:finishes.stone,metal:zinc,glass:pane};
+  const materials={garden,stone:finishes.stone,metal:zinc,bronze:finishes.metal,glass:pane};
   const meshes=[],decorations=[];
   for(const [key,{kind,layer,parts}] of batches){
     const geo=mergeGeometries(parts);

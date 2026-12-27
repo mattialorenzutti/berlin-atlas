@@ -89,3 +89,33 @@ test('both crescents have glazed returns, clear courtyards and a raised coping',
     }
   }
 });
+
+test('both curved façades batch their fine relief with outward-facing normals',()=>{
+  for(const [name,side,build] of [
+    ['East crescent',1,buildAllianz],
+    ['West crescent',-1,buildTourism]
+  ]){
+    const block=runderBlocks.find(p=>p.name===name);
+    let batches=0;
+    let joints=0;
+    let rails=0;
+    build(block,(geometry,x,y,z,tone)=>{
+      batches++;
+      if(z!==RUNDER_PLATZ.z || ![.55,.43].includes(tone))return;
+      const {position,normal}=geometry.attributes;
+      for(let i=0;i<position.count;i++){
+        const px=position.getX(i)+x;
+        const py=position.getY(i)+y;
+        const pz=position.getZ(i);
+        const r=Math.hypot(px,pz);
+        if(Math.abs(r-radius)>.3)continue;
+        const dot=(normal.getX(i)*px+normal.getZ(i)*pz)/r;
+        if(tone===.55 && py>5 && py<7.3 && dot<-.98 && Math.sign(px)===side)joints++;
+        if(tone===.43 && py>11 && py<15 && dot<-.98 && Math.sign(px)===side)rails++;
+      }
+    });
+    assert.ok(joints>=21*9*6,name);
+    assert.ok(rails>=21*6,name);
+    assert.ok(batches<80,name);
+  }
+});

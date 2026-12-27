@@ -41,8 +41,8 @@ export function newReichstag(model=new T.MeshBasicMaterial({vertexColors:true}))
       side:pane?T.DoubleSide:T.FrontSide});
     ink.name='Reichstag 1940 · '+kind;
     ink.sunlit=new T.MeshStandardMaterial({vertexColors:true,map:ink.map,side:ink.side,
-      roughness:pane ? .15 : metal ? (kind==='lead' ? .55 : .33) : .78,
-      metalness:metal ? .65 : 0,...(kind==='stone'?relief(map,.033):{})});
+      roughness:pane ? .23 : metal ? (kind==='lead' ? .55 : .33) : .78,
+      metalness:metal ? .65 : 0,...(kind==='stone'?relief(map,.043):{})});
     ink.sunlit.userData.nightKind=kind==='window'?'chamberWindow':kind==='link'?'wallotLink':'chamberExterior';
     materials.set(kind,ink);
     return ink;
@@ -130,6 +130,9 @@ export function newReichstag(model=new T.MeshBasicMaterial({vertexColors:true}))
       box(u+k*1.95,15.07,-.29,.36,.58,.82,trim);
     }
     box(u,13.9,2,3.92,.3,.79,trim);
+    // Separate lintel and sill profiles from the window's dark reveal.
+    box(u,14.09,1.73,4.17,.13,.97,base);
+    box(u,3.56,1.94,3.88,.18,1.14,trim);
     box(u,8.9,2.45,3.96,10.65,.43,shadow);
     box(u,8.9,2.17,3.43,10.19,.24,glass);
     for(const k of [-1,0,1])box(u+k*1.26,8.9,2,.105,10.2,.13,bronze);
@@ -179,6 +182,8 @@ export function newReichstag(model=new T.MeshBasicMaterial({vertexColors:true}))
     for(const [a,b] of [[3.32,14.48],[15.24,25.49]])column(103+x,-.74,a,b,.98);
   }
   for(const y of [14.86,25.9,27.9])box(103,y,.18,22.36,.83,5.46,trim);
+  for(const y of [15.31,25.47,27.47])box(103,y,-2.5,22.15,.13,.29,base);
+  for(let i=-9;i<=9;i++)box(103+i*1.14,27.42,-2.52,.47,.43,.48,trim);
   for(let j=-8;j<=8;j++){
     box(103+j*12.55,29.34,.36,1.24,1.72,1.83,stone);
     box(103+j*12.55,30.26,.36,1.67,.26,2.1,trim);
@@ -403,6 +408,9 @@ export function newReichstag(model=new T.MeshBasicMaterial({vertexColors:true}))
   }
   function finish(textured,year=1942){
     const aged=year===2026;
+    const colors=aged
+      ? {stone:0xe5e1d8,bronze:0x88b8ad,lead:0xc5d6d9,window:0xb4c6ce,glass:0xb4c6ce,link:0xd0e0e6}
+      : {stone:0xfff4e1,bronze:0xffe9ce,window:0xe0e1d9,glass:0xe0e1d9,link:0xece3d5};
     for(const [kind,ink] of materials){
       if(kind==='lead'){
         const sheet=roof(year,true);
@@ -414,8 +422,8 @@ export function newReichstag(model=new T.MeshBasicMaterial({vertexColors:true}))
         ink.sunlit.roughness=aged?.54:.33;
         ink.sunlit.metalness=aged?.42:.65;
       }
-      ink.color.set(!aged ? 0xffffff : kind==='bronze'?0x92d1c4:kind==='stone'?0xede8df:
-        kind==='lead'?0xc5d6d9:0xffffff);
+      if(kind==='glass'||kind==='window'||kind==='link')ink.sunlit.roughness=aged?.19:.29;
+      ink.color.set(colors[kind]??0xffffff);
       ink.sunlit.color.copy(ink.color);
     }
     for(const {mesh,ink} of entries)mesh.material=textured?ink:model;

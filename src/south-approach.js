@@ -1,10 +1,11 @@
+import {roadEdges} from './road-edges.js';
 import {parkLighting} from './park-lights.js';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {parkTrees,surfaces,surfaces2026,linkTrees,sharedTrees,seats,lights,promenadeTrees} from './tiergarten-plan.js';
 export {parkTrees};
 import {plantGrove} from './grove.js';
-import {surface} from './street.js';
+import {surface,roadFinish} from './street.js';
 
 function promenadeFurniture(){
   const pieces=[];
@@ -50,6 +51,12 @@ export function southApproach(parent){
   furniture.visible=false;
   group.add(furniture);
   const variants=[{mesh:furniture,phase:2026}];
+  for(const phase of [1942,2026]){
+    const mesh=roadEdges(phase===2026);
+    mesh.visible=phase===1942;
+    group.add(mesh);
+    variants.push({mesh,phase});
+  }
   const lighting=[parkLighting(group,false),parkLighting(group,true)];
   lighting[1].group.visible=false;
   for(const [i,{group:mesh,setLight}] of lighting.entries()){
@@ -62,8 +69,8 @@ export function southApproach(parent){
     const shape=new THREE.Shape(points.map(([x,z])=>new THREE.Vector2(x,-z)));
     const g=new THREE.ShapeGeometry(shape).rotateX(-Math.PI/2);
     const {uv,position}=g.attributes;
-    const scale=kind==='junction'?.14:.25;
-    for(let i=0;i<uv.count;i++)uv.setXY(i,position.getX(i)*scale,position.getZ(i)*(kind==='junction'?-scale:scale));
+    const road=palette[kind][1]==='asphalt',scale=road?1:.25;
+    for(let i=0;i<uv.count;i++)uv.setXY(i,position.getX(i)*scale,position.getZ(i)*(road?-scale:scale));
     const key=kind+phase;
     if(!batches.has(key))batches.set(key,{kind,phase,pieces:[]});
     batches.get(key).pieces.push(g.translate(0,y,0));
@@ -80,7 +87,7 @@ export function southApproach(parent){
     }
     mesh.userData.noSunCast=true;
     group.add(mesh);
-    if(texture)finishes.push([mesh,material,new THREE.MeshBasicMaterial({color,map:surface(texture)})]);
+    if(texture)finishes.push([mesh,material,texture==='asphalt'?roadFinish():new THREE.MeshBasicMaterial({color,map:surface(texture)})]);
   }
   const trees=new THREE.Group(),local=new THREE.Vector3();
   trees.position.y=-.06;

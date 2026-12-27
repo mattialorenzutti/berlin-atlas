@@ -81,8 +81,18 @@ export function squareBuildings(parts){
   palace(parts);
   for(const wing of gardenWings)seamedRoof(addRoof,wing,wing.h+3.61,{tone:.46,rise:2.9});
   for(const wing of southWings){
-    const east=wing.x>0;
-    seamedRoof(addRoof,wing,wing.h+3.61,{tone:east ? .51 : .37,rise:east ? 1.5 : 2.15});
+    const {x,z,w,d,h}=wing;
+    const eastern=x>0;
+    seamedRoof(addRoof,wing,h+3.61,eastern
+      ? {tone:.51,rise:1.5,pitch:2.05,hem:.24}
+      : {tone:.37,rise:2.15,pitch:2.55,hem:.37});
+    if(Math.abs(z-d/2-405)>.01 || w<200 || x < -360)continue;
+    // Stringcourses across the two square elevations. Keep the west fascia
+    // stepped and the east one shallow so the silhouettes read separately.
+    const courses=eastern
+      ? [[1.38,.46,.84,1.04],[2.12,.3,.44,.72]]
+      : [[1.22,.42,.94,1.14],[1.66,.24,1.19,1.17],[2.17,.26,.75,.72]];
+    for(const [y,hh,depth,tone] of courses)box(x,h+y,405-depth/2+.12,w,hh,depth,tone);
   }
   const {x,z,w,d}=southJoin;
   box(x,15,z,w,30,d);

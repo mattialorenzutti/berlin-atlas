@@ -50,11 +50,12 @@ export function historicSquare(){
     // Cut openings instead of stacking near-coplanar paving under water.
     // At district scale the granite depth bias can otherwise hide a basin.
     stonePanel(apron,fieldEdges(a,b,hallEnd,sideStart),tones[i]);
-    if(i===4){
-      const voids=gardens.map(({x,z,w,d})=>fieldEdges(x-w/2,x+w/2,z-d/2,z+d/2));
-      stonePanel(gardenApron,fieldEdges(a,b,hallEnd,sideStart),tones[i],[...voids,...museumOpenings]);
-    }else gardenApron.push(apron.at(-1));
-    stonePanel(apron,[[a,sideStart],[b,sideStart],[d,sideEnd],[c,sideEnd]],tones[i]);
+    const voids=i===4?gardens.map(({x,z,w,d})=>fieldEdges(x-w/2,x+w/2,z-d/2,z+d/2)):[];
+    const approach=fieldEdges(a,b,hallEnd,sideStart);
+    const splay=[[a,sideStart],[b,sideStart],[d,sideEnd],[c,sideEnd]];
+    if(i===4)stonePanel(gardenApron,approach,tones[i],[...voids,...museumOpenings]);
+    else gardenApron.push(apron.at(-1));
+    stonePanel(apron,splay,tones[i]);
     gardenApron.push(apron.at(-1));
   }
   for(let i=0;i<tones.length;i++){
@@ -137,12 +138,13 @@ export function historicSquare(){
   const walkLeft=crossing.x-crossing.w/2,walkRight=crossing.x+crossing.w/2;
   for(const [left,right] of [[squareEdges[0],walkLeft],[walkRight,squareEdges.at(-1)]])
     stonePanel(reuse,fieldEdges(left,right,walkStart,walkEnd),outer);
-  const path=slab({vertexColors:true,
+  const path=slab({vertexColors:true,color:0xe5e9e7,
     polygonOffset:true,polygonOffsetFactor:-.5,polygonOffsetUnits:-1});
   const civicPaving=new THREE.Mesh(mergeGeometries(reuse),path);
   const apronMesh=new THREE.Mesh(mergeGeometries(apron),finish);
   apronMesh.name='Großer Platz · continuous forecourt paving';
-  const civicApron=apronMesh.clone();
+  const civicApron=new THREE.Mesh(apronMesh.geometry,path);
+  civicApron.name=apronMesh.name;
   const withGardens=mergeGeometries(gardenApron);
   function setGardens(enabled){
     civicApron.geometry=enabled?withGardens:apronMesh.geometry;
@@ -158,8 +160,8 @@ export function historicSquare(){
   plain.map=null;
   plain.color.set(0xe0d9cb);
   return {group,civicPaving,setGardens,pavingMaterials:[finish,path],setMaterials(enabled){
-    apronMesh.material=civicApron.material=enabled ? finish : plain;
-    civicPaving.material=enabled ? path : plain;
+    apronMesh.material=enabled ? finish : plain;
+    civicApron.material=civicPaving.material=enabled ? path : plain;
     ground.material=enabled ? finish : plain;
   }};
 }
